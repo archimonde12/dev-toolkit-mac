@@ -292,6 +292,12 @@ export const QUOTA_LOG = path.join(DATA_DIR, 'quota-cycles.json');
  */
 export const AG_CYCLES_LOG = path.join(DATA_DIR, 'ag-cycles.json');
 export const CURSOR_CYCLES_LOG = path.join(DATA_DIR, 'cursor-cycles.json');
+/**
+ * Quỹ tuần của Grok Bot (thêm 11/10/2026). Sổ RIÊNG chứ không chung với `CURSOR_CYCLES_LOG`
+ * dù đi chung lượt gọi: chu kỳ khác (tuần, không phải tháng) và đơn vị khác (phần trăm, không
+ * phải cents) — chung một file là bắt người đọc sổ phân biệt bằng `kind`.
+ */
+export const GROKBOT_CYCLES_LOG = path.join(DATA_DIR, 'grokbot-cycles.json');
 
 /**
  * Giữ bao nhiêu chu kỳ ĐÃ CHỐT cho mỗi loại cửa sổ.

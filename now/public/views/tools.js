@@ -199,6 +199,21 @@ export function cursorQuotaPanel(c, plan) {
             : [[t('tools.rowSpent'), b.ceilCents == null ? money(b.cents) : t('tools.spentOf', { spent: money(b.cents), cap: flat(b.ceilCents) })]],
       }),
     )}</div>
+    <!-- Grok Bot là một cụm RIÊNG trong khối Cursor: cùng tài khoản và cùng lượt gọi, nhưng
+         quỹ của nó tính theo tuần và reset theo mốc riêng. Vì thế mốc reset nằm trên dòng của
+         nó, không dùng chung dòng chu kỳ tháng ở trên. Hết quỹ mà chưa bật on-demand thì Grok
+         Bot dừng hẳn, nên chữ khi vượt trần là chữ của Claude (ngồi không), không phải của
+         Cursor (vượt phần đã trả). -->
+    ${c.grokBot
+      ? html`<div class="qm-pool">
+          <div class="q-pool-h">Grok Bot<small> · ${t('tools.grokSub')}</small></div>
+          <div class="qm-rows">${miniRow({
+            w: c.grokBot,
+            label: t('tools.bGrok'),
+            overLabel: c.grokBot.onDemand ? 'tools.rowOver' : undefined,
+          })}</div>
+        </div>`
+      : ''}
     ${c.degraded ? html`<p class="q-note">${t(DEGRADED_NOTE[c.degraded] ?? 'tools.cOffline')}</p>` : ''}
     ${c.bonusCents ? html`<p class="q-note">${t('tools.bonus', { bonus: money(c.bonusCents), plan: flat(c.planCents) })}</p>` : ''}
     <!-- Cách suy ra trần GẬP LẠI, không mở sẵn: nó là chuyện học một lần rồi thôi, mà

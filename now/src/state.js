@@ -9,7 +9,7 @@ import { collectQuota, forecastWith } from './collect/quota.js';
 import { collectCursor } from './collect/cursor.js';
 import { collectCursorEvents } from './collect/cursorevents.js';
 import { trackQuota, trailOf } from './collect/quotalog.js';
-import { trackAgCycles, trackCursorCycles } from './collect/cycletrack.js';
+import { trackAgCycles, trackCursorCycles, trackGrokCycles } from './collect/cycletrack.js';
 import { collectLookback } from './collect/lookback.js';
 import { collectAntigravity } from './collect/antigravity.js';
 import { collectAgTurns } from './collect/agturns.js';
@@ -295,6 +295,16 @@ export async function buildState({ watched = true, badge = false } = {}) {
     console.error(`cycletrack cursor: ${err.message}`);
     return null;
   });
+  // Quỹ tuần Grok Bot đi chung lượt đọc Cursor nhưng có sổ và nhịp của riêng nó. Sửa tại chỗ
+  // được vì `collectCursor` bóc lại từ memo ở mỗi lượt gọi — cùng lý do với khối AG bên dưới.
+  const grokLedger = await trackGrokCycles(cursor).catch((err) => {
+    console.error(`cycletrack grokbot: ${err.message}`);
+    return null;
+  });
+  const grok = cursor?.ok ? cursor.grokBot : null;
+  if (grok?.forecast && grokLedger?.cycles) {
+    grok.forecast = forecastWith(grok.used, grok.resetsAt, grok.windowMs, Date.now(), trailOf(grokLedger.cycles, grok.key));
+  }
 
   // Sổ app chủ phải được chốt TRƯỚC khi quét token: bảng "nơi mở Claude" tra vào nó,
   // và một phiên vừa tắt giữa hai lượt quét thì lượt này là cơ hội cuối để ghi lại.

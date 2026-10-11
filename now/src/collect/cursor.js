@@ -89,7 +89,9 @@ const MIN_PCT = 0.05;
  * tiêu ÷ trần" sai ở đâu đó, và lúc đó thà không có số còn hơn có số bịa.
  */
 export function ceilingFrom(cents, pct) {
-  if (!Number.isFinite(cents) || !Number.isFinite(pct) || pct < MIN_PCT) return null;
+  // `cents <= 0` mà phần trăm dương là hai nguồn đang cãi nhau (bảng model chia nhóm sai),
+  // không phải một trần bằng 0. Đo được 11/10: nhóm tự chọn 17,5% trên $0.
+  if (!Number.isFinite(cents) || cents <= 0 || !Number.isFinite(pct) || pct < MIN_PCT) return null;
   const raw = (cents / pct) * 100;
   const rounded = Math.round(raw / 100) * 100;
   return Math.abs(raw - rounded) <= raw * 0.01 ? rounded : null;
@@ -190,13 +192,86 @@ export function parseCursorAnalytics(body) {
 }
 
 /**
+ * Phép chia tiền theo nhóm có đang cãi phần trăm server gửi không.
+ *
+ * Làm tròn về đô KHÔNG bắt được ca chia sai: ngày 11/10 nhóm gọi tên ôm nhầm $99 trên 45%,
+ * chia ra $219,95 — lệch $220 có 0,02%, lọt qua ngưỡng 1% của `ceilingFrom` như một số thật.
+ * Thứ bắt được nó là hai ràng buộc mà một phép chia đúng luôn thoả:
+ *
+ * - nhóm nào có phần trăm thì phải có tiền, và ngược lại;
+ * - hai trần nhóm cộng lại bằng trần tổng (sai số $1 cho phép làm tròn).
+ *
+ * Trượt một trong hai thì bỏ CẢ HAI trần nhóm: chia sai một bên là bên kia sai theo.
+ * Phần trăm của từng nhóm vẫn còn, vì đó là số server gửi thẳng.
+ */
+function splitBroken(total, auto, named) {
+  const groups = [auto, named];
+  if (groups.some((b) => b.cents == null)) return false;
+  const lopsided = groups.some((b) => ((b.used ?? 0) >= MIN_PCT && b.cents <= 0) || (b.used === 0 && b.cents >= 1));
+  if (lopsided) return true;
+  if (total.ceilCents == null || groups.some((b) => b.ceilCents == null)) return false;
+  return Math.abs(auto.ceilCents + named.ceilCents - total.ceilCents) > 100;
+}
+
+/** ISO 8601 (Timestamp của protobuf qua JSON) → mili-giây; rác thì `null`. */
+function isoMs(v) {
+  if (typeof v !== 'string') return null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? t : null;
+}
+
+/**
+ * Hạn mức tuần của Grok Bot — `GetSandUsageStatus`. Hàm thuần.
+ *
+ * Grok Bot là app của chính Anysphere (bundle `com.anysphere.sand`, "sand" là tên mã), đi
+ * kèm mọi gói Cursor trả phí. Hạn mức của nó **không nằm trong** `GetCurrentPeriodUsage`:
+ * đó là một quỹ riêng tính theo TUẦN, reset theo mốc của riêng nó chứ không theo chu kỳ
+ * tháng. Cùng service, cùng token, nên nó đi chung lượt gọi với Cursor thay vì thành một
+ * collector thứ tư.
+ *
+ * Tên RPC và các trường đọc từ chính app Grok Bot 0.68.1 (`fetchSandWeeklyUsage` trong
+ * `main-app.cjs`): `usagePercent`, `currentPeriodStart`, `nextResetTimestampUtc`. Server
+ * gửi CẢ mốc mở lẫn mốc reset, nên độ dài cửa sổ là số đo chứ không phải hằng số đoán như
+ * khung 5 giờ / 7 ngày của Claude.
+ *
+ * App trả `null` ở hai ca và dashboard theo đúng hai ca đó: tài khoản dùng quỹ chung của
+ * Enterprise (phần trăm cá nhân không có nghĩa), hoặc server không gửi phần trăm.
+ *
+ * Hết quỹ tuần thì Grok Bot DỪNG, trừ khi bật on-demand — khi đó nó chạy tiếp và tính tiền
+ * qua Cursor. `onDemand` cho giao diện chọn đúng chữ: "ngồi không" hay "vượt phần đã trả".
+ */
+export function parseSandUsage(body, now = Date.now()) {
+  if (!body || typeof body !== 'object' || body.usesPooledEnterpriseAllowance === true) return null;
+  const pct = Number(body.usagePercent);
+  if (body.usagePercent == null || !Number.isFinite(pct)) return null;
+  const used = Math.max(0, Math.min(100, pct));
+  const resetsAt = isoMs(body.nextResetTimestampUtc);
+  const startAt = isoMs(body.currentPeriodStart);
+  const windowMs = resetsAt != null && startAt != null && resetsAt > startAt ? resetsAt - startAt : null;
+  return {
+    key: 'grokbot-weekly',
+    used,
+    remaining: 100 - used,
+    startAt,
+    resetsAt,
+    resetsInMs: resetsAt == null ? null : resetsAt - now,
+    expired: resetsAt != null && resetsAt <= now,
+    windowMs,
+    elapsedFrac: windowMs == null ? null : Math.max(0, Math.min(1, (now - startAt) / windowMs)),
+    forecast: forecastOf(used, resetsAt, windowMs, now),
+    onDemand: body.onDemandSettings?.enabled === true,
+    plan: typeof body.grokPlanLabel === 'string' && body.grokPlanLabel ? body.grokPlanLabel : null,
+  };
+}
+
+/**
  * Bóc các phản hồi thành trạng thái hạn mức Cursor. Hàm thuần, test được.
  *
- * `agg` và `an` đều được phép vắng: cái đầu chỉ thêm phần chia theo model, cái sau thêm nhịp
- * làm việc trong editor. Thiếu cái nào thì mất đúng phần đó, không mất hạn mức — nên một
- * lượt gọi hỏng không kéo theo lượt kia.
+ * `agg`, `an` và `sand` đều được phép vắng: cái đầu chỉ thêm phần chia theo model, cái thứ hai
+ * thêm nhịp làm việc trong editor, cái cuối thêm hạn mức tuần của Grok Bot. Thiếu cái nào
+ * thì mất đúng phần đó, không mất hạn mức — nên một lượt gọi hỏng không kéo theo lượt kia.
  */
-export function parseCursorUsage(body, agg, at, now = Date.now(), an = null) {
+export function parseCursorUsage(body, agg, at, now = Date.now(), an = null, sand = null) {
   if (!body || typeof body !== 'object') return { ok: false, reason: 'broken' };
   const pu = body.planUsage;
   if (!pu || typeof pu !== 'object') return { ok: false, reason: 'empty' };
@@ -204,14 +279,16 @@ export function parseCursorUsage(body, agg, at, now = Date.now(), an = null) {
   const totalCents = Number.isFinite(Number(pu.totalSpend)) ? n(pu.totalSpend) : null;
   if (totalCents == null) return { ok: false, reason: 'empty' };
 
-  // `tier` cũng chia được hai nhóm, nhưng `autoBucketModels` là danh sách server tự khai
-  // ngay trong phản hồi này — nó không lệch pha với phần trăm nó gửi kèm. `tier` chỉ dùng
-  // khi danh sách vắng mặt.
+  // Một model thuộc nhóm tự chọn khi `autoBucketModels` liệt kê nó HOẶC hàng của nó mang
+  // `tier: 2`. Từng tin riêng danh sách, và danh sách ấy CŨ: ngày 11/10 nó chỉ có grok-4.5,
+  // còn grok-4.6/4.7 ($79 trong chu kỳ) mang tier 2 nhưng vắng mặt. Kết quả là nhóm tự chọn
+  // về $0 trên 17,5%, nhóm gọi tên phình lên $220 thay vì $45. Tier xếp đúng cả hai: trần
+  // suy ra $450 + $45 = $495, khớp trần tổng tới từng đô.
   const autoSet = new Set(Array.isArray(body.autoBucketModels) ? body.autoBucketModels : []);
   const rows = Array.isArray(agg?.aggregations) ? agg.aggregations : [];
   const models = rows
     .map((r) => {
-      const auto = autoSet.size ? autoSet.has(r?.modelIntent) : r?.tier === 2;
+      const auto = autoSet.has(r?.modelIntent) || r?.tier === 2;
       return {
         model: String(r?.modelIntent ?? '—'),
         auto,
@@ -249,6 +326,16 @@ export function parseCursorUsage(body, agg, at, now = Date.now(), an = null) {
     elapsedFrac: !windowMs || startAt == null ? null : Math.max(0, Math.min(1, (now - startAt) / windowMs)),
   };
 
+  const total = bucketOf('total', totalCents, Number(pu.totalPercentUsed), cycle, now);
+  const auto = bucketOf('auto', split?.auto ?? null, Number(pu.autoPercentUsed), cycle, now);
+  const named = bucketOf('named', split?.named ?? null, Number(pu.apiPercentUsed), cycle, now);
+  if (splitBroken(total, auto, named)) {
+    for (const b of [auto, named]) {
+      b.ceilCents = null;
+      b.derived = false;
+    }
+  }
+
   const ageMs = Math.max(0, now - at);
   return {
     ok: true,
@@ -257,9 +344,10 @@ export function parseCursorUsage(body, agg, at, now = Date.now(), an = null) {
     ageMs,
     stale: ageMs > CURSOR_STALE_MS,
     cycle,
-    total: bucketOf('total', totalCents, Number(pu.totalPercentUsed), cycle, now),
-    auto: bucketOf('auto', split?.auto ?? null, Number(pu.autoPercentUsed), cycle, now),
-    named: bucketOf('named', split?.named ?? null, Number(pu.apiPercentUsed), cycle, now),
+    total,
+    auto,
+    named,
+    grokBot: parseSandUsage(sand, now),
     models,
     tokens: agg
       ? {
@@ -372,17 +460,41 @@ async function fetchFresh(now) {
   const exp = jwtExpMs(token);
   if (exp != null && exp <= now) return { ok: false, reason: 'token-expired' };
 
-  // Ba lượt song song, và hai lượt phụ được phép hỏng riêng: bảng model và nhịp editor đều
-  // là phần thêm, hạn mức là phần chính. Trói chúng vào nhau thì một lượt 500 của bảng model
-  // xoá luôn cả hạn mức khỏi màn hình.
+  // Bốn lượt song song, và ba lượt phụ được phép hỏng riêng: bảng model, nhịp editor và quỹ
+  // Grok Bot đều là phần thêm, hạn mức là phần chính. Trói chúng vào nhau thì một lượt 500
+  // của bảng model xoá luôn cả hạn mức khỏi màn hình.
   const span = { startDate: String(now - CURSOR_ANALYTICS_DAYS * 86400_000), endDate: String(now) };
-  const [period, agg, an] = await Promise.all([
+  const [period, agg, an, sand] = await Promise.all([
     post('GetCurrentPeriodUsage', token, now),
     post('GetAggregatedUsageEvents', token, now),
     post('GetUserAnalytics', token, now, span),
+    post('GetSandUsageStatus', token, now),
   ]);
   if (!period.ok) return period;
-  return { ok: true, at: now, body: period.body, agg: agg.ok ? agg.body : null, an: an.ok ? an.body : null };
+  return {
+    ok: true,
+    at: now,
+    body: period.body,
+    agg: agg.ok ? agg.body : null,
+    an: an.ok ? an.body : null,
+    sand: sand.ok ? pickSand(sand.body) : null,
+  };
+}
+
+/**
+ * Giữ đúng mấy trường `parseSandUsage` đọc. Phản hồi gốc còn chở link thanh toán và một
+ * `dashboardUrl` mang mã tài khoản; thứ đó không có việc gì trong ảnh chụp trên đĩa.
+ */
+function pickSand(b) {
+  if (!b || typeof b !== 'object') return null;
+  return {
+    usagePercent: b.usagePercent ?? null,
+    currentPeriodStart: b.currentPeriodStart ?? null,
+    nextResetTimestampUtc: b.nextResetTimestampUtc ?? null,
+    usesPooledEnterpriseAllowance: b.usesPooledEnterpriseAllowance === true,
+    onDemandSettings: { enabled: b.onDemandSettings?.enabled === true },
+    grokPlanLabel: typeof b.grokPlanLabel === 'string' ? b.grokPlanLabel : null,
+  };
 }
 
 async function readCache() {
@@ -414,7 +526,7 @@ async function writeCache(snap) {
 export async function collectCursor({ now = Date.now(), watched = true } = {}) {
   if (!memo) memo = await readCache();
   if (memo && now - memo.at < CURSOR_TTL_MS) {
-    return { ...parseCursorUsage(memo.body, memo.agg, memo.at, now, memo.an), calls };
+    return { ...parseCursorUsage(memo.body, memo.agg, memo.at, now, memo.an, memo.sand), calls };
   }
 
   const attempt = !watched
@@ -424,11 +536,11 @@ export async function collectCursor({ now = Date.now(), watched = true } = {}) {
       : await fetchFresh(now);
 
   if (attempt.ok) {
-    memo = { at: attempt.at, body: attempt.body, agg: attempt.agg, an: attempt.an };
+    memo = { at: attempt.at, body: attempt.body, agg: attempt.agg, an: attempt.an, sand: attempt.sand };
     blockUntil = 0;
     blockFail = null;
     writeCache(memo);
-    return { ...parseCursorUsage(memo.body, memo.agg, memo.at, now, memo.an), calls };
+    return { ...parseCursorUsage(memo.body, memo.agg, memo.at, now, memo.an, memo.sand), calls };
   }
 
   if (watched && now >= blockUntil) {
@@ -442,6 +554,6 @@ export async function collectCursor({ now = Date.now(), watched = true } = {}) {
       ? {}
       : { degraded: attempt.reason, ...(attempt.status ? { status: attempt.status } : {}) }),
   };
-  if (memo) return { ...parseCursorUsage(memo.body, memo.agg, memo.at, now, memo.an), ...why };
+  if (memo) return { ...parseCursorUsage(memo.body, memo.agg, memo.at, now, memo.an, memo.sand), ...why };
   return { ok: false, reason: attempt.reason, ...why };
 }

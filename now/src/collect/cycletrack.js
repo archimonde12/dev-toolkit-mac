@@ -21,7 +21,7 @@
  *   đoán; `planCents`/`bonusCents` đi kèm TỪNG chu kỳ vì gói có thể đổi giữa hai chu kỳ.
  */
 
-import { AG_CYCLES_LOG, CURSOR_CYCLES_LOG } from '../config.js';
+import { AG_CYCLES_LOG, CURSOR_CYCLES_LOG, GROKBOT_CYCLES_LOG } from '../config.js';
 import { bumpWindows, readCycles, writeCycles } from './quotalog.js';
 
 /** Cửa sổ sổ-chu-kỳ từ một lượt đọc hạn mức AG đã bóc (`parseAgQuota`). Hàm thuần. */
@@ -49,6 +49,16 @@ export function cursorCycleWindows(cu) {
       extra: { unit: 'cents', planCents: cu.planCents ?? null, bonusCents: cu.bonusCents ?? null },
     },
   ];
+}
+
+/**
+ * Cửa sổ sổ-chu-kỳ cho quỹ tuần Grok Bot (`parseSandUsage`, chở trong lượt đọc Cursor). Hàm
+ * thuần. `peak` là PHẦN TRĂM như sổ Claude và AG, vì Grok Bot không gửi con số tiền nào.
+ */
+export function grokCycleWindows(cu) {
+  const g = cu?.ok ? cu.grokBot : null;
+  if (!g || g.resetsAt == null || !Number.isFinite(g.used)) return [];
+  return [{ kind: g.key, resetsAt: g.resetsAt, windowMs: g.windowMs ?? null, used: g.used }];
 }
 
 /**
@@ -99,9 +109,13 @@ export function makeTracker(file) {
 
 const agTrack = makeTracker(AG_CYCLES_LOG);
 const cursorTrack = makeTracker(CURSOR_CYCLES_LOG);
+const grokTrack = makeTracker(GROKBOT_CYCLES_LOG);
 
 /** Gấp một lượt đọc hạn mức AG vào sổ. Đứng trong đường quét nên không bao giờ ném. */
 export const trackAgCycles = (ag) => agTrack(agCycleWindows(ag), ag?.at);
 
 /** Gấp một lượt đọc Cursor vào sổ. Cùng luật. */
 export const trackCursorCycles = (cu) => cursorTrack(cursorCycleWindows(cu), cu?.at);
+
+/** Gấp quỹ tuần Grok Bot của một lượt đọc Cursor vào sổ riêng. Cùng luật. */
+export const trackGrokCycles = (cu) => grokTrack(grokCycleWindows(cu), cu?.at);
