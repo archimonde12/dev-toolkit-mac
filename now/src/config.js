@@ -244,6 +244,12 @@ export const QUOTA_API_URL = 'https://platform.claude.com/api/oauth/usage';
  *
  * Đúng tên này, không phải `Claude Code` hay `claude-code`: `security` khớp chuỗi
  * tuyệt đối, sai một ký tự là trả về "không tìm thấy" y như chưa đăng nhập.
+ *
+ * Token dài hạn của `claude setup-token` KHÔNG thay được mục này. Đo ngày 9/10/2026:
+ * endpoint trả 403 "OAuth token does not meet scope requirement user:profile", vì token
+ * đó chỉ mang scope gọi model. Hệ quả cần nhớ: máy nào export `CLAUDE_CODE_OAUTH_TOKEN`
+ * thì Claude Code không còn làm mới mục này, và hạn mức đứng hình cho tới khi có một
+ * tiến trình Claude Code chạy KHÔNG kèm biến đó.
  */
 export const KEYCHAIN_SERVICE = 'Claude Code-credentials';
 
