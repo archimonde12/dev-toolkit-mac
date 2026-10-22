@@ -131,9 +131,99 @@ test('sổ chưa có (lần chạy đầu) vẫn dựng được, đừng nhầm
   assert.equal(st.calls.pet.length, 1, 'chưa có sổ là chưa có sổ, không phải đã tắt trò chơi');
 });
 
-test('lượt người dùng bấm vẫn dựng bản mới — chỉ nhịp nền mới đi bằng cache', () => {
-  // `snap` là cửa duy nhất bỏ qua lượt dựng, nên nó chỉ được xuất hiện ở đúng một chỗ gọi.
+test('lượt người dùng bấm vẫn dựng bản mới — chỉ nhịp nền, /api/state và badge đi bằng cache', () => {
+  // Bản cache chỉ đi ra qua `peekState`, nên đếm chỗ gọi nó là đếm mọi cửa đọc bản cũ. Badge
+  // là cửa mới nhất (22/10): nó hỏi mỗi 30 giây như `petTick` và chỉ được chờ 4 giây, xem
+  // `badgeState`. Thêm một cửa nữa ở đây mà là cửa của cú bấm thì cú bấm chốt sổ trên bản cũ.
   assert.match(SRC, /const state = snap \?\? \(await getState\(\{ watched: false \}\)\);/, 'withPet mặc định vẫn phải tự dựng');
-  const callers = SRC.match(/await withPet\([^)]*snap[^)]*\)/g) ?? [];
-  assert.equal(callers.length, 1, 'chỉ `petTick` được truyền `snap`; cửa nào khác đi bằng cache là mốc nghỉ chốt theo nhịp quét');
+  const peeks = SRC.match(/(?<!function )peekState\(\{[^}]*\}\)/g) ?? [];
+  assert.deepEqual(peeks, [
+    'peekState({ watched: false, badge: true })',
+    'peekState({ watched: false, refresh: false })',
+    'peekState({ watched: true })',
+  ]);
+});
+
+/* ── Cửa /api/pet không giữ hàng đợi sổ trong lúc dựng ──────────────────────────
+   Hàng đợi `petLock` chỉ bọc phần đọc-sửa-ghi sổ. Ngày 22/10 lượt `GET /api/pet` của popover
+   giữ hàng suốt một `buildState`, và `/api/badge` xếp sau nó chờ 27 giây. */
+
+const petHandlerSrc = () => {
+  const from = SRC.indexOf('function petHandler(');
+  assert.ok(from > 0, 'không thấy `function petHandler(` — test này đã lạc khỏi mã');
+  return SRC.slice(from, SRC.indexOf('\n}\n', from));
+};
+
+test('`petFresh` dựng bản mới XONG rồi mới vào hàng đợi sổ', async () => {
+  const from = SRC.indexOf('const petFresh =');
+  assert.ok(from > 0, 'không thấy `const petFresh =`');
+  const line = SRC.slice(from, SRC.indexOf('\n', from));
+  const log = [];
+  const petFresh = new Function('getState', 'petLock', `${line}\nreturn petFresh;`)(
+    async (opt) => (log.push(['get', opt]), { built: true }),
+    (fn) => (log.push(['lock']), fn()),
+  );
+  await petFresh(async (snap) => log.push(['run', snap]));
+  assert.deepEqual(log, [['get', { watched: false }], ['lock'], ['run', { built: true }]]);
+});
+
+test('mọi cửa của /api/pet đi qua `petFresh`, không khoá thẳng', () => {
+  const handler = petHandlerSrc();
+  assert.ok(!handler.includes('petLock('), 'khoá thẳng là chờ `getState` TRONG hàng, badge phải chờ theo');
+  assert.equal((handler.match(/petFresh\(/g) ?? []).length, 2, 'GET và POST');
+  const calls = handler.match(/withPet\(/g) ?? [];
+  const withSnap = handler.match(/withPet\([^\n]*\{ snap \}\)/g) ?? [];
+  assert.equal(withSnap.length, calls.length, 'một lượt `withPet` thiếu `snap` lại tự đi `getState` trong hàng');
+});
+
+/* ── Badge không chờ lượt dựng ────────────────────────────────────────────────
+   App Swift chỉ chờ `/api/badge` 4 giây rồi vẽ "—". Lượt dựng đo ngày 22/10 là 3,9–17,6 giây,
+   nên badge phải trả bản trong tay và để lượt dựng chạy ở nền. Cùng cách cắt thân hàm như
+   `petTick` ở trên, với đúng những cửa hàm ấy gọi. */
+
+/** Thân một hàm cắt từ mã nguồn, dựng lại với đúng những tên nó được phép chạm. */
+function loadFn(head, names, values) {
+  const from = SRC.indexOf(head);
+  assert.ok(from > 0, `không thấy \`${head}\` — test này đã lạc khỏi mã`);
+  const to = SRC.indexOf('\n}\n', from) + 2;
+  const name = head.match(/function (\w+)/)[1];
+  return new Function(...names, `${SRC.slice(from, to)}\nreturn ${name};`)(...values);
+}
+
+function badgeDoors(cache) {
+  const calls = { peek: [], get: [] };
+  const fn = loadFn(
+    'async function badgeState()',
+    ['peekState', 'getState'],
+    [(opt) => (calls.peek.push(opt), cache), async (opt) => (calls.get.push(opt), { fresh: true })],
+  );
+  return { calls, run: fn };
+}
+
+test('badge có bản trong tay thì trả ngay, không chờ `getState`', async () => {
+  const cache = { generatedAt: 1 };
+  const b = badgeDoors(cache);
+  assert.equal(await b.run(), cache);
+  assert.equal(b.calls.get.length, 0, 'chờ `getState` ở đây là chờ trọn một lượt dựng, quá mốc 4 giây của app');
+  assert.deepEqual(b.calls.peek, [{ watched: false, badge: true }], 'thiếu `badge: true` thì lượt dựng nền không hỏi lại hạn mức');
+});
+
+test('badge chưa có bản nào (vừa khởi động) thì mới chờ lượt dựng', async () => {
+  const b = badgeDoors(null);
+  assert.deepEqual(await b.run(), { fresh: true });
+  assert.deepEqual(b.calls.get, [{ watched: false, badge: true }]);
+});
+
+test('`peekState` đưa `badge` xuống lượt dựng nền', () => {
+  const calls = [];
+  const peek = loadFn(
+    'function peekState(',
+    ['cache', 'building', 'STALE_MS', 'getState', 'broadcast', 'clients'],
+    [{ generatedAt: 0 }, null, 1500, (opt) => (calls.push(opt), Promise.resolve({})), () => {}, { size: 0 }],
+  );
+  peek({ watched: false, badge: true });
+  assert.deepEqual(calls, [{ force: true, watched: false, badge: true }]);
+  calls.length = 0;
+  peek({ watched: true });
+  assert.equal(calls[0].badge, false, 'cửa khác của `peekState` không được tự bật cờ badge');
 });

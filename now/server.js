@@ -86,15 +86,38 @@ function getState({ force = false, watched = clients.size > 0, badge = false } =
  * trò chơi đi qua. Nó đọc bản trong tay rồi thôi, không châm thêm lượt dựng nào — nếu
  * không thì cửa này chỉ dời chi phí `buildState` từ chỗ chờ sang chỗ nền chứ không bỏ đi
  * được lượt nào. Xem chú thích ở `petTick`.
+ *
+ * `badge` đi thẳng vào lượt dựng nền, cùng nghĩa như ở `getState`: xem `badgeState`.
  */
-function peekState({ watched = clients.size > 0, refresh = true } = {}) {
+function peekState({ watched = clients.size > 0, refresh = true, badge = false } = {}) {
   if (!cache) return null;
   if (refresh && !building && Date.now() - cache.generatedAt >= STALE_MS) {
-    getState({ force: true, watched })
+    getState({ force: true, watched, badge })
       .then(broadcast)
       .catch((err) => console.error('[now-dash] dựng nền lỗi:', err.message));
   }
   return cache;
+}
+
+/**
+ * Bản trạng thái cho `/api/badge` — bản trong tay TRẢ NGAY, bản mới dựng ở nền.
+ *
+ * App Swift hỏi badge mỗi 30 giây và chỉ chờ 4 giây (`timeoutInterval` trong
+ * `refresh()`). Quá mốc ấy nó vẽ một `Badge()` rỗng, tức "CLAUDE" mờ trên một dấu "—".
+ * Cache chỉ tươi 1,5 giây, nên lượt hỏi nào của app cũng trượt và trước đây phải chờ
+ * trọn một `buildState`. Đo ngày 22/10 với 73 repo git (105 tiến trình con mỗi lượt)
+ * trên một máy load 15–21: 7 trên 8 lượt hỏi liền nhau quá 4 giây, dải 3,9–17,6 giây.
+ * Người dùng thấy đúng cái đó: con số trên thanh menu thỉnh thoảng biến thành "—".
+ *
+ * Bản trong tay nhiều nhất là một nhịp badge cộng một lượt dựng tuổi, vì chính lượt hỏi
+ * trước đã châm lượt dựng nền. Con số hạn mức vì thế trễ đúng một nhịp, vẫn xa mốc 5 phút
+ * của `QUOTA_STALE_MS`. `badge: true` phải theo xuống lượt dựng nền đó: thiếu nó thì
+ * lượt dựng đi cửa "không ai xem", hạn mức không được hỏi lại, và con số đứng yên.
+ *
+ * Chỉ lượt hỏi đầu tiên sau khi server khởi động là phải chờ, vì lúc ấy chưa có bản nào.
+ */
+async function badgeState() {
+  return peekState({ watched: false, badge: true }) ?? (await getState({ watched: false, badge: true }));
 }
 
 function broadcast(state) {
@@ -292,6 +315,19 @@ let petQueue = Promise.resolve();
 const petLock = (fn) => (petQueue = petQueue.then(fn, fn));
 
 /**
+ * Dựng trạng thái mới TRƯỚC, rồi mới xếp vào hàng đợi sổ — cho mọi cửa của `/api/pet`.
+ *
+ * Hàng đợi chỉ cần bọc phần đọc-sửa-ghi sổ. Bản trạng thái chỉ là đầu vào chỉ đọc (`series`
+ * để cộng tiền, mốc phiên để chốt nghỉ), nên đứng chờ nó TRONG hàng là bắt mọi người xếp
+ * sau phải chờ theo. Ca đo được ngày 22/10: popover mở ra là một lượt `GET /api/pet`, lượt
+ * ấy giữ hàng suốt một `buildState`, và `/api/badge` hỏi đúng lúc đó chờ 27 giây, quá xa
+ * mốc 4 giây của app Swift, nên con số trên thanh menu thành "—" đúng lúc người dùng nhìn.
+ *
+ * Cú bấm vẫn nhận bản vừa dựng như trước, chỉ đổi chỗ chờ: chờ ngoài hàng thay vì trong.
+ */
+const petFresh = (fn) => getState({ watched: false }).then((snap) => petLock(() => fn(snap)));
+
+/**
  * Đọc sổ, cộng phần tiền chưa cộng, rồi (tuỳ chọn) làm một việc lên nó.
  *
  * Cộng tiền chạy ở MỌI lượt kể cả lượt chỉ đọc, chừng nào trò chơi còn bật: nguồn tiền là
@@ -301,7 +337,9 @@ const petLock = (fn) => (petQueue = petQueue.then(fn, fn));
  *
  * `snap` là bản trạng thái mà người gọi đã cầm sẵn. Không truyền thì hàm tự đi `getState`,
  * tức chịu trọn một lượt dựng, và đó là điều đúng cho lượt người dùng bấm: họ vừa mua một
- * món và đang nhìn thẳng vào cái ví. Nhịp nền thì đưa bản cache vào, xem `petTick`.
+ * món và đang nhìn thẳng vào cái ví. Nhịp nền và badge thì đưa bản cache vào, xem `petTick`
+ * và `badgeState`. Cửa `/api/pet` cũng truyền `snap`, nhưng là bản VỪA DỰNG, lấy trước khi
+ * vào hàng đợi, xem `petFresh`.
  */
 async function withPet(action, { snap = null } = {}) {
   const state = snap ?? (await getState({ watched: false }));
@@ -456,14 +494,10 @@ function awayOf(state) {
 
 function petHandler(req, res, url) {
   if (req.method === 'GET') {
-    return petLock(async () => {
-      try {
-        const { view } = await withPet(null);
-        return json(res, 200, { ok: true, pet: view });
-      } catch (err) {
-        return json(res, 500, { error: err.message });
-      }
-    });
+    return petFresh(async (snap) => {
+      const { view } = await withPet(null, { snap });
+      return json(res, 200, { ok: true, pet: view });
+    }).catch((err) => json(res, 500, { error: err.message }));
   }
   if (req.method !== 'POST') return json(res, 405, { error: 'chỉ GET hoặc POST' });
 
@@ -473,7 +507,7 @@ function petHandler(req, res, url) {
     if (body.length > 512) req.destroy();
   });
   req.on('end', () =>
-    petLock(async () => {
+    petFresh(async (snap) => {
       try {
         const { action, id, on, slot, kind } = JSON.parse(body);
         // Mỗi việc kiểm kiểu ngay tại cửa. Không mã nào trong đám này được dùng để tra một
@@ -483,7 +517,7 @@ function petHandler(req, res, url) {
           if (typeof id !== 'string' || !Object.hasOwn(ITEMS, id)) {
             return json(res, 400, { error: 'mã món không hợp lệ' });
           }
-          const { view, error } = await withPet((l) => buy(l, id));
+          const { view, error } = await withPet((l) => buy(l, id), { snap });
           // Thiếu tiền hay đã có rồi là câu trả lời BÌNH THƯỜNG của một cửa hàng, không
           // phải lỗi hệ thống — nên vẫn 200 và vẫn trả ví mới nhất về để màn hình đúng.
           return json(res, 200, { ok: !error, error, pet: view });
@@ -497,30 +531,30 @@ function petHandler(req, res, url) {
           if (id != null && (typeof id !== 'string' || !Object.hasOwn(ITEMS, id))) {
             return json(res, 400, { error: 'mã món không hợp lệ' });
           }
-          const { view, error } = await withPet((l) => wear(l, slot, id ?? null));
+          const { view, error } = await withPet((l) => wear(l, slot, id ?? null), { snap });
           return json(res, 200, { ok: !error, error, pet: view });
         }
         if (action === 'break') {
           if (typeof kind !== 'string' || !Object.hasOwn(MOVES, kind)) {
             return json(res, 400, { error: 'động tác không hợp lệ' });
           }
-          const { view, error } = await withPet((l) => startBreak(l, kind));
+          const { view, error } = await withPet((l) => startBreak(l, kind), { snap });
           return json(res, 200, { ok: !error, error, pet: view });
         }
         if (action === 'breakOff') {
-          const { view, error } = await withPet((l) => cancelBreak(l));
+          const { view, error } = await withPet((l) => cancelBreak(l), { snap });
           return json(res, 200, { ok: !error, error, pet: view });
         }
         if (action === 'toggle') {
           if (typeof on !== 'boolean') return json(res, 400, { error: 'cần {on: true|false}' });
-          const { view } = await withPet((l) => ({ ledger: { ...l, on }, error: null }));
+          const { view } = await withPet((l) => ({ ledger: { ...l, on }, error: null }), { snap });
           return json(res, 200, { ok: true, pet: view });
         }
         return json(res, 400, { error: 'action lạ' });
       } catch (err) {
         return json(res, 400, { error: err.message });
       }
-    }),
+    }).catch((err) => json(res, 500, { error: err.message })),
   );
 }
 
@@ -593,20 +627,26 @@ async function handle(req, res) {
   //
   // Đổi lại: app chạy suốt ngày thì trần là 720 lượt gọi/ngày (TTL 2 phút). Muốn thưa hơn
   // thì nới `QUOTA_TTL_MS` — không phải đóng cửa này, vì đóng lại là quay về số chết.
+  //
+  // Lượt hỏi KHÔNG chờ lượt dựng, xem `badgeState`: app chỉ chờ 4 giây.
   if (url.pathname === '/api/badge') {
     try {
-      const state = await getState({ watched: false, badge: true });
+      const state = await badgeState();
       // Sổ quản gia đi kèm huy hiệu: thang ngồi-lâu trên icon đọc từ đây (xem `rest` trong
       // src/badge.js). Qua petLock như mọi cửa khác của sổ; đi cả đường withPet chứ không
       // chỉ đọc file, để chính lượt hỏi của icon cũng chốt được quãng nghỉ vừa hết giờ —
       // app Swift hỏi mỗi 30 giây, tức huy hiệu tự tắt chậm nhất nửa phút sau khi nghỉ đủ.
       // Sổ hỏng thì huy hiệu chỉ thiếu phần nghỉ, không được kéo đổ phần hạn mức.
       //
+      // `snap` là chính bản vừa lấy. Không truyền thì `withPet` tự đi `getState`, mà cache đã
+      // quá 1,5 giây nên nó lại chờ trọn lượt dựng `badgeState` vừa né. Mốc phiên trong bản
+      // ấy cùng tuổi với bản `petTick` vẫn dùng, xem lý lẽ về tuổi ở đó.
+      //
       // Trò chơi tắt thì lượt này không cộng tiền cũng không ghi đĩa, và cửa này không phải
       // tự kiểm lấy: cổng nằm trong `withPet` cho mọi lượt chỉ đọc, xem chú thích ở đó.
       let pv = null;
       try {
-        ({ view: pv } = await petLock(() => withPet(null)));
+        ({ view: pv } = await petLock(() => withPet(null, { snap: state })));
       } catch {
         /* phần nghỉ để trống — phần số liệu vẫn phải ra */
       }
