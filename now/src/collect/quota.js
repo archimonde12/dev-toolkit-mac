@@ -155,11 +155,36 @@ export function forecastOf(used, resetsAt, windowMs, now) {
   };
 }
 
-/** Hai quãng nhìn lại của dự phóng theo nhịp. Xuất cho test. */
+/** Hai quãng nhìn lại cố định của dự phóng theo nhịp. Xuất cho test. */
 export const PACE_LOOKBACKS_MS = [24 * 3600_000, 48 * 3600_000];
 
+/** Giờ địa phương mở nấc "từ 7 giờ sáng cùng ngày". Xuất cho test. */
+export const MORNING_HOUR = 7;
+
 /**
- * Dự phóng theo nhịp NHANH NHẤT trong ba: từ đầu cửa sổ · 24 giờ qua · 48 giờ qua.
+ * Nấc này chỉ được đo khi đã qua ít nhất 2 giờ kể từ 7 giờ sáng. Sớm hơn thì một lượt gọi
+ * lẻ lúc 7 giờ 10 chia cho 10 phút ra đúng kiểu báo động giả mà `MIN_ELAPSED_FRAC` chặn ở
+ * cấp cửa sổ, và ở đây nó còn tệ hơn vì luật MAX của `forecastWith` sẽ chọn ngay con số vọt ấy.
+ */
+const MORNING_MIN_MS = 2 * 3600_000;
+
+/**
+ * Độ dài quãng nhìn lại "từ 7 giờ sáng cùng ngày", theo giờ của máy chạy server.
+ * `null` trước 9 giờ sáng, tức trước khi nấc này có đủ 2 giờ để chia.
+ *
+ * Tính lại từ `now` mỗi lượt chứ không cộng trừ một hằng số giờ: `setHours` theo múi giờ
+ * địa phương, nên ngày đổi giờ mùa hè vẫn rơi đúng 7 giờ trên đồng hồ treo tường.
+ */
+export function morningLookbackMs(now) {
+  const d = new Date(now);
+  d.setHours(MORNING_HOUR, 0, 0, 0);
+  const look = now - d.getTime();
+  return look >= MORNING_MIN_MS ? look : null;
+}
+
+/**
+ * Dự phóng theo nhịp NHANH NHẤT trong bốn: từ đầu cửa sổ · 24 giờ qua · 48 giờ qua · từ 7 giờ
+ * sáng cùng ngày.
  *
  * Đường thẳng từ đầu cửa sổ (`forecastOf`) trả lời sai đúng một ca, và là ca thường gặp
  * nhất trên máy này: nghỉ năm ngày đầu tuần rồi cắm mặt hai ngày cuối. Nhịp trung bình bị
@@ -183,6 +208,13 @@ export const PACE_LOOKBACKS_MS = [24 * 3600_000, 48 * 3600_000];
  * lăn của AG thì KHÔNG được suy từ tên: `*-5h` mang mốc reset cách đủ một cửa sổ nên rơi
  * vào `early`, còn `3p-weekly` mang mốc giữa cửa sổ và xưa nay vẫn `known:true` — với nó
  * nhịp 24/48h chỉ kéo dự phóng LÊN, và cú kẹp 0 ở dưới chặn chuyện `used` tụt sinh số âm.
+ *
+ * Nấc thứ tư, "từ 7 giờ sáng cùng ngày", thêm ngày 22/10 vì nấc 24 giờ trải nhịp lên cả
+ * đêm. Hôm đó khung 7 ngày đứng ở 38% từ 09:00 hôm trước tới 09:00 sáng, rồi lên 81% lúc
+ * 18:50. Nấc 24 giờ chia 43% cho 24 giờ ra 1,79%/giờ và dự phóng 92% lúc reset 01:00, trong
+ * khi nhịp làm việc thật là 4,3%/giờ và giữ nhịp ấy thì cạn trước reset. Mốc 7 giờ cắt bỏ
+ * phần đêm nên nhịp từ sáng ra 3,6%/giờ. Nó chỉ áp cho cửa sổ dài hơn một ngày: khung 5 giờ
+ * vốn đã đo nhịp trong ngày từ đầu cửa sổ, và đoạn trên về khung 5 giờ phải còn đúng.
  */
 export function forecastWith(used, resetsAt, windowMs, now, trail) {
   const base = forecastOf(used, resetsAt, windowMs, now);
@@ -190,7 +222,8 @@ export function forecastWith(used, resetsAt, windowMs, now, trail) {
 
   let perMs = used / base.elapsedMs; // tốc độ cũ — đường thẳng từ đầu cửa sổ
   let paceMs = null;
-  for (const look of PACE_LOOKBACKS_MS) {
+  const morning = windowMs > 24 * 3600_000 ? morningLookbackMs(now) : null;
+  for (const look of morning == null ? PACE_LOOKBACKS_MS : [...PACE_LOOKBACKS_MS, morning]) {
     if (look >= base.elapsedMs) continue;
     const target = now - look;
     let mark = null;

@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { forecastOf, forecastWith, parseApiQuota, parseQuota, retryAfterMs } from '../src/collect/quota.js';
+import {
+  forecastOf, forecastWith, morningLookbackMs, parseApiQuota, parseQuota, retryAfterMs,
+} from '../src/collect/quota.js';
 import { fileURLToPath } from 'node:url';
 import { after } from 'node:test';
 import {
@@ -376,8 +378,10 @@ test('không có vệt, hoặc vệt chưa phủ tới 24 giờ, đều rơi v�
   const base = forecastOf(30, wkReset, WK, wkNow);
   assert.deepEqual(forecastWith(30, wkReset, WK, wkNow, null), base);
   assert.deepEqual(forecastWith(30, wkReset, WK, wkNow, []), base);
-  // Vệt mới mở 6 tiếng — chưa với tới mốc 24h nào.
-  assert.deepEqual(forecastWith(30, wkReset, WK, wkNow, [{ at: wkNow - 6 * H, used: 28 }]), base);
+  // Vệt mới mở 1 tiếng — chưa với tới mốc 24h nào. Một tiếng chứ không dài hơn: mẫu nằm
+  // trước 7 giờ sáng thì nấc "từ 7 giờ sáng" đo được, mà nấc ấy chỉ mở từ 9 giờ, nên một
+  // mẫu cách 1 tiếng không bao giờ nằm trước 7 giờ, ở bất kỳ múi giờ nào CI chạy.
+  assert.deepEqual(forecastWith(30, wkReset, WK, wkNow, [{ at: wkNow - 1 * H, used: 28 }]), base);
 });
 
 test('khung 5 giờ tự rút về đường cũ — cả hai quãng nhìn lại đều dài hơn cửa sổ', () => {
@@ -414,6 +418,61 @@ test('forecast chưa đoán được (early/rolled/unknown) thì vệt không c�
   // Cửa sổ lăn kiểu AG: mốc reset luôn cách đủ một cửa sổ → phần đã trôi ≈ 0.
   const f = forecastWith(38, wkNow + WK, WK, wkNow, trail);
   assert.equal(f.known, false);
+});
+
+/* ── Nấc "từ 7 giờ sáng cùng ngày" ──────────────────────────────────────────────
+   Mọi mốc ở đây dựng bằng `new Date(năm, tháng, ngày, giờ)`, tức giờ ĐỊA PHƯƠNG của máy chạy
+   test, vì nấc này đo theo đồng hồ treo tường. Viết bằng một chuỗi có múi giờ cố định thì CI
+   chạy ở Los Angeles, Kiritimati và Chatham sẽ thấy 7 giờ sáng rơi vào ba chỗ khác nhau. */
+
+const local = (d, h, m = 0) => new Date(2026, 9, d, h, m).getTime();
+
+test('nấc 7 giờ chỉ mở từ 9 giờ sáng, và dài đúng bằng quãng từ 7 giờ tới giờ', () => {
+  assert.equal(morningLookbackMs(local(22, 6, 30)), null, 'trước 7 giờ thì chưa có sáng nay');
+  assert.equal(morningLookbackMs(local(22, 8, 59)), null, 'chưa đủ 2 giờ để chia');
+  assert.equal(morningLookbackMs(local(22, 9)), local(22, 9) - local(22, 7));
+  assert.equal(morningLookbackMs(local(22, 18, 50)), local(22, 18, 50) - local(22, 7));
+});
+
+test('ca 22/10: làm từ 9 giờ tới 18:50, nấc 7 giờ thắng nấc 24 giờ vì cắt bỏ phần đêm', () => {
+  const now = local(22, 18, 50);
+  const reset = local(23, 1);
+  const trail = [
+    { at: local(20, 18), used: 36 },
+    { at: local(21, 18, 50), used: 38 },
+    { at: local(22, 7), used: 38 },
+    { at: local(22, 9), used: 38 },
+  ];
+  const f = forecastWith(81, reset, WK, now, trail);
+  const look = now - local(22, 7);
+  assert.equal(f.paceMs, look, 'quãng thắng phải là nấc 7 giờ');
+  assert.ok(Math.abs(f.perHour - (43 / look) * H) < 1e-9, `43% chia cho quãng từ 7 giờ, nhận ${f.perHour}`);
+  // Nấc 24 giờ một mình chỉ ra 1,79%/giờ và 92%: đúng con số người dùng thấy là vô lý.
+  assert.equal(f.willExhaust, true);
+  assert.ok(f.exhaustAt < reset, 'giữ nhịp từ sáng thì cạn trước mốc reset 01:00');
+});
+
+test('trước 9 giờ sáng thì nấc 7 giờ đứng ngoài, dự phóng là đúng kết quả của ba nấc cũ', () => {
+  const now = local(22, 8, 30);
+  const reset = local(23, 1);
+  // 24h: 10% / 24 giờ thắng đường từ đầu cửa sổ (40% / 151,5 giờ). Mẫu 06:59 mà lọt vào thì
+  // nấc 7 giờ ra 10% / 1,5 giờ và thắng hết, nên `paceMs` nói được nấc ấy có đứng ngoài không.
+  const trail = [
+    { at: local(21, 8, 30), used: 30 },
+    { at: local(22, 6, 59), used: 30 },
+  ];
+  const f = forecastWith(40, reset, WK, now, trail);
+  assert.equal(f.paceMs, 24 * H);
+});
+
+test('khung 5 giờ không nhận nấc 7 giờ, kể cả khi nấc ấy ngắn hơn phần cửa sổ đã trôi', () => {
+  const now = local(22, 10);
+  const reset = local(22, 10, 30); // mở lúc 05:30, đã trôi 4,5 giờ, nấc 7 giờ dài 3 giờ
+  const trail = [
+    { at: local(22, 5, 30), used: 0 },
+    { at: local(22, 6, 59), used: 0 },
+  ];
+  assert.deepEqual(forecastWith(30, reset, 5 * H, now, trail), forecastOf(30, reset, 5 * H, now));
 });
 
 /* ── Sổ chủ sở hữu DATA_DIR ──────────────────────────────────────────────────── */
