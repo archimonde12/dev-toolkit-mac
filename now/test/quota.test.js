@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
-  forecastOf, forecastWith, morningLookbackMs, parseApiQuota, parseQuota, retryAfterMs,
+  credOf, forecastOf, forecastWith, morningLookbackMs, parseApiQuota, parseQuota, retryAfterMs,
 } from '../src/collect/quota.js';
 import { fileURLToPath } from 'node:url';
 import { after } from 'node:test';
@@ -211,6 +211,27 @@ test('mốc thời gian dạng số vẫn đúng dù là giây hay mili-giây', 
   const ms = parseApiQuota(body({ five_hour: { utilization: 5, resets_at: API_NOW + 600_000 } }), API_NOW, API_NOW);
   assert.equal(sec.fiveHour.resetsInMs, 600_000);
   assert.equal(ms.fiveHour.resetsInMs, 600_000, 'ngưỡng 1e11 tách được hai đơn vị, không cần đoán');
+});
+
+/**
+ * Mục Keychain. Ca thật ngày 8/11/2026: refresh token chết, Claude Code xoá rỗng token
+ * nhưng giữ mục, và board báo nhầm là macOS từ chối quyền suốt hai ngày.
+ */
+const keychain = (oauth) => JSON.stringify({ mcpOAuth: { srv: { accessToken: 'mcp-secret' } }, claudeAiOauth: oauth });
+
+test('mục còn token: lấy đúng token và hạn, không mang theo gì khác', () => {
+  const cred = credOf(keychain({ accessToken: 'tok', refreshToken: 'ref', expiresAt: API_NOW }));
+  assert.deepEqual(cred, { token: 'tok', expiresAt: API_NOW });
+});
+
+test('mục còn nhưng token bị xoá rỗng: là đăng xuất, không phải "không đọc được"', () => {
+  const cred = credOf(keychain({ accessToken: '', refreshToken: '', expiresAt: 0 }));
+  assert.deepEqual(cred, { loggedOut: true });
+});
+
+test('không có claudeAiOauth hoặc JSON hỏng: không có token', () => {
+  assert.equal(credOf(JSON.stringify({ mcpOAuth: {} })), null);
+  assert.equal(credOf('không phải json'), null);
 });
 
 /**

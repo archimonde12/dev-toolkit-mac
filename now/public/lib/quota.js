@@ -198,6 +198,7 @@ export const usedText = (w) => (w?.expired || w?.used == null ? '—' : pctText(
  */
 const DEGRADED = {
   'no-auth': 'quota.noAuth',
+  'login-expired': 'quota.loginExpired',
   'token-expired': 'quota.tokenExpired',
   http: 'quota.httpFail',
   timeout: 'quota.offline',

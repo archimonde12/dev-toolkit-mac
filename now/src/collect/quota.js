@@ -53,6 +53,9 @@ const run = promisify(execFile);
  */
 const BACKOFF_MS = {
   'no-auth': 10 * 60 * 1000,
+  // Lượt đọc Keychain đã thành công nên không có hộp thoại nào để làm phiền, và không ra
+  // mạng. Nghỉ ngắn để số quay lại trong vòng một phút sau khi người dùng đăng nhập lại.
+  'login-expired': 60 * 1000,
   'token-expired': 5 * 60 * 1000,
   http: 5 * 60 * 1000,
   timeout: 60 * 1000,
@@ -355,9 +358,23 @@ async function readToken() {
     // "không có token" — phân biệt thêm cũng không đổi được việc gì.
     return null;
   }
+  return credOf(stdout);
+}
+
+/**
+ * Phần thuần của `readToken`, tách ra để test được mà không đụng Keychain thật.
+ *
+ * Mục đọc được mà `accessToken` rỗng là một ca riêng (`loggedOut`), không gộp vào "không
+ * có token". Đó là dấu vết refresh token đã chết: lượt làm mới hỏng thì Claude Code xoá
+ * rỗng token nhưng giữ nguyên mục (đo ngày 8/11/2026, khoảng 29 ngày sau lần đăng nhập).
+ * Cách chữa là đăng nhập lại, còn câu cũ bảo người dùng đi tìm quyền Keychain bị từ chối
+ * và họ mất hai ngày không biết vì sao số đứng yên.
+ */
+export function credOf(stdout) {
   try {
     const oauth = JSON.parse(stdout)?.claudeAiOauth;
-    return oauth?.accessToken ? { token: oauth.accessToken, expiresAt: oauth.expiresAt ?? null } : null;
+    if (oauth?.accessToken) return { token: oauth.accessToken, expiresAt: oauth.expiresAt ?? null };
+    return oauth ? { loggedOut: true } : null;
   } catch {
     return null;
   }
@@ -385,6 +402,7 @@ async function fetchFresh(now) {
   calls += 1;
   const cred = await readToken();
   if (!cred) return { ok: false, reason: 'no-auth' };
+  if (cred.loggedOut) return { ok: false, reason: 'login-expired' };
   // Gọi bằng token đã chết chỉ tổ ăn 401. Chặn từ đây, và để backoff cho nó nghỉ đủ
   // lâu để Claude Code kịp làm mới trong lúc đó.
   if (cred.expiresAt && cred.expiresAt <= now) return { ok: false, reason: 'token-expired' };

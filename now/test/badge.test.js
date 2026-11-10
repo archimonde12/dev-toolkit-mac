@@ -53,11 +53,17 @@ test('token hết hạn: nói ra CÁCH CHỮA, không chỉ nói là hỏng', ()
 });
 
 test('mỗi lý do tụt tầng đều có câu của nó, không rơi vào im lặng', () => {
-  for (const reason of ['no-auth', 'token-expired', 'http', 'timeout', 'network']) {
+  for (const reason of ['no-auth', 'login-expired', 'token-expired', 'http', 'timeout', 'network']) {
     const b = badgeOf(healthy({ degraded: reason }), NOW);
     assert.ok(b.quota.note, `${reason} phải nói được một câu`);
     assert.notEqual(b.quota.note, reason, `${reason} không được lọt ra màn hình ở dạng khoá`);
   }
+});
+
+test('đăng nhập hết hạn: câu nhắc đưa đúng lệnh đăng nhập lại, không đổ cho quyền Keychain', () => {
+  const b = badgeOf(healthy({ degraded: 'login-expired', stale: true }), NOW);
+  assert.match(b.quota.note, /claude auth login/);
+  assert.doesNotMatch(b.quota.note, /quyền|denied/);
 });
 
 test('lý do lạ vẫn ra được một câu, không lọt khoá thô ra màn hình', () => {
