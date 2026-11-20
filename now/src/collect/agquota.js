@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import http from 'node:http';
 import path from 'node:path';
 import {
   AG_QUOTA_CACHE,
@@ -147,15 +148,8 @@ async function discover(pid) {
   ];
 
   for (const port of ports) {
-    let html;
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1500) });
-      if (!res.ok) continue;
-      html = await res.text();
-    } catch {
-      continue;
-    }
-    const token = html.match(/"csrfToken":"([^"]+)"/)?.[1];
+    const html = await loopbackPage(port);
+    const token = html?.match(/"csrfToken":"([^"]+)"/)?.[1];
     if (token) return { pid, port, token };
     // Antigravity 2.39+: trang vẫn đó nhưng `csrfToken` rỗng — app đưa token cho server qua
     // stdin (`--read_host_bridge_token_from_stdin`), không còn để lộ ở đâu. Đó là cửa khoá
@@ -164,6 +158,41 @@ async function discover(pid) {
     if (html.includes('"csrfToken":""')) return { pid, locked: true };
   }
   return null;
+}
+
+/**
+ * Trang gốc của một cổng loopback, hoặc `null` khi cổng không đáp 2xx.
+ *
+ * Dùng `node:http` chứ không dùng `fetch`: server để `csrfToken` rỗng khi request mang
+ * `Sec-Fetch-Mode: cors` (dấu hiệu của một trang web khác đang gọi vào), mà `fetch` của
+ * Node luôn tự gắn header đó và không cho ghi đè. Đo ngày 20/11/2026 trên Antigravity
+ * 2.32.2: cùng một cổng, `fetch` nhận chuỗi rỗng còn `node:http` nhận đủ token, và token đó gọi
+ * `RetrieveUserQuotaSummary` qua `fetch` vẫn ra 200. Trước khi đổi, mọi lượt dò đều về
+ * `no-port` trong khi cổng vẫn mở.
+ */
+export function loopbackPage(port) {
+  return new Promise((resolve) => {
+    const req = http.get({ host: '127.0.0.1', port, path: '/', timeout: 1500 }, (res) => {
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        res.resume();
+        return resolve(null);
+      }
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => {
+        body += chunk;
+        // Trang thật nặng khoảng 4KB. Cổng nào trả nhiều hơn hẳn thì không phải trang này.
+        if (body.length > 256 * 1024) req.destroy();
+      });
+      res.on('end', () => resolve(body));
+      res.on('error', () => resolve(null));
+    });
+    req.on('timeout', () => req.destroy());
+    req.on('error', () => resolve(null));
+    // Lưới cuối: lượt bị huỷ giữa chừng có thể không phát `end` lẫn `error`. Promise đã
+    // resolve rồi thì lần gọi này không làm gì.
+    req.on('close', () => resolve(null));
+  });
 }
 
 /**

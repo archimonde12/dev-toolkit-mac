@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAgQuota } from '../src/collect/agquota.js';
+import http from 'node:http';
+import { loopbackPage, parseAgQuota } from '../src/collect/agquota.js';
 
 /**
  * Hạn mức Antigravity.
@@ -212,4 +213,36 @@ test('hubOf: đọc tờ khai daemon đúng PID, bỏ tờ khai cũ và tờ h�
   assert.equal(await hubOf(99, dir), null);
   assert.equal(await hubOf(42, path.join(dir, 'missing')), null);
   await fs.rm(dir, { recursive: true });
+});
+
+/**
+ * Antigravity (đo trên 2.32.2) để `csrfToken` rỗng khi request mang `Sec-Fetch-Mode: cors`,
+ * mà `fetch` của Node luôn gắn header đó. Server giả dưới đây làm y như vậy, nên đổi `loopbackPage`
+ * về `fetch` là test này đỏ, đúng như cái trang đã ra `no-port` từ 11/11/2026.
+ */
+test('trang loopback đọc được token mà server giấu khỏi request kiểu trình duyệt', async () => {
+  const server = http.createServer((req, res) => {
+    const token = req.headers['sec-fetch-mode'] === 'cors' ? '' : 'tok-123';
+    res.end(`<script>window.__APP_CONFIG__ = {"csrfToken":"${token}"};</script>`);
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  try {
+    const html = await loopbackPage(server.address().port);
+    assert.match(html, /"csrfToken":"tok-123"/);
+  } finally {
+    server.close();
+  }
+});
+
+test('cổng không đáp 2xx thì trang là null', async () => {
+  const server = http.createServer((req, res) => {
+    res.statusCode = 400;
+    res.end('no');
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  try {
+    assert.equal(await loopbackPage(server.address().port), null);
+  } finally {
+    server.close();
+  }
 });
