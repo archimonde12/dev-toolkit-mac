@@ -137,6 +137,7 @@ function miniRow(entry) {
 /** Vì sao số Cursor bị cũ, nói theo đúng tầng đã tụt xuống — xem `collect/cursor.js`. */
 const DEGRADED_NOTE = {
   'no-auth': 'tools.cNoAuth',
+  'no-keychain': 'tools.cNoKeychain',
   'token-expired': 'tools.cNoAuth',
   http: 'tools.cHttp',
   timeout: 'tools.cOffline',

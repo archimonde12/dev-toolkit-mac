@@ -7,7 +7,7 @@ import {
   CURSOR_EVENTS_REDO_DAYS,
   CURSOR_EVENTS_TTL_MS,
 } from '../config.js';
-import { post, readCursorToken } from './cursor.js';
+import { post, readCursorAuth } from './cursor.js';
 import { localDay } from './usage.js';
 
 /**
@@ -224,8 +224,8 @@ function redoFrom(current, now) {
  * `foldEvents` tự bỏ sự kiện ngoài khoảng lúc gộp.
  */
 async function fetchEvents(floor, now) {
-  const token = await readCursorToken();
-  if (!token) return { ok: false, reason: 'no-auth' };
+  const { token, reason } = await readCursorAuth();
+  if (!token) return { ok: false, reason };
 
   const events = [];
   let pages = 0;

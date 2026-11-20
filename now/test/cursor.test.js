@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ceilingFrom, parseCursorUsage, parseSandUsage } from '../src/collect/cursor.js';
+import crypto from 'node:crypto';
+import { ceilingFrom, decryptSafeStorage, parseCursorUsage, parseSandUsage } from '../src/collect/cursor.js';
 
 /**
  * Hạn mức Cursor.
@@ -280,4 +281,30 @@ test('Grok Bot: quỹ chung Enterprise hoặc thiếu phần trăm thì không c
   const g = parseSandUsage(noStart, NOW_1011);
   assert.equal(g.windowMs, null);
   assert.equal(g.forecast.known, false);
+});
+
+/**
+ * Token Cursor 3.30 lưu trong `state.vscdb` đã mã hoá bằng `safeStorage` của Electron.
+ * Test dựng blob đúng như Electron trên macOS: tiền tố, base64, `v10`, AES-128-CBC với
+ * khoá PBKDF2 và IV 16 dấu cách. Mật khẩu ở đây là giả, không đụng Keychain thật.
+ */
+const keyOf = (pw) => crypto.pbkdf2Sync(pw, 'saltysalt', 1003, 16, 'sha1');
+const sealed = (plain, pw, tag = 'v10') => {
+  const c = crypto.createCipheriv('aes-128-cbc', keyOf(pw), Buffer.alloc(16, 0x20));
+  const blob = Buffer.concat([Buffer.from(tag, 'latin1'), c.update(plain, 'utf8'), c.final()]);
+  return `cursor-safe-storage:v1:${blob.toString('base64')}`;
+};
+
+test('safeStorage: giải mã ra đúng token', () => {
+  const jwt = 'aaa.bbb.ccc';
+  assert.equal(decryptSafeStorage(sealed(jwt, 'pw-1'), keyOf('pw-1')), jwt);
+});
+
+test('safeStorage: sai khoá thì null, không ném', () => {
+  const out = decryptSafeStorage(sealed('aaa.bbb.ccc', 'pw-1'), keyOf('pw-2'));
+  assert.ok(out == null || out !== 'aaa.bbb.ccc');
+});
+
+test('safeStorage: blob không mang v10 thì null', () => {
+  assert.equal(decryptSafeStorage(sealed('aaa.bbb.ccc', 'pw-1', 'v11'), keyOf('pw-1')), null);
 });

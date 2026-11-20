@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -55,6 +56,8 @@ const BACKOFF_MS = {
   // nhất bảng này, nhưng vẫn có hạn: cài Cursor xong không phải khởi động lại dashboard.
   'not-installed': 30 * 60 * 1000,
   'no-auth': 10 * 60 * 1000,
+  // Ngắn hơn `no-auth`: người dùng vừa bấm "Always Allow" thì số nên hiện sớm.
+  'no-keychain': 2 * 60 * 1000,
   'token-expired': 10 * 60 * 1000,
   http: 5 * 60 * 1000,
   timeout: 60 * 1000,
@@ -373,18 +376,97 @@ export function parseCursorUsage(body, agg, at, now = Date.now(), an = null, san
  * bỏ qua WAL, nghĩa là đọc trúng token cũ ngay sau khi Cursor làm mới đăng nhập.
  *
  * Giá trị đọc ra không bao giờ đi vào log hay payload, kể cả khi hỏng.
+ *
+ * Trả `{ token }` hoặc `{ reason }`. Hai lý do hỏng dẫn tới hai việc khác nhau: `no-auth`
+ * là chưa đăng nhập Cursor, còn `no-keychain` là token có đó nhưng macOS không cho đọc
+ * khoá giải mã. Gộp chung thì màn hình bảo người dùng đi đăng nhập lại một tài khoản
+ * vẫn đang đăng nhập.
  */
-export async function readCursorToken() {
+export async function readCursorAuth() {
   const out = await run(
     'sqlite3',
     [`file:${CURSOR_STATE_DB}?mode=ro`, "select value from ItemTable where key='cursorAuth/accessToken'"],
     { timeout: 5000 },
   );
-  const tok = out.trim();
-  // Ba đoạn ngăn bằng dấu chấm = còn là JWT. Chưa đăng nhập hay `sqlite3` vắng mặt đều
-  // rơi về chuỗi rỗng ở đây — cả hai là "không có token". Ca "chưa cài Cursor" thì
-  // `cursorInstalled` đã bắt trước, vì nó cần một câu trả lời KHÁC hẳn: không có gì để nói.
-  return tok && tok.split('.').length === 3 ? tok : null;
+  const stored = out.trim();
+  // Chưa đăng nhập hay `sqlite3` vắng mặt đều rơi về chuỗi rỗng ở đây — cả hai là "không
+  // có token". Ca "chưa cài Cursor" thì `cursorInstalled` đã bắt trước, vì nó cần một câu
+  // trả lời KHÁC hẳn: không có gì để nói.
+  if (!stored) return { reason: 'no-auth' };
+  // Bản cũ lưu token trần, nên vẫn nhận token trần.
+  if (!stored.startsWith(SAFE_STORAGE_PREFIX)) return jwtOrNoAuth(stored);
+
+  let key = await safeStorageKey();
+  if (!key) return { reason: 'no-keychain' };
+  let tok = decryptSafeStorage(stored, key);
+  // Khoá đã nhớ có thể cũ: cài lại Cursor là nó sinh khoá mới trong Keychain. Đọc lại một lần.
+  if (tok == null) {
+    keyPromise = null;
+    key = await safeStorageKey();
+    if (!key) return { reason: 'no-keychain' };
+    tok = decryptSafeStorage(stored, key);
+  }
+  return tok == null ? { reason: 'no-auth' } : jwtOrNoAuth(tok);
+}
+
+// Ba đoạn ngăn bằng dấu chấm = còn là JWT.
+const jwtOrNoAuth = (tok) => (tok.split('.').length === 3 ? { token: tok } : { reason: 'no-auth' });
+
+/**
+ * Token trong `state.vscdb` giờ được mã hoá bằng `safeStorage` của Electron và mang
+ * tiền tố này. Đo ngày 20/11/2026 trên Cursor 3.30.14: trước đó token là JWT trần, giờ là
+ * chuỗi một đoạn bắt đầu bằng tiền tố dưới đây, nên phép thử "ba đoạn" cũ loại nó và cả
+ * khối Cursor lẫn quỹ Grok Bot đứng ở `no-auth` từ 02/11.
+ */
+const SAFE_STORAGE_PREFIX = 'cursor-safe-storage:v1:';
+
+/**
+ * Mục Keychain giữ mật khẩu của `safeStorage`. Electron đặt tên theo app: service
+ * "Cursor Safe Storage", account "Cursor Key".
+ */
+const SAFE_STORAGE_SERVICE = 'Cursor Safe Storage';
+
+let keyPromise = null; // Promise<Buffer|null>, nhớ suốt đời tiến trình khi đọc được
+
+/**
+ * Khoá AES suy ra từ mật khẩu trong Keychain. Đọc Keychain đúng một lần mỗi tiến trình:
+ * mật khẩu này không đổi, còn `security` thì mỗi lượt tốn vài chục mili-giây.
+ *
+ * Lần đầu macOS hỏi quyền cho `/usr/bin/security`; người dùng cần bấm "Always Allow".
+ * Server chạy nền chỉ chờ 5 giây, nên hộp thoại hiện lúc không ai ngồi máy thì lượt đó
+ * ra `no-keychain` và thử lại sau một nhịp lùi.
+ */
+function safeStorageKey() {
+  keyPromise ??= run('security', ['find-generic-password', '-s', SAFE_STORAGE_SERVICE, '-w'], {
+    timeout: 5000,
+  }).then((out) => {
+    const password = out.trim();
+    if (!password) {
+      keyPromise = null; // bị từ chối hay hết giờ thì lượt sau hỏi lại
+      return null;
+    }
+    // Cách dẫn khoá của Chromium trên macOS, mà `safeStorage` của Electron dùng lại.
+    return crypto.pbkdf2Sync(password, 'saltysalt', 1003, 16, 'sha1');
+  });
+  return keyPromise;
+}
+
+/**
+ * Giải mã một giá trị mang `SAFE_STORAGE_PREFIX`. Phần thuần, tách ra để test được mà
+ * không đụng Keychain thật.
+ *
+ * Sau tiền tố là base64 của blob `v10` + AES-128-CBC, IV là 16 dấu cách. Blob không mang
+ * `v10` hoặc giải mã hỏng thì trả `null`, không ném.
+ */
+export function decryptSafeStorage(stored, key) {
+  try {
+    const blob = Buffer.from(stored.slice(SAFE_STORAGE_PREFIX.length), 'base64');
+    if (blob.subarray(0, 3).toString('latin1') !== 'v10') return null;
+    const d = crypto.createDecipheriv('aes-128-cbc', key, Buffer.alloc(16, 0x20));
+    return Buffer.concat([d.update(blob.subarray(3)), d.final()]).toString('utf8');
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -455,8 +537,8 @@ export async function post(method, token, now, payload = {}) {
 async function fetchFresh(now) {
   calls += 1;
   if (!(await cursorInstalled())) return { ok: false, reason: 'not-installed' };
-  const token = await readCursorToken();
-  if (!token) return { ok: false, reason: 'no-auth' };
+  const { token, reason } = await readCursorAuth();
+  if (!token) return { ok: false, reason };
   const exp = jwtExpMs(token);
   if (exp != null && exp <= now) return { ok: false, reason: 'token-expired' };
 

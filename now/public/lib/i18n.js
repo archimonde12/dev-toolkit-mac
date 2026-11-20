@@ -1616,6 +1616,8 @@ const DICT = {
       'Cursor <b>không gửi mức trần sử dụng</b> trong phản hồi — dashboard suy ngược ra từ phần trăm: <b>trần = đã tiêu ÷ phần trăm</b>. Trường <b>limit</b> mà Cursor gửi kèm là <b>giá gói ($20/tháng)</b>, không phải trần: lấy nó chia thì ra 244% trong khi Cursor tự báo 14%. Nên phần trăm là số gốc và luôn được hiện to; cặp đô chỉ là cách viết lại nó, và biến mất khi chưa tiêu đủ để chia.',
     'tools.cNoAuth':
       'Không đọc được token đăng nhập Cursor. Dashboard lấy nó từ SQLite của Cursor (~/Library/Application Support/Cursor), nên cần đăng nhập Cursor ít nhất một lần.',
+    'tools.cNoKeychain':
+      'Cursor đã mã hoá token đăng nhập, và macOS chưa cho dashboard đọc khoá giải mã trong Keychain. Chạy lệnh security find-generic-password -s "Cursor Safe Storage" -w > /dev/null trong terminal rồi bấm Always Allow; số sẽ hiện lại sau vài phút.',
     'tools.cHttp': 'Endpoint hạn mức của Cursor trả về lỗi. Đây là RPC nội bộ không có tài liệu — hình dạng có thể đã đổi.',
     'tools.cOffline': 'Không gọi được endpoint hạn mức của Cursor — mạng hỏng hoặc quá hạn chờ.',
     'tools.cEmpty': 'Gọi được endpoint nhưng phản hồi không có số hạn mức nào.',
@@ -3248,6 +3250,8 @@ const DICT = {
       "Cursor <b>doesn't send a usage cap</b> in its response — the dashboard works it back out of the percentage: <b>cap = spent ÷ percent</b>. The <b>limit</b> field Cursor does send is the <b>plan price ($20/month)</b>, not the cap: divide by it and you get 244% while Cursor itself reports 14%. So the percentage is the real number and always leads; the dollar pair is just a restatement, and it disappears when too little has been spent to divide by.",
     'tools.cNoAuth':
       "Couldn't read the Cursor login token. The dashboard reads it from Cursor's own SQLite (~/Library/Application Support/Cursor), so you need to have signed in to Cursor at least once.",
+    'tools.cNoKeychain':
+      'Cursor now encrypts its login token, and macOS has not let the dashboard read the decryption key in the Keychain. Run security find-generic-password -s "Cursor Safe Storage" -w > /dev/null in a terminal and click Always Allow; the numbers come back within a few minutes.',
     'tools.cHttp': "Cursor's usage endpoint returned an error. This is an undocumented internal RPC — its shape may have changed.",
     'tools.cOffline': "Couldn't reach Cursor's usage endpoint — network failure or timeout.",
     'tools.cEmpty': 'The endpoint answered, but the response carried no usage numbers.',

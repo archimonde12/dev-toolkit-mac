@@ -327,9 +327,11 @@ export const QUOTA_STALE_MS = 5 * 60 * 1000;
 /**
  * Hạn mức gói Cursor — bề mặt thứ hai có hạn mức đọc được, sau Claude.
  *
- * Cursor cất token đăng nhập TRẦN (không mã hoá) trong SQLite `state.vscdb`, khoá
- * `cursorAuth/accessToken`, và **không cache một con số usage nào xuống đĩa** — nên
- * muốn biết đã tiêu bao nhiêu thì bắt buộc phải gọi endpoint, y như Claude.
+ * Cursor cất token đăng nhập trong SQLite `state.vscdb`, khoá `cursorAuth/accessToken`.
+ * Bản cũ để token trần, bản đo ngày 20/11/2026 (3.30.14) mã hoá nó bằng khoá trong
+ * Keychain — xem `readCursorAuth` ở `collect/cursor.js`. Cursor **không cache một con số
+ * usage nào xuống đĩa** — nên muốn biết đã tiêu bao nhiêu thì bắt buộc phải gọi endpoint,
+ * y như Claude.
  *
  * Mở bằng `mode=ro` chứ không copy file: `state.vscdb` ở đây nặng 124MB, chép mỗi
  * 30 giây là vô lý, mà SQLite ở chế độ WAL cho phép đọc song song trong lúc Cursor
