@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Khảo sát giao diện: đề xuất sửa để duyệt</title>
+<!--
+  MẪU TRANG KHẢO SÁT (quy tắc consult-before-changing). Cách dùng:
+  1. Chép file này vào dự án, vd. design-review/2026-12-01-settings.html (ảnh chụp để cạnh, vd. design-review/shots/).
+  2. Chỉ sửa khối <script id="report" type="application/json"> bên dưới. Không sửa phần còn lại.
+  3. Mỗi mục: id (F1, F2…), where (trang · vùng), file (đường dẫn:dòng), rule (id quy tắc), rule_text (câu quy tắc),
+     strength ("must" | "should" | "bug"), problem (đang sai gì, lời thường), proposal (sẽ sửa thế nào), effort ("nhỏ" | "vừa" | "lớn"),
+     before / after: { "img": "shots/f1-before.png" } hoặc { "html": "<button>…</button>", "css": "…" } hoặc { "text": "…" }.
+  4. Mở bằng trình duyệt. Người dùng chọn Duyệt / Bỏ / Cần bàn, ghi chú, rồi bấm "Chép kết quả" và dán lại cho Claude.
+  Chữ trong trang theo đúng quy tắc của skill: một ngôn ngữ, màu mang nghĩa (cam = chờ, đỏ chỉ cho lỗi), không dùng màu làm dấu hiệu duy nhất.
+-->
+<style>
+  :root { --ink: #111; --ink-2: #5c5c5c; --line: #d9d9d9; --wash: #f4f4f4; --warn: #8f5300; --warn-soft: #fdeccd; --good: #1b7a3a; --good-soft: #e3f3e8; --bad: #b3261e; --r: 10px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: #fff; font: 400 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 120px; }
+  h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+  .lead { margin: 6px 0 0; color: var(--ink-2); max-width: 75ch; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink-2); }
+  .meta b { color: var(--ink); }
+  .how { margin: 20px 0 0; padding: 12px 16px; background: var(--wash); border-radius: var(--r); font-size: 14px; }
+  .how ol { margin: 4px 0 0; padding-left: 20px; }
+  .filters { display: flex; gap: 8px; margin: 24px 0 12px; flex-wrap: wrap; }
+  .filters button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .item { border: 1px solid var(--line); border-radius: var(--r); margin: 0 0 20px; overflow: hidden; }
+  .item.d-approve { border-color: var(--good); }
+  .item.d-discuss { border-color: var(--warn); }
+  .ihead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 14px 16px 10px; }
+  .ihead h2 { margin: 0; font-size: 17px; }
+  .fid { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .badge { font-size: 12px; font-weight: 600; border-radius: 4px; padding: 1px 7px; border: 1px solid var(--line); }
+  .badge.must { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .badge.bug { color: var(--bad); border-color: var(--bad); }
+  .where { font-size: 13px; color: var(--ink-2); }
+  .where code { font-size: 12px; background: var(--wash); padding: 1px 5px; border-radius: 4px; }
+  .rule { margin: 0 16px; padding: 8px 12px; border-left: 3px solid var(--ink); font-size: 14px; }
+  .rule code { font-size: 12px; color: var(--ink-2); }
+  .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 14px 16px; }
+  .side h3 { margin: 0 0 6px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .side.now h3 { color: var(--ink-2); }
+  .side p { margin: 8px 0 0; font-size: 14px; }
+  .vis { border: 1px solid var(--line); border-radius: 8px; background: var(--wash); min-height: 120px; display: grid; place-items: center; overflow: hidden; }
+  .vis img { display: block; max-width: 100%; height: auto; }
+  .vis iframe { width: 100%; height: 180px; border: 0; background: #fff; }
+  .vis .txt { padding: 16px; font-size: 14px; color: var(--ink-2); }
+  .decide { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-top: 1px solid var(--line); background: #fafafa; }
+  .seg { display: inline-flex; border: 1px solid var(--ink); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-left: 1px solid var(--ink); background: #fff; padding: 6px 14px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .seg button:first-child { border-left: 0; }
+  .seg button[aria-checked="true"].approve { background: var(--good-soft); color: var(--good); font-weight: 700; }
+  .seg button[aria-checked="true"].skip { background: var(--ink); color: #fff; font-weight: 700; }
+  .seg button[aria-checked="true"].discuss { background: var(--warn-soft); color: var(--warn); font-weight: 700; }
+  .effort { font-size: 13px; color: var(--ink-2); }
+  .note { flex: 1 1 260px; min-height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; resize: vertical; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--ink); }
+  .bar .in { max-width: 1180px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+  .count { font-size: 14px; }
+  .count .pend { color: var(--warn); background: var(--warn-soft); border-radius: 999px; padding: 2px 9px; font-weight: 700; }
+  .copy { margin-left: auto; border: 0; background: var(--ink); color: #fff; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; }
+  .copied { font-size: 13px; color: var(--good); }
+  @media (max-width: 760px) { .cmp { grid-template-columns: 1fr; } .copy { margin-left: 0; } }
+</style>
+</head>
+<body>
+<!-- ===== DỮ LIỆU: Claude chỉ sửa khối này ===== -->
+<script id="report" type="application/json">
+{
+ "id": "devtools-popover-2026-12-01",
+ "title": "Dev Tools · popover thanh menu",
+ "site": "Dev Tools.app (index.html trong WKWebView 960×700)",
+ "scope": "Popover: thanh bên, tab Timestamp, JSON, Encode, Generate, System",
+ "date": "01/12/2026",
+ "items": [
+  {
+   "id": "F1",
+   "where": "Thanh bên · mục đang chọn",
+   "file": "devtools/index.html:43",
+   "rule": "selected-is-neutral",
+   "rule_text": "Mục đang chọn (menu, tab) nhấn bằng màu trung tính: nền đậm hơn một bậc, icon và chữ đậm hơn. Không tô màu accent chói.",
+   "strength": "must",
+   "effort": "nhỏ",
+   "problem": "Tab đang mở (Timestamp, JSON…) tô kín màu xanh teal chữ trắng: chói nhất popover, giành chú ý khỏi nội dung và trùng màu với nút chính.",
+   "proposal": "Nền xám đậm hơn nền thanh bên một bậc, chữ và icon màu mực đậm; teal để dành cho nút chính và focus.",
+   "before": {
+    "html": "<div class=s><div class=\"a sel\"><svg class=i viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6.25\"/><path d=\"M8 4.5V8l2.5 1.5\"/><\/svg>Timestamp<\/div><div class=sub><div class=on>Timestamp to date<\/div><div>Date to timestamp<\/div><div>Duration<\/div><\/div><div class=a>{ } JSON<\/div><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.s{width:190px;background:#E6E8EB;padding:10px;border-radius:8px}.a{display:flex;gap:9px;align-items:center;padding:6px 8px;border-radius:7px;font-weight:500}.sub{margin:3px 0 6px 17px;padding-left:11px;border-left:1px solid #DADDE2;font-size:12.5px}.sub div{padding:3px 8px}.i{width:16px;height:16px;fill:none;stroke:#687280;stroke-width:1.4}.sel{background:#0B7A83;color:#fff}.sel .i{stroke:#fff}.sub{color:#687280}.on{color:#1A1D21;font-weight:500}"
+   },
+   "after": {
+    "html": "<div class=s><div class=\"a sel\"><svg class=i viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6.25\"/><path d=\"M8 4.5V8l2.5 1.5\"/><\/svg>Timestamp<\/div><div class=sub><div class=on>Timestamp to date<\/div><div>Date to timestamp<\/div><div>Duration<\/div><\/div><div class=a>{ } JSON<\/div><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.s{width:190px;background:#E6E8EB;padding:10px;border-radius:8px}.a{display:flex;gap:9px;align-items:center;padding:6px 8px;border-radius:7px;font-weight:500}.sub{margin:3px 0 6px 17px;padding-left:11px;border-left:1px solid #DADDE2;font-size:12.5px}.sub div{padding:3px 8px}.i{width:16px;height:16px;fill:none;stroke:#687280;stroke-width:1.4}.sel{background:#D3D7DC;color:#1A1D21;font-weight:600}.sel .i{stroke:#1A1D21}.sub{color:#555D69}.on{color:#1A1D21;font-weight:600}"
+   }
+  },
+  {
+   "id": "F2",
+   "where": "Thanh bên · mục con và đồng hồ",
+   "file": "devtools/index.html:47",
+   "rule": "contrast-aa",
+   "rule_text": "Chữ thường đạt tương phản ≥ 4.5:1 với nền, chữ lớn ≥ 3:1.",
+   "strength": "must",
+   "effort": "nhỏ",
+   "problem": "Chữ phụ --mute #687280 trên nền thanh bên #E6E8EB chỉ đạt 3,97:1 (mục con 12,5px, mili-giây, giờ ở đồng hồ, nhãn CPU/RAM). Trên nền trang #F2F3F5 đạt 4,39:1, cũng thiếu.",
+   "proposal": "Thêm token --mute-side #555D69 (≈ 5,5:1 trên #E6E8EB) cho chữ phụ trong thanh bên; trên nền trắng giữ --mute (4,88:1).",
+   "before": {
+    "html": "<div class=s><div class=\"a sel\"><svg class=i viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6.25\"/><path d=\"M8 4.5V8l2.5 1.5\"/><\/svg>Timestamp<\/div><div class=sub><div class=on>Timestamp to date<\/div><div>Date to timestamp<\/div><div>Duration<\/div><\/div><div class=a>{ } JSON<\/div><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.s{width:190px;background:#E6E8EB;padding:10px;border-radius:8px}.a{display:flex;gap:9px;align-items:center;padding:6px 8px;border-radius:7px;font-weight:500}.sub{margin:3px 0 6px 17px;padding-left:11px;border-left:1px solid #DADDE2;font-size:12.5px}.sub div{padding:3px 8px}.i{width:16px;height:16px;fill:none;stroke:#687280;stroke-width:1.4}.sel{background:#0B7A83;color:#fff}.sel .i{stroke:#fff}.sub{color:#687280}.on{color:#1A1D21}"
+   },
+   "after": {
+    "html": "<div class=s><div class=\"a sel\"><svg class=i viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6.25\"/><path d=\"M8 4.5V8l2.5 1.5\"/><\/svg>Timestamp<\/div><div class=sub><div class=on>Timestamp to date<\/div><div>Date to timestamp<\/div><div>Duration<\/div><\/div><div class=a>{ } JSON<\/div><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.s{width:190px;background:#E6E8EB;padding:10px;border-radius:8px}.a{display:flex;gap:9px;align-items:center;padding:6px 8px;border-radius:7px;font-weight:500}.sub{margin:3px 0 6px 17px;padding-left:11px;border-left:1px solid #DADDE2;font-size:12.5px}.sub div{padding:3px 8px}.i{width:16px;height:16px;fill:none;stroke:#687280;stroke-width:1.4}.sel{background:#0B7A83;color:#fff}.sel .i{stroke:#fff}.sub{color:#555D69}.on{color:#1A1D21}"
+   }
+  },
+  {
+   "id": "F3",
+   "where": "Mọi ô nhập · placeholder",
+   "file": "devtools/index.html:13",
+   "rule": "contrast-aa",
+   "rule_text": "Chữ thường đạt tương phản ≥ 4.5:1 với nền.",
+   "strength": "must",
+   "effort": "nhỏ",
+   "problem": "Placeholder dùng --faint #9AA2AD trên nền ô #F7F8FA: 2,43:1 (chế độ tối 2,92:1). Ví dụ trong ô gần như không đọc được.",
+   "proposal": "Placeholder dùng --mute (#687280, 4,6:1 trên #F7F8FA); --faint chỉ giữ cho đường kẻ, chữ số trang trí.",
+   "before": {
+    "html": "<div class=l><span class=in style=\"color:#9AA2AD\">1731200000<\/span><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.c{background:#fff;border:1px solid #DADDE2;border-radius:10px;padding:14px}.l{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.b{display:inline-flex;gap:6px;align-items:center;border:1px solid #DADDE2;background:#fff;border-radius:7px;padding:5px 10px;font-size:12.5px}.p{background:#0B7A83;border-color:#0B7A83;color:#fff}.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}h4{margin:0 0 10px;font-size:13.5px;display:flex;gap:7px;align-items:center}.in{flex:1;min-width:180px;border:1px solid #DADDE2;background:#F7F8FA;border-radius:7px;padding:6px 9px;font-family:ui-monospace,monospace;font-size:12.5px}"
+   },
+   "after": {
+    "html": "<div class=l><span class=in style=\"color:#687280\">1731200000<\/span><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.c{background:#fff;border:1px solid #DADDE2;border-radius:10px;padding:14px}.l{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.b{display:inline-flex;gap:6px;align-items:center;border:1px solid #DADDE2;background:#fff;border-radius:7px;padding:5px 10px;font-size:12.5px}.p{background:#0B7A83;border-color:#0B7A83;color:#fff}.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}h4{margin:0 0 10px;font-size:13.5px;display:flex;gap:7px;align-items:center}.in{flex:1;min-width:180px;border:1px solid #DADDE2;background:#F7F8FA;border-radius:7px;padding:6px 9px;font-family:ui-monospace,monospace;font-size:12.5px}"
+   }
+  },
+  {
+   "id": "F4",
+   "where": "System · nhãn trạng thái và chữ màu",
+   "file": "devtools/index.html:69",
+   "rule": "contrast-aa",
+   "rule_text": "Chữ thường đạt tương phản ≥ 4.5:1; icon điều khiển và trạng thái ≥ 3:1.",
+   "strength": "must",
+   "effort": "nhỏ",
+   "problem": "Chữ trạng thái xanh --ok #2E8A4F trên trắng 4,32:1, cam --warn #B7700B 3,94:1, mà pill chỉ 10,5px. Nền pill tô nhạt còn làm tương phản thấp hơn nữa.",
+   "proposal": "Đậm thêm một bậc ở chế độ sáng: --ok #237040 (≈ 6:1), --warn #96590A (≈ 5,3:1); chế độ tối giữ nguyên (đã đạt).",
+   "before": {
+    "html": "<span class=\"p1 ok\">● Bình thường<\/span> <span class=\"p1 wa\">● Cần chú ý<\/span>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}body{background:#fff}.p1{font:650 10.5px system-ui;padding:4px 8px;border-radius:10px;margin-right:6px}.ok{color:#2E8A4F;background:#2E8A4F17}.wa{color:#B7700B;background:#B7700B1C}"
+   },
+   "after": {
+    "html": "<span class=\"p1 ok\">● Bình thường<\/span> <span class=\"p1 wa\">● Cần chú ý<\/span>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}body{background:#fff}.p1{font:650 10.5px system-ui;padding:4px 8px;border-radius:10px;margin-right:6px}.ok{color:#237040;background:#2E8A4F17}.wa{color:#96590A;background:#B7700B1C}"
+   }
+  },
+  {
+   "id": "F5",
+   "where": "Toàn popover · ngôn ngữ",
+   "file": "devtools/index.html:1502",
+   "rule": "one-ui-language",
+   "rule_text": "Giao diện dùng một ngôn ngữ duy nhất. Chỉ giữ nguyên tên thương hiệu, sản phẩm.",
+   "strength": "must",
+   "effort": "lớn",
+   "problem": "Timestamp, JSON, Encode, Generate và thanh bên bằng tiếng Anh; tab System trộn hai thứ: tiêu đề \"System\", \"Receiving now\", \"of … used\" cạnh \"Bình thường\", \"400 GB trống\", \"lần sạc\", bảng giải thích \"Vì sao…\", \"Nên làm gì\".",
+   "proposal": "Chọn một ngôn ngữ cho cả popover. Đề xuất tiếng Việt (bảng giải thích System đã viết sẵn tiếng Việt), giữ nguyên thuật ngữ kỹ thuật là tên riêng: JSON, JWT, Base64, UUID, ObjectId, Unix. Nếu muốn giữ tiếng Anh thì dịch phần System sang tiếng Anh. Ghi chú lựa chọn của bạn ở mục này; F7 và F19 đi theo.",
+   "before": {
+    "img": "shots/system.jpg"
+   },
+   "after": {
+    "text": "Ví dụ tiếng Việt: Thời gian · JSON · Mã hoá · Tạo mã · Hệ thống. Nút: Dán, Sao chép, Định dạng, Bỏ khoảng trắng, Xoá, Mở tệp. Card: \"Đã dùng 15,8 GB / 22,4 GB\", \"Đang nhận\"."
+   }
+  },
+  {
+   "id": "F6",
+   "where": "Timestamp, Generate · chọn múi giờ, đơn vị, số lượng, bộ ký tự",
+   "file": "devtools/index.html:434",
+   "rule": "custom-dropdown",
+   "rule_text": "Không dùng <select> gốc của trình duyệt. Dùng dropdown tự vẽ theo mẫu combobox + listbox, đủ bàn phím và trình đọc màn hình.",
+   "strength": "must",
+   "effort": "vừa",
+   "problem": "Sáu chỗ dùng <select> gốc (dZone, seUnit, sZone, uuidN, secSet và zoneSel ở dòng 788): menu bật ra kiểu hệ thống, lệch hẳn với phần còn lại, mũi tên khác nhau giữa các ô.",
+   "proposal": "Một component dropdown tự vẽ (nút + listbox, ↑↓ Enter Esc, gõ chữ để nhảy), dùng chung cho cả sáu chỗ. Hai lựa chọn Local/UTC có thể thay bằng .seg đang có sẵn.",
+   "before": {
+    "img": "shots/timestamp.jpg"
+   },
+   "after": {
+    "html": "<div class=l><span class=b>Local time <svg class=i viewBox=\"0 0 16 16\"><path d=\"M4 6l4 4 4-4\"/><\/svg><\/span><\/div><div class=lb><div class=o>✓ Local time<\/div><div>UTC<\/div><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.c{background:#fff;border:1px solid #DADDE2;border-radius:10px;padding:14px}.l{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.b{display:inline-flex;gap:6px;align-items:center;border:1px solid #DADDE2;background:#fff;border-radius:7px;padding:5px 10px;font-size:12.5px}.p{background:#0B7A83;border-color:#0B7A83;color:#fff}.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}h4{margin:0 0 10px;font-size:13.5px;display:flex;gap:7px;align-items:center}.in{flex:1;min-width:180px;border:1px solid #DADDE2;background:#F7F8FA;border-radius:7px;padding:6px 9px;font-family:ui-monospace,monospace;font-size:12.5px}.lb{margin-top:4px;width:150px;background:#fff;border:1px solid #DADDE2;border-radius:8px;box-shadow:0 6px 18px #0002;padding:4px;font-size:12.5px}.lb div{padding:5px 8px;border-radius:5px}.o{background:#F3F5F7;font-weight:600}"
+   }
+  },
+  {
+   "id": "F7",
+   "where": "Timestamp · card Date to timestamp",
+   "file": "devtools/index.html:435",
+   "rule": "one-primary-action",
+   "rule_text": "Mỗi vùng có tối đa một nút chính dạng đặc. Các hành động khác là nút phụ.",
+   "strength": "should",
+   "effort": "nhỏ",
+   "problem": "Card có hai nút đặc \"Date to timestamp\" (một cho ô từng phần, một cho ô gõ chữ), cùng tên, nhìn như trùng.",
+   "proposal": "Giữ nút đặc ở dòng ô từng phần; dòng gõ chữ tự đổi khi nhấn Enter hoặc rời ô và dùng nút viền \"Convert\".",
+   "before": {
+    "html": "<h4>Date to timestamp<\/h4><div class=l><span class=in style=\"flex:0 0 160px\">2026-12-01 15:04<\/span><span class=\"b p\">Date to timestamp<\/span><span class=b>Now<\/span><\/div><div class=l style=\"margin-top:8px\"><span class=in>2026-11-10 17:00<\/span><span class=\"b p\">Date to timestamp<\/span><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.c{background:#fff;border:1px solid #DADDE2;border-radius:10px;padding:14px}.l{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.b{display:inline-flex;gap:6px;align-items:center;border:1px solid #DADDE2;background:#fff;border-radius:7px;padding:5px 10px;font-size:12.5px}.p{background:#0B7A83;border-color:#0B7A83;color:#fff}.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}h4{margin:0 0 10px;font-size:13.5px;display:flex;gap:7px;align-items:center}.in{flex:1;min-width:180px;border:1px solid #DADDE2;background:#F7F8FA;border-radius:7px;padding:6px 9px;font-family:ui-monospace,monospace;font-size:12.5px}"
+   },
+   "after": {
+    "html": "<h4>Date to timestamp<\/h4><div class=l><span class=in style=\"flex:0 0 160px\">2026-12-01 15:04<\/span><span class=\"b p\">Date to timestamp<\/span><span class=b>Now<\/span><\/div><div class=l style=\"margin-top:8px\"><span class=in>2026-11-10 17:00<\/span><span class=b>Convert<\/span><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.c{background:#fff;border:1px solid #DADDE2;border-radius:10px;padding:14px}.l{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.b{display:inline-flex;gap:6px;align-items:center;border:1px solid #DADDE2;background:#fff;border-radius:7px;padding:5px 10px;font-size:12.5px}.p{background:#0B7A83;border-color:#0B7A83;color:#fff}.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}h4{margin:0 0 10px;font-size:13.5px;display:flex;gap:7px;align-items:center}.in{flex:1;min-width:180px;border:1px solid #DADDE2;background:#F7F8FA;border-radius:7px;padding:6px 9px;font-family:ui-monospace,monospace;font-size:12.5px}"
+   }
+  },
+  {
+   "id": "F8",
+   "where": "Mọi ô nhập · placeholder",
+   "file": "devtools/index.html:414",
+   "rule": "example-placeholder",
+   "rule_text": "Mọi input và textarea có placeholder là một ví dụ cụ thể, bắt đầu bằng \"VD:\". Placeholder không thay nhãn.",
+   "strength": "must",
+   "effort": "nhỏ",
+   "problem": "Placeholder lúc là ví dụ trần (\"1731200000\", \"90061\"), lúc là câu hướng dẫn (\"Paste a JWT…\", \"Text to hash (UTF-8)\", \"Paste JSON here…\"); hai ô JWT, Hash không có nhãn nên placeholder đang thay nhãn. Năm ô Encode/Decode không có placeholder.",
+   "proposal": "Mọi placeholder thành \"VD: …\" (hoặc \"e.g. …\" nếu F5 giữ tiếng Anh); câu hướng dẫn chuyển thành nhãn hoặc dòng gợi ý dưới ô.",
+   "before": {
+    "html": "<div class=l><span class=in style=\"color:#687280\">Paste a JWT (eyJ…), with or without \"Bearer\"<\/span><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.c{background:#fff;border:1px solid #DADDE2;border-radius:10px;padding:14px}.l{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.b{display:inline-flex;gap:6px;align-items:center;border:1px solid #DADDE2;background:#fff;border-radius:7px;padding:5px 10px;font-size:12.5px}.p{background:#0B7A83;border-color:#0B7A83;color:#fff}.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}h4{margin:0 0 10px;font-size:13.5px;display:flex;gap:7px;align-items:center}.in{flex:1;min-width:180px;border:1px solid #DADDE2;background:#F7F8FA;border-radius:7px;padding:6px 9px;font-family:ui-monospace,monospace;font-size:12.5px}"
+   },
+   "after": {
+    "html": "<div style=\"font-size:12.5px;margin-bottom:4px\">Token<\/div><div class=l><span class=in style=\"color:#687280\">VD: Bearer eyJhbGciOiJIUzI1NiJ9…<\/span><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.c{background:#fff;border:1px solid #DADDE2;border-radius:10px;padding:14px}.l{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.b{display:inline-flex;gap:6px;align-items:center;border:1px solid #DADDE2;background:#fff;border-radius:7px;padding:5px 10px;font-size:12.5px}.p{background:#0B7A83;border-color:#0B7A83;color:#fff}.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}h4{margin:0 0 10px;font-size:13.5px;display:flex;gap:7px;align-items:center}.in{flex:1;min-width:180px;border:1px solid #DADDE2;background:#F7F8FA;border-radius:7px;padding:6px 9px;font-family:ui-monospace,monospace;font-size:12.5px}"
+   }
+  },
+  {
+   "id": "F9",
+   "where": "JSON · thanh công cụ",
+   "file": "devtools/index.html:498",
+   "rule": "icon-first",
+   "rule_text": "Mọi nút có icon, nếu icon nhận ra ngay. CTA chính và chú giải giữ chữ.",
+   "strength": "must",
+   "effort": "nhỏ",
+   "problem": "Paste, Copy, Clear, Open file, Remove white space chỉ có chữ; thanh dài, khó quét. Cùng kiểu ở Now/Clear (Timestamp), Copy path/Copy value.",
+   "proposal": "Thêm icon trước chữ: clipboard (Dán), copy (Sao chép), ✕ (Xoá), file (Mở tệp), thu gọn (Bỏ khoảng trắng). Format giữ chữ vì là nút chính.",
+   "before": {
+    "img": "shots/json.jpg"
+   },
+   "after": {
+    "html": "<div class=l><span class=b><svg class=i viewBox=\"0 0 16 16\"><rect x=\"4\" y=\"2.5\" width=\"8\" height=\"11\" rx=\"1.5\"/><path d=\"M6.5 2.5h3v2h-3z\"/><\/svg>Paste<\/span><span class=b><svg class=i viewBox=\"0 0 16 16\"><rect x=\"5\" y=\"5\" width=\"8.5\" height=\"8.5\" rx=\"1.5\"/><path d=\"M3 10.5V3.5A1 1 0 0 1 4 2.5h6.5\"/><\/svg>Copy<\/span><span class=\"b p\"><svg class=i viewBox=\"0 0 16 16\"><path d=\"M2 3.5h12M5 6.5h9M5 9.5h9M2 12.5h12\"/><\/svg>Format<\/span><span class=b><svg class=i viewBox=\"0 0 16 16\"><path d=\"M2 8h12M5 5l-3 3 3 3M11 5l3 3-3 3\"/><\/svg>Remove white space<\/span><span class=b><svg class=i viewBox=\"0 0 16 16\"><path d=\"M4 4l8 8M12 4l-8 8\"/><\/svg>Clear<\/span><span class=b><svg class=i viewBox=\"0 0 16 16\"><path d=\"M4 1.75h5l3 3v9.5H4z M9 1.75v3h3\"/><\/svg>Open file<\/span><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.c{background:#fff;border:1px solid #DADDE2;border-radius:10px;padding:14px}.l{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.b{display:inline-flex;gap:6px;align-items:center;border:1px solid #DADDE2;background:#fff;border-radius:7px;padding:5px 10px;font-size:12.5px}.p{background:#0B7A83;border-color:#0B7A83;color:#fff}.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}h4{margin:0 0 10px;font-size:13.5px;display:flex;gap:7px;align-items:center}.in{flex:1;min-width:180px;border:1px solid #DADDE2;background:#F7F8FA;border-radius:7px;padding:6px 9px;font-family:ui-monospace,monospace;font-size:12.5px}"
+   }
+  },
+  {
+   "id": "F10",
+   "where": "Mọi card · tiêu đề",
+   "file": "devtools/index.html:412",
+   "rule": "icon-first",
+   "rule_text": "Mọi tiêu đề section/card có icon, nếu icon nhận ra ngay.",
+   "strength": "must",
+   "effort": "nhỏ",
+   "problem": "15 card (Timestamp to date, JWT decoder, UUID…) chỉ có chữ, trong khi card System đã có icon: hai kiểu tiêu đề trong một app.",
+   "proposal": "Thêm icon 15px cùng nét với card System trước mỗi tiêu đề: đồng hồ, lịch, khoá (JWT), mã (Base64, URL), # (Hash), ✦ (UUID)…",
+   "before": {
+    "html": "<div class=c><h4>Timestamp to date<\/h4><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.c{background:#fff;border:1px solid #DADDE2;border-radius:10px;padding:14px}.l{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.b{display:inline-flex;gap:6px;align-items:center;border:1px solid #DADDE2;background:#fff;border-radius:7px;padding:5px 10px;font-size:12.5px}.p{background:#0B7A83;border-color:#0B7A83;color:#fff}.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}h4{margin:0 0 10px;font-size:13.5px;display:flex;gap:7px;align-items:center}.in{flex:1;min-width:180px;border:1px solid #DADDE2;background:#F7F8FA;border-radius:7px;padding:6px 9px;font-family:ui-monospace,monospace;font-size:12.5px}"
+   },
+   "after": {
+    "html": "<div class=c><h4><svg class=i viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6.25\"/><path d=\"M8 4.5V8l2.5 1.5\"/><\/svg>Timestamp to date<\/h4><\/div><div class=c style=\"margin-top:8px\"><h4><svg class=i viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"3\" width=\"12\" height=\"11\" rx=\"1.5\"/><path d=\"M2 6.5h12M5 1.75v2.5M11 1.75v2.5\"/><\/svg>Date to timestamp<\/h4><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.c{background:#fff;border:1px solid #DADDE2;border-radius:10px;padding:14px}.l{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.b{display:inline-flex;gap:6px;align-items:center;border:1px solid #DADDE2;background:#fff;border-radius:7px;padding:5px 10px;font-size:12.5px}.p{background:#0B7A83;border-color:#0B7A83;color:#fff}.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}h4{margin:0 0 10px;font-size:13.5px;display:flex;gap:7px;align-items:center}.in{flex:1;min-width:180px;border:1px solid #DADDE2;background:#F7F8FA;border-radius:7px;padding:6px 9px;font-family:ui-monospace,monospace;font-size:12.5px}"
+   }
+  },
+  {
+   "id": "F11",
+   "where": "Thanh bên · icon Generate",
+   "file": "devtools/index.html:381",
+   "rule": "recognizable-icons",
+   "rule_text": "Icon điều khiển phải nhận ra ngay; tránh glyph mơ hồ.",
+   "strength": "must",
+   "effort": "nhỏ",
+   "problem": "Icon của Generate là tám tia quanh tâm, trông giống vòng xoay \"đang tải\", không gợi \"tạo mới\".",
+   "proposal": "Đổi sang icon lấp lánh (sparkle) hoặc dấu cộng trong ô vuông.",
+   "before": {
+    "html": "<div class=l><span class=b><svg class=i viewBox=\"0 0 16 16\"><path d=\"M8 1.75v3M8 11.25v3M1.75 8h3M11.25 8h3M3.6 3.6l2 2M10.4 10.4l2 2M3.6 12.4l2-2M10.4 5.6l2-2\"/><\/svg>Generate<\/span><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.c{background:#fff;border:1px solid #DADDE2;border-radius:10px;padding:14px}.l{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.b{display:inline-flex;gap:6px;align-items:center;border:1px solid #DADDE2;background:#fff;border-radius:7px;padding:5px 10px;font-size:12.5px}.p{background:#0B7A83;border-color:#0B7A83;color:#fff}.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}h4{margin:0 0 10px;font-size:13.5px;display:flex;gap:7px;align-items:center}.in{flex:1;min-width:180px;border:1px solid #DADDE2;background:#F7F8FA;border-radius:7px;padding:6px 9px;font-family:ui-monospace,monospace;font-size:12.5px}"
+   },
+   "after": {
+    "html": "<div class=l><span class=b><svg class=i viewBox=\"0 0 16 16\"><path d=\"M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4z\"/><path d=\"M12.5 11.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z\"/><\/svg>Generate<\/span><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.c{background:#fff;border:1px solid #DADDE2;border-radius:10px;padding:14px}.l{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.b{display:inline-flex;gap:6px;align-items:center;border:1px solid #DADDE2;background:#fff;border-radius:7px;padding:5px 10px;font-size:12.5px}.p{background:#0B7A83;border-color:#0B7A83;color:#fff}.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}h4{margin:0 0 10px;font-size:13.5px;display:flex;gap:7px;align-items:center}.in{flex:1;min-width:180px;border:1px solid #DADDE2;background:#F7F8FA;border-radius:7px;padding:6px 9px;font-family:ui-monospace,monospace;font-size:12.5px}"
+   }
+  },
+  {
+   "id": "F12",
+   "where": "System · CPU (System) và RAM (Swap)",
+   "file": "devtools/index.html:2226",
+   "rule": "red-means-danger",
+   "rule_text": "Đỏ chỉ dùng cho lỗi, cảnh báo nguy hiểm và hành động xoá.",
+   "strength": "must",
+   "effort": "nhỏ",
+   "problem": "Chuỗi \"System\" trong CPU và \"Swap\" trong RAM tô --l #B03A2E (đỏ) dù đang bình thường; người xem đọc nhầm thành báo động.",
+   "proposal": "Đổi --l sang màu trung tính khác dải (vd. tím xám #6B5FA8 / tối #A99BE6); đỏ chỉ còn ở mức \"Nguy hiểm\".",
+   "before": {
+    "html": "<div class=lg><span><i style=\"background:#1F4E8C\"><\/i>User<b>20%<\/b><\/span><span><i style=\"background:#B03A2E\"><\/i>System<b>11%<\/b><\/span><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}body{background:#fff}.lg{display:flex;gap:18px;font-size:12px;color:#687280}.lg span{display:flex;gap:6px;align-items:center}.lg i{width:8px;height:8px;border-radius:2px}.lg b{color:#1A1D21;font-family:ui-monospace,monospace}"
+   },
+   "after": {
+    "html": "<div class=lg><span><i style=\"background:#1F4E8C\"><\/i>User<b>20%<\/b><\/span><span><i style=\"background:#6B5FA8\"><\/i>System<b>11%<\/b><\/span><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}body{background:#fff}.lg{display:flex;gap:18px;font-size:12px;color:#687280}.lg span{display:flex;gap:6px;align-items:center}.lg i{width:8px;height:8px;border-radius:2px}.lg b{color:#1A1D21;font-family:ui-monospace,monospace}"
+   }
+  },
+  {
+   "id": "F13",
+   "where": "System · chấm trạng thái",
+   "file": "devtools/index.html:579",
+   "rule": "not-color-alone",
+   "rule_text": "Màu không được là dấu hiệu duy nhất. Mỗi trạng thái một hình (✓, !, ✕).",
+   "strength": "must",
+   "effort": "vừa",
+   "problem": "Chú giải, tiêu đề card, chú thích RAM (Compressed, Swap) và dòng Net ở thanh bên dùng chấm tròn giống hệt nhau, chỉ khác màu xanh / cam / đỏ.",
+   "proposal": "Thay chấm bằng icon nhỏ cùng cỡ: ✓ tròn (bình thường), ! tam giác (cần chú ý), ✕ tròn (nguy hiểm); title / aria-label giữ nghĩa.",
+   "before": {
+    "html": "<div class=lg><span><i style=\"background:#2E8A4F\"><\/i>Bình thường<\/span><span><i style=\"background:#B7700B\"><\/i>Cần chú ý<\/span><span><i style=\"background:#C2362B\"><\/i>Nguy hiểm<\/span><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}body{background:#fff}.lg{display:flex;gap:16px;font-size:12px;color:#555D69}.lg span{display:flex;gap:6px;align-items:center}.lg i{width:7px;height:7px;border-radius:50%}"
+   },
+   "after": {
+    "html": "<div class=lg><span><svg viewBox=\"0 0 12 12\"><circle cx=\"6\" cy=\"6\" r=\"5.5\" fill=\"#237040\"/><path d=\"M3.5 6.2l1.7 1.6 3.3-3.4\" stroke=\"#fff\" stroke-width=\"1.4\" fill=\"none\"/><\/svg>Bình thường<\/span><span><svg viewBox=\"0 0 12 12\"><path d=\"M6 .8l5.4 10H.6z\" fill=\"#96590A\"/><path d=\"M6 4.3v3M6 8.7v.3\" stroke=\"#fff\" stroke-width=\"1.4\"/><\/svg>Cần chú ý<\/span><span><svg viewBox=\"0 0 12 12\"><circle cx=\"6\" cy=\"6\" r=\"5.5\" fill=\"#C2362B\"/><path d=\"M4 4l4 4M8 4l-4 4\" stroke=\"#fff\" stroke-width=\"1.4\"/><\/svg>Nguy hiểm<\/span><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}body{background:#fff}.lg{display:flex;gap:16px;font-size:12px;color:#555D69}.lg span{display:flex;gap:6px;align-items:center}.lg svg{width:12px;height:12px}"
+   }
+  },
+  {
+   "id": "F14",
+   "where": "Timestamp · bảng Seconds reference",
+   "file": "devtools/index.html:480",
+   "rule": "keyboard-reachable",
+   "rule_text": "Mọi chức năng dùng được bằng bàn phím. Thứ có thể bấm là <button> hoặc <a href>.",
+   "strength": "must",
+   "effort": "nhỏ",
+   "problem": "Ô số trong bảng tham chiếu bấm để sao chép (td[data-copy]) nhưng không nhận Tab, không có vai trò nút: chỉ dùng được bằng chuột.",
+   "proposal": "Bọc giá trị trong <button class=\"cp\"> trông như chữ thường, hiện \"Copy\" khi rê chuột hoặc focus.",
+   "before": {
+    "text": "<td data-copy=\"3600\">3,600<\/td>: Tab bỏ qua, Enter không làm gì."
+   },
+   "after": {
+    "text": "<td><button class=\"cp\" data-copy=\"3600\">3,600<\/button><\/td>: Tab tới được, Enter/Space sao chép, có vòng focus."
+   }
+  },
+  {
+   "id": "F15",
+   "where": "Mọi kết quả · dòng bấm để sao chép",
+   "file": "devtools/index.html:786",
+   "rule": "keyboard-reachable",
+   "rule_text": "Thứ có thể bấm là <button> hoặc <a href>, không phải <div onClick>.",
+   "strength": "must",
+   "effort": "vừa",
+   "problem": "Dòng kết quả (Unix seconds, UTC, UUID, ObjectId, IPv4…) là <div tabindex=0 data-copy>: Tab tới được nhưng trình đọc màn hình không biết là nút, Space không chạy.",
+   "proposal": "Đổi thành <button class=\"row\"> giữ nguyên kiểu; aria-label \"Sao chép Unix seconds: 1796112293\".",
+   "before": {
+    "text": "<div class=\"row\" tabindex=\"0\" data-copy=…>: đọc là \"nhóm\", không phải nút."
+   },
+   "after": {
+    "text": "<button type=\"button\" class=\"row\" data-copy=…>: đọc là nút \"Sao chép …\", Enter và Space đều chạy."
+   }
+  },
+  {
+   "id": "F16",
+   "where": "Thanh bên · đồng hồ; System · pill; công tắc .seg",
+   "file": "devtools/index.html:51",
+   "rule": "touch-target-size",
+   "rule_text": "Mọi nút, link, ô chọn có vùng bấm ≥ 24×24 px. Không phóng to nút, chỉ nới vùng bấm bằng lớp vô hình.",
+   "strength": "must",
+   "effort": "nhỏ",
+   "problem": "Đo được: mili-giây và giờ ở đồng hồ thanh bên cao 20px, pill \"Mọi chỉ số bình thường\" 19px, nút trong .seg (2/4/Tab, Encode/Decode, v4/v7) và \"Show milliseconds\" 23px.",
+   "proposal": "Thêm ::before vô hình nới vùng bấm lên ≥ 24px cho .clock button, .pill, .seg button, .btn.sm; giao diện giữ nguyên kích thước.",
+   "before": {
+    "text": "cMs 94×20 · cLoc 58×20 · sysAll 148×19 · .seg button 28×23 · #unit 129×23"
+   },
+   "after": {
+    "text": "Cùng kích thước nhìn thấy; vùng nhận bấm ≥ 24px chiều cao nhờ ::before { inset: -3px 0 }."
+   }
+  },
+  {
+   "id": "F17",
+   "where": "Generate · Random secret · ô Length",
+   "file": "devtools/index.html:651",
+   "rule": "right-input-type",
+   "rule_text": "Số lượng dùng inputmode=\"numeric\", không dùng type=\"number\".",
+   "strength": "must",
+   "effort": "nhỏ",
+   "problem": "Ô Length là type=\"number\": cuộn chuột trên ô đổi số ngoài ý muốn, có mũi tên tăng giảm lệch kiểu.",
+   "proposal": "type=\"text\" inputmode=\"numeric\" pattern=\"[0-9]*\", kiểm 4–512 khi rời ô.",
+   "before": {
+    "text": "<input type=\"number\" min=\"4\" max=\"512\" value=\"32\">"
+   },
+   "after": {
+    "text": "<input type=\"text\" inputmode=\"numeric\" value=\"32\"> + kiểm khi rời ô"
+   }
+  },
+  {
+   "id": "F18",
+   "where": "Timestamp, JSON, Encode, Generate · tiêu đề trang",
+   "file": "devtools/index.html:401",
+   "rule": "headings-in-order",
+   "rule_text": "h1 là tên trang, phần dùng h2. Chữ trông như tiêu đề phải là thẻ h1–h6 thật.",
+   "strength": "must",
+   "effort": "nhỏ",
+   "problem": "Chỉ tab System có h1. Bốn tab còn lại mở thẳng vào h2 của card; trình đọc màn hình không biết đang ở trang nào.",
+   "proposal": "Thêm h1 cùng tên mục menu ở đầu mỗi tab (hiện nhỏ gọn như \"System\", hoặc chỉ cho trình đọc màn hình nếu muốn giữ khoảng trống).",
+   "before": {
+    "img": "shots/encode.jpg"
+   },
+   "after": {
+    "html": "<h1>Encode<\/h1><div class=c><h4>JWT decoder<\/h4><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.c{background:#fff;border:1px solid #DADDE2;border-radius:10px;padding:14px}.l{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.b{display:inline-flex;gap:6px;align-items:center;border:1px solid #DADDE2;background:#fff;border-radius:7px;padding:5px 10px;font-size:12.5px}.p{background:#0B7A83;border-color:#0B7A83;color:#fff}.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}h4{margin:0 0 10px;font-size:13.5px;display:flex;gap:7px;align-items:center}.in{flex:1;min-width:180px;border:1px solid #DADDE2;background:#F7F8FA;border-radius:7px;padding:6px 9px;font-family:ui-monospace,monospace;font-size:12.5px}h1{margin:0 0 12px;font-size:20px;font-weight:650}"
+   }
+  },
+  {
+   "id": "F19",
+   "where": "Thanh bên · dòng Net",
+   "file": "devtools/index.html:66",
+   "rule": "truncate-with-full-text",
+   "rule_text": "Chữ vẫn bị cắt thì xem được đầy đủ khi rê chuột và khi focus.",
+   "strength": "should",
+   "effort": "nhỏ",
+   "problem": "\"↓ 120 KB/s ↑ 30.0 KB/\" bị cắt ở mép thanh bên (white-space:nowrap), mất đơn vị; rê chuột chỉ thấy \"Open System\".",
+   "proposal": "Cho dòng Net xuống hai dòng (↓ và ↑ mỗi dòng một), hoặc rút gọn đơn vị (120K / 30K) và đặt title bằng giá trị đầy đủ.",
+   "before": {
+    "img": "shots/system.jpg"
+   },
+   "after": {
+    "html": "<div class=m><span>Net<\/span><span>↓ 120 KB/s<br>↑ 30.0 KB/s<\/span><\/div>",
+    "css": "body{margin:0;padding:18px;font:13.5px/1.5 -apple-system,system-ui,sans-serif;color:#1A1D21;background:#F2F3F5}.m{width:170px;background:#E6E8EB;padding:8px;border-radius:8px;display:flex;justify-content:space-between;font:11px ui-monospace,monospace;color:#555D69}.m span:first-child{font:600 11px system-ui}.m span:last-child{text-align:right}"
+   }
+  },
+  {
+   "id": "F20",
+   "where": "System · số và đơn vị",
+   "file": "devtools/index.html:1497",
+   "rule": "vi-number-date-format",
+   "rule_text": "Giao diện tiếng Việt viết số 1.234.567 (chấm ngăn nghìn, phẩy thập phân). Định dạng bằng Intl với locale vi-VN.",
+   "strength": "should",
+   "effort": "nhỏ",
+   "problem": "Câu tiếng Việt nhưng số kiểu Anh: \"22.4 GB\", \"30.0 KB/s\", \"1.9 GB\". Chỉ áp dụng nếu F5 chọn tiếng Việt; kết quả công cụ (timestamp, ISO 8601) giữ nguyên vì là dữ liệu để sao chép.",
+   "proposal": "fmtG và các hàm định dạng dùng Intl.NumberFormat('vi-VN', {maximumFractionDigits: 1}).",
+   "before": {
+    "text": "15.8 GB / 22.4 GB đã dùng"
+   },
+   "after": {
+    "text": "15,8 GB / 22,4 GB đã dùng"
+   }
+  }
+ ]
+}
+</script>
+<!-- ===== HẾT DỮ LIỆU ===== -->
+
+<div class="wrap">
+  <h1 id="title"></h1>
+  <p class="lead">Mỗi mục là một điểm chưa ổn của giao diện hiện tại, kèm đề xuất sửa đặt bên cạnh. Chưa có gì bị sửa: Claude chỉ sửa các mục bạn duyệt.</p>
+  <ul class="meta" id="meta"></ul>
+  <div class="how">
+    <b>Cách duyệt</b>
+    <ol>
+      <li>Xem từng mục: bên trái là hiện tại, bên phải là đề xuất.</li>
+      <li>Chọn <b>✓ Duyệt</b>, <b>✕ Bỏ</b> hoặc <b>? Cần bàn</b>; ghi chú nếu muốn sửa khác đi.</li>
+      <li>Bấm <b>Chép kết quả</b> ở thanh dưới, dán vào cuộc trò chuyện với Claude.</li>
+    </ol>
+  </div>
+  <div class="filters" role="group" aria-label="Lọc mục">
+    <button type="button" data-f="all" aria-pressed="true">Tất cả</button>
+    <button type="button" data-f="open" aria-pressed="false">Chưa quyết</button>
+    <button type="button" data-f="must" aria-pressed="false">Bắt buộc và lỗi</button>
+  </div>
+  <div id="items"></div>
+</div>
+
+<div class="bar" role="region" aria-label="Kết quả duyệt">
+  <div class="in">
+    <span class="count" id="count" role="status"></span>
+    <span class="copied" id="copied" role="status"></span>
+    <button type="button" class="copy" id="copy">Chép kết quả</button>
+  </div>
+</div>
+
+<script>
+const R = JSON.parse(document.getElementById("report").textContent);
+const KEY = "consult:" + R.id;
+const STRENGTH = { must: "Bắt buộc", should: "Nên", bug: "Lỗi" };
+const CHOICES = [["approve", "✓", "Duyệt"], ["skip", "✕", "Bỏ"], ["discuss", "?", "Cần bàn"]];
+const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+const state = Object.fromEntries(R.items.map((it) => [it.id, saved[it.id] || { d: "", note: "" }]));
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+let filter = "all";
+
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function vis(v, label) {
+  if (!v) return `<div class="vis"><div class="txt">Không có</div></div>`;
+  if (v.img) return `<div class="vis"><img src="${esc(v.img)}" alt="${esc(label)}"></div>`;
+  if (v.html) {
+    const doc = `<!doctype html><meta charset="utf-8"><style>${v.css || ""}</style>${v.html}`;
+    return `<div class="vis"><iframe sandbox title="${esc(label)}" srcdoc="${esc(doc)}"></iframe></div>`;
+  }
+  return `<div class="vis"><div class="txt">${esc(v.text)}</div></div>`;
+}
+
+document.getElementById("title").textContent = "Khảo sát: " + R.title;
+document.title = "Khảo sát: " + R.title;
+document.getElementById("meta").innerHTML =
+  `<li>Trang: <b>${esc(R.site)}</b></li><li>Phạm vi: <b>${esc(R.scope)}</b></li><li>Ngày: <b>${esc(R.date)}</b></li><li><b>${R.items.length}</b> mục</li>`;
+
+function render() {
+  const box = document.getElementById("items");
+  box.innerHTML = R.items.filter((it) =>
+    filter === "all" || (filter === "open" && !state[it.id].d) || (filter === "must" && it.strength !== "should")
+  ).map((it) => {
+    const s = state[it.id];
+    return `<article class="item ${s.d ? "d-" + s.d : ""}" aria-labelledby="h-${esc(it.id)}">
+      <div class="ihead">
+        <h2 id="h-${esc(it.id)}"><span class="fid">${esc(it.id)}</span> · ${esc(it.where)}</h2>
+        <span class="badge ${esc(it.strength)}">${STRENGTH[it.strength] || esc(it.strength)}</span>
+        <span class="where"><code>${esc(it.file)}</code></span>
+      </div>
+      <p class="rule">${esc(it.rule_text)} <code>${esc(it.rule)}</code></p>
+      <div class="cmp">
+        <div class="side now"><h3>Hiện tại</h3>${vis(it.before, it.id + " hiện tại")}<p>${esc(it.problem)}</p></div>
+        <div class="side"><h3>Đề xuất</h3>${vis(it.after, it.id + " đề xuất")}<p>${esc(it.proposal)}</p></div>
+      </div>
+      <div class="decide">
+        <div class="seg" role="radiogroup" aria-label="Quyết định cho ${esc(it.id)}">
+          ${CHOICES.map(([k, g, t]) => `<button type="button" role="radio" class="${k}" data-id="${esc(it.id)}" data-d="${k}" aria-checked="${s.d === k}" tabindex="${s.d === k || (!s.d && k === "approve") ? 0 : -1}"><span aria-hidden="true">${g}</span>${t}</button>`).join("")}
+        </div>
+        <span class="effort">Công sửa: ${esc(it.effort)}</span>
+        <textarea class="note" data-id="${esc(it.id)}" rows="1" placeholder="Ghi chú, VD: giữ font cũ, chỉ đổi màu" aria-label="Ghi chú cho ${esc(it.id)}">${esc(s.note)}</textarea>
+      </div>
+    </article>`;
+  }).join("") || `<p>Không còn mục nào khớp bộ lọc.</p>`;
+  count();
+}
+
+function count() {
+  const n = (d) => R.items.filter((it) => state[it.id].d === d).length;
+  const open = R.items.length - n("approve") - n("skip") - n("discuss");
+  document.getElementById("count").innerHTML =
+    `${open ? `<span class="pend">◷ ${open} chưa quyết</span> · ` : ""}✓ ${n("approve")} duyệt · ✕ ${n("skip")} bỏ · ? ${n("discuss")} cần bàn`;
+}
+
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-d]");
+  if (b) { const s = state[b.dataset.id]; s.d = s.d === b.dataset.d ? "" : b.dataset.d; save(); render(); document.querySelector(`[data-id="${CSS.escape(b.dataset.id)}"][data-d="${b.dataset.d}"]`)?.focus(); return; }
+  const f = ev.target.closest("[data-f]");
+  if (f) { filter = f.dataset.f; document.querySelectorAll("[data-f]").forEach((x) => x.setAttribute("aria-pressed", x === f)); render(); }
+});
+document.addEventListener("keydown", (ev) => {
+  const b = ev.target.closest?.("[role=radio]");
+  if (!b || !["ArrowRight", "ArrowLeft"].includes(ev.key)) return;
+  ev.preventDefault();
+  const all = [...b.parentElement.children];
+  const n = all[(all.indexOf(b) + (ev.key === "ArrowRight" ? 1 : -1) + all.length) % all.length];
+  n.click();
+});
+document.addEventListener("input", (ev) => {
+  const t = ev.target.closest("textarea[data-id]");
+  if (t) { state[t.dataset.id].note = t.value; save(); }
+});
+document.getElementById("copy").addEventListener("click", async () => {
+  const pick = (d) => R.items.filter((it) => state[it.id].d === d);
+  const line = (it) => it.id + (state[it.id].note ? ` (${state[it.id].note})` : "");
+  const open = R.items.filter((it) => !state[it.id].d);
+  const text = [
+    `Kết quả khảo sát: ${R.title} (${R.id})`,
+    `Duyệt: ${pick("approve").map(line).join("; ") || "không"}`,
+    `Bỏ: ${pick("skip").map(line).join("; ") || "không"}`,
+    `Cần bàn: ${pick("discuss").map(line).join("; ") || "không"}`,
+    open.length ? `Chưa quyết: ${open.map((it) => it.id).join(", ")}` : "",
+  ].filter(Boolean).join("\n");
+  const msg = document.getElementById("copied");
+  try { await navigator.clipboard.writeText(text); msg.textContent = "Đã chép. Dán vào cuộc trò chuyện với Claude."; }
+  catch { msg.textContent = ""; prompt("Chép đoạn này:", text); }
+});
+render();
+</script>
+</body>
+</html>

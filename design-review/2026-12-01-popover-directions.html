@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dev Tools · 3 hướng giao diện popover</title>
+<style>
+/* Page chrome (not part of the mocks) */
+:root{--ink:#17191C;--mute:#555D69;--line:#DADDE2;--wash:#F4F5F7;--acc:#0B7A83}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:14.5px/1.55 -apple-system,system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 24px 80px}
+h1{margin:0;font-size:26px;line-height:1.2}
+.lead{margin:6px 0 0;color:var(--mute);max-width:78ch}
+.keep{margin:18px 0 0;padding:12px 16px;background:var(--wash);border-radius:10px;font-size:13.5px}
+.keep ul{margin:4px 0 0;padding-left:20px}
+.opt{margin:40px 0 0}
+.opt h2{margin:0;font-size:19px;display:flex;gap:10px;align-items:baseline}
+.opt h2 b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--ink);color:#fff;font-size:15px}
+.opt .one{margin:4px 0 14px;color:var(--mute)}
+.row{display:grid;grid-template-columns:760px 1fr;gap:24px;align-items:start}
+.notes{font-size:13.5px}
+.notes h3{margin:0 0 4px;font-size:13.5px}
+.notes ul{margin:0 0 12px;padding-left:18px}
+.notes code{font-size:12px;background:var(--wash);padding:1px 5px;border-radius:4px}
+@media (max-width:1100px){.row{grid-template-columns:1fr}.frame{transform-origin:top left}}
+
+/* ===== Shared mock tokens (proposed) ===== */
+.frame{width:760px;height:540px;border-radius:12px;overflow:hidden;position:relative;
+  box-shadow:0 0 0 1px #0000001a,0 18px 50px -12px #0000003d;font:13px/1.45 -apple-system,system-ui,sans-serif;color:#17191C}
+.frame *{box-sizing:border-box}
+.m{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:8px;border:1px solid #D3D7DC;background:#fff;font:500 12.5px system-ui;color:#17191C;cursor:pointer;transition:transform .1s ease-out,background .15s}
+.btn:active{transform:scale(.96)}
+.btn.pri{background:#0B7A83;border-color:#0B7A83;color:#fff}
+.btn.pri:hover{background:#096A72}
+.btn:focus-visible,.tab:focus-visible,.cp:focus-visible{outline:2px solid #0B7A83;outline-offset:2px}
+.in{height:32px;border:1px solid #D3D7DC;border-radius:8px;background:#fff;padding:0 10px;display:flex;align-items:center;font-size:12.5px;color:#687280}
+.dd{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px 0 10px;border:1px solid #D3D7DC;border-radius:8px;background:#fff;font-size:12.5px}
+.cp{all:unset;cursor:pointer;display:grid;grid-template-columns:130px 1fr auto;gap:10px;align-items:center;padding:7px 10px;border-radius:7px;transition:background .15s}
+.cp:hover{background:#0000000a}
+.cp .k{color:#555D69;font-size:12px}
+.cp .v{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12.5px}
+.cp .h{font-size:11.5px;color:#555D69;opacity:0;transition:opacity .15s;display:flex;gap:4px;align-items:center}
+.cp:hover .h,.cp:focus-visible .h{opacity:1}
+.cp.ok .h{opacity:1;color:#237040}
+@media (prefers-reduced-motion:reduce){.frame *{transition:none!important;animation:none!important}}
+
+/* ===== A: icon rail + live hero ===== */
+.A{display:grid;grid-template-columns:56px 1fr;background:#F4F5F7}
+.A .rail{background:#1C1F24;display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:4px}
+.A .logo{width:30px;height:30px;border-radius:8px;background:#0B7A83;color:#fff;display:grid;place-items:center;font:700 11px ui-monospace,monospace;margin-bottom:10px}
+.A .ri{position:relative;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:#A9B0BA;cursor:pointer;border:0;background:none;transition:background .15s,color .15s}
+.A .ri:hover{background:#ffffff12;color:#fff}
+.A .ri.on{background:#ffffff1f;color:#fff}
+.A .ri.on::before{content:"";position:absolute;left:-8px;top:10px;bottom:10px;width:3px;border-radius:2px;background:#fff}
+.A .ri .ic{width:18px;height:18px}
+.A .rail .sp{flex:1}
+.A .mini{color:#A9B0BA;font:600 9.5px ui-monospace,monospace;text-align:center;line-height:1.3}
+.A .mini b{display:block;color:#fff;font-size:11px}
+.A .main{overflow:hidden;display:flex;flex-direction:column}
+.A .hero{position:relative;padding:18px 22px 16px;background:#fff;border-bottom:1px solid #E3E6EA;overflow:hidden}
+.A .hero .lbl{font-size:12px;color:#555D69;display:flex;gap:6px;align-items:center}
+.A .hero .ep{font:650 40px/1.1 ui-monospace,"SF Mono",monospace;letter-spacing:-.03em;margin-top:4px;display:flex;align-items:baseline}
+.A .hero .ep .tail{color:#0B7A83;display:inline-block;min-width:2ch}
+.A .hero .sub{display:flex;gap:14px;margin-top:6px;font:12px ui-monospace,monospace;color:#555D69;align-items:center}
+.A .hero svg.ill{position:absolute;right:-10px;top:-10px;width:260px;height:150px;opacity:.9;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 45%);mask-image:linear-gradient(90deg,transparent,#000 45%)}
+.A .ring{position:absolute;right:28px;top:24px;width:76px;height:76px}
+.A .ring circle{fill:none;stroke-width:5}
+.A .body{padding:14px 18px;display:grid;grid-template-columns:1fr 1fr;gap:12px;overflow:hidden}
+.A .card{background:#fff;border-radius:12px;box-shadow:0 0 0 1px #E3E6EA,0 1px 2px #0000000d;padding:12px 14px}
+.A .card h3{margin:0 0 10px;font-size:13px;font-weight:600;display:flex;gap:8px;align-items:center}
+.A .card h3 .chip{width:24px;height:24px;border-radius:7px;background:#EEF0F2;display:grid;place-items:center;color:#3A4049}
+.A .card h3 .ic{width:14px;height:14px}
+.A .line{display:flex;gap:6px;align-items:center}
+.A .res{margin-top:10px;border-top:1px solid #ECEEF1;padding-top:6px}
+.A .cp{grid-template-columns:88px 1fr auto;padding:6px 8px}
+.A .cp .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.A .wide{grid-column:1 / -1}
+.A .refs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.A .refs button{all:unset;cursor:pointer;padding:8px 10px;border-radius:9px;background:#F7F8FA;border:1px solid #ECEEF1;transition:border-color .15s}
+.A .refs button:hover{border-color:#C9CED5}
+.A .refs small{display:block;font-size:11.5px;color:#555D69}
+.A .refs b{font:600 14px ui-monospace,monospace}
+
+/* ===== B: top tabs + split work area ===== */
+.B{background:#fff;display:flex;flex-direction:column}
+.B .top{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #E3E6EA;background:#FAFAFB}
+.B .logo{width:26px;height:26px;border-radius:7px;background:#17191C;color:#fff;display:grid;place-items:center;font:700 10px ui-monospace,monospace}
+.B .tabs{position:relative;display:flex;gap:2px;padding:3px;background:#EEF0F2;border-radius:10px}
+.B .tab{all:unset;position:relative;z-index:1;display:flex;gap:6px;align-items:center;height:28px;padding:0 12px;border-radius:8px;font:500 12.5px system-ui;color:#555D69;cursor:pointer;transition:color .2s}
+.B .tab.on{color:#17191C;font-weight:600}
+.B .tab .ic{width:14px;height:14px}
+.B .pill{position:absolute;z-index:0;top:3px;height:28px;border-radius:8px;background:#fff;box-shadow:0 1px 3px #0000001f,0 0 0 1px #0000000a;transition:left .22s cubic-bezier(.2,0,0,1),width .22s cubic-bezier(.2,0,0,1)}
+.B .clock{margin-left:auto;text-align:right;font:12px ui-monospace,monospace;color:#555D69;line-height:1.25}
+.B .clock b{display:block;color:#17191C;font-size:14px}
+.B .split{flex:1;display:grid;grid-template-columns:184px 1fr;min-height:0}
+.B .list{border-right:1px solid #E3E6EA;padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+.B .li{display:flex;gap:9px;align-items:center;padding:7px 9px;border-radius:8px;font-size:12.5px;color:#3A4049;cursor:pointer}
+.B .li:hover{background:#F3F5F7}
+.B .li.on{background:#EAECEF;color:#17191C;font-weight:600}
+.B .li .ic{width:15px;height:15px;color:#555D69}
+.B .li.on .ic{color:#17191C}
+.B .work{display:grid;grid-template-rows:auto auto 1fr;min-height:0}
+.B .wh{padding:16px 20px 6px}
+.B .wh h1{margin:0;font-size:19px;font-weight:650;letter-spacing:-.01em}
+.B .wh p{margin:2px 0 0;font-size:12.5px;color:#555D69}
+.B .form{padding:8px 20px 14px;display:flex;flex-direction:column;gap:8px}
+.B .lab{font-size:12px;color:#3A4049;font-weight:500}
+.B .out{margin:0 14px 14px;border-radius:12px;background:#17191C;color:#E4E7EB;padding:10px 8px;overflow:hidden}
+.B .out .cp:hover{background:#ffffff12}
+.B .out .cp .k{color:#A9B0BA}
+.B .out .cp .h{color:#A9B0BA}
+.B .out .cp.ok .h{color:#7FD49B}
+.B .out .head{display:flex;justify-content:space-between;padding:2px 10px 8px;font-size:11.5px;color:#A9B0BA;border-bottom:1px solid #ffffff14;margin-bottom:4px}
+
+/* ===== C: smart paste bar ===== */
+.C{background:#F4F5F7;display:flex;flex-direction:column}
+.C .bar{padding:14px 16px 12px;background:#fff;border-bottom:1px solid #E3E6EA}
+.C .search{display:flex;align-items:center;gap:10px;height:44px;padding:0 12px;border-radius:12px;border:1.5px solid #0B7A83;box-shadow:0 0 0 4px #0B7A831a;background:#fff}
+.C .search .ic{color:#0B7A83;width:18px;height:18px}
+.C .search .q{flex:1;font:14px ui-monospace,monospace}
+.C .kbd{font:11px system-ui;color:#555D69;border:1px solid #D3D7DC;border-radius:5px;padding:1px 6px;background:#F7F8FA}
+.C .det{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:12px;color:#555D69;flex-wrap:wrap}
+.C .chip{display:inline-flex;gap:6px;align-items:center;height:26px;padding:0 10px;border-radius:13px;background:#EEF0F2;color:#3A4049;font-weight:500;cursor:pointer;border:0;font-size:12px}
+.C .chip.on{background:#17191C;color:#fff}
+.C .chip .ic{width:13px;height:13px}
+.C .grid{flex:1;padding:12px 16px;display:grid;grid-template-columns:1.25fr 1fr;gap:12px;min-height:0}
+.C .card{background:#fff;border-radius:12px;box-shadow:0 0 0 1px #E3E6EA,0 1px 2px #0000000d;padding:12px 12px 8px;overflow:hidden}
+.C .card h3{margin:0 0 6px 4px;font-size:12px;color:#555D69;font-weight:600;display:flex;gap:6px;align-items:center}
+.C .card h3 .ic{width:14px;height:14px}
+.C .big{font:650 28px/1.1 ui-monospace,monospace;letter-spacing:-.03em;margin:2px 4px 8px}
+.C .tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.C .tool{display:flex;gap:8px;align-items:center;padding:9px 10px;border-radius:9px;background:#F7F8FA;font-size:12.5px;cursor:pointer;border:1px solid transparent;transition:border-color .15s,background .15s}
+.C .tool:hover{border-color:#D3D7DC;background:#fff}
+.C .tool .ic{color:#3A4049}
+.C .foot{display:flex;gap:16px;padding:8px 16px;border-top:1px solid #E3E6EA;background:#fff;font:11.5px ui-monospace,monospace;color:#555D69}
+.C .foot span{display:flex;gap:6px;align-items:center}
+.C .bars{display:flex;gap:2px;align-items:flex-end;height:12px}
+.C .bars i{width:3px;background:#9AA2AD;border-radius:1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dev Tools · 3 hướng giao diện cho popover</h1>
+  <p class="lead">Popover vẫn còn đơn điệu sau 20 mục sửa lỗi, nên đây là ba hướng diện mạo đặt cạnh nhau, cùng nội dung tab Thời gian. Theo quy tắc <code>mostly-neutral-color</code>, phần "sống động" đến từ cấu trúc, độ sâu, cỡ chữ và chuyển động, không từ tô màu: màu teal vẫn chỉ cho nút chính và focus.</p>
+  <div class="keep"><b>Cả ba hướng đều đã gồm 20 mục bạn duyệt</b>
+    <ul>
+      <li>Giao diện tiếng Việt, mục đang chọn tô trung tính, icon cho nút và tiêu đề, dropdown tự vẽ, dòng kết quả là nút (Tab và Enter để sao chép).</li>
+      <li>Rê chuột hoặc bấm vào dòng kết quả để xem phản hồi "Đã chép". Hướng B có thanh tab bấm được.</li>
+    </ul>
+  </div>
+
+  <!-- ================= A ================= -->
+  <section class="opt">
+    <h2><b>A</b>Rail tối + hero sống</h2>
+    <p class="one">Thanh bên thu thành rail icon 56px nền graphite; hero có số Unix lớn, vòng giây chạy và hoạ tiết lưới mờ; công cụ chia hai cột, không phải cuộn.</p>
+    <div class="row">
+      <div class="frame A">
+        <nav class="rail" aria-label="Công cụ">
+          <div class="logo">{ }</div>
+          <button class="ri on" title="Thời gian" aria-current="page"><svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></svg></button>
+          <button class="ri" title="JSON"><svg class="ic" viewBox="0 0 16 16"><path d="M5.5 2.5c-1.5 0-2 .7-2 2v1.6c0 .9-.5 1.4-1.5 1.9 1 .5 1.5 1 1.5 1.9v1.6c0 1.3.5 2 2 2M10.5 2.5c1.5 0 2 .7 2 2v1.6c0 .9.5 1.4 1.5 1.9-1 .5-1.5 1-1.5 1.9v1.6c0 1.3-.5 2-2 2"/></svg></button>
+          <button class="ri" title="Mã hoá"><svg class="ic" viewBox="0 0 16 16"><path d="M5 4.5 1.75 8 5 11.5M11 4.5 14.25 8 11 11.5M9.25 3 6.75 13"/></svg></button>
+          <button class="ri" title="Tạo mã"><svg class="ic" viewBox="0 0 16 16"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4z"/></svg></button>
+          <button class="ri" title="Hệ thống"><svg class="ic" viewBox="0 0 16 16"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.6-3.4M1.75 13.5h12.5"/></svg></button>
+          <div class="sp"></div>
+          <div class="mini">CPU<b>31%</b></div>
+          <div class="mini" style="margin-top:6px">RAM<b>72%</b></div>
+        </nav>
+        <div class="main">
+          <div class="hero">
+            <svg class="ill" viewBox="0 0 260 150" aria-hidden="true">
+              <defs><pattern id="g" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.1" fill="#C9CED5"/></pattern></defs>
+              <rect width="260" height="150" fill="url(#g)"/>
+            </svg>
+            <svg class="ring" viewBox="0 0 76 76" aria-hidden="true">
+              <circle cx="38" cy="38" r="32" stroke="#ECEEF1"/>
+              <circle id="aRing" cx="38" cy="38" r="32" stroke="#0B7A83" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="201" transform="rotate(-90 38 38)" style="transition:stroke-dashoffset 1s linear"/>
+            </svg>
+            <h1 class="lbl" style="margin:0;font-weight:500"><svg class="ic" viewBox="0 0 16 16" style="width:14px;height:14px"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></svg>Thời gian Unix lúc này</h1>
+            <div class="ep m"><span class="aHead">17961122</span><span class="tail aTail">95</span></div>
+            <div class="sub"><span class="aLoc">01/12/2026 15:04:55 +07:00</span><span>UTC 08:04:55</span><button class="btn" style="height:24px;font-size:11.5px">Hiện mili-giây</button></div>
+          </div>
+          <div class="body">
+            <div class="card">
+              <h3><span class="chip"><svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></svg></span>Timestamp sang ngày</h3>
+              <div class="line"><div class="in m" style="flex:1">VD: 1731200000</div><button class="btn pri">Đổi</button></div>
+              <div class="res">
+                <button class="cp"><span class="k">Giờ địa phương</span><span class="v">10/11/2024 07:53</span><span class="h">Sao chép</span></button>
+                <button class="cp"><span class="k">UTC</span><span class="v">10/11/2024 00:53</span><span class="h">Sao chép</span></button>
+                <button class="cp"><span class="k">Tương đối</span><span class="v">2 năm trước</span><span class="h">Sao chép</span></button>
+              </div>
+            </div>
+            <div class="card">
+              <h3><span class="chip"><svg class="ic" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5 1.75v2.5M11 1.75v2.5"/></svg></span>Ngày sang timestamp</h3>
+              <div class="line"><div class="in m" style="flex:1;white-space:nowrap">VD: 10/11/2026 17:00</div><span class="dd">Địa phương <svg class="ic" viewBox="0 0 16 16" style="width:12px"><path d="M4 6l4 4 4-4"/></svg></span></div>
+              <div class="res">
+                <button class="cp"><span class="k">Unix giây</span><span class="v">1794304800</span><span class="h">Sao chép</span></button>
+                <button class="cp"><span class="k">Unix mili-giây</span><span class="v">1794304800000</span><span class="h">Sao chép</span></button>
+                <button class="cp"><span class="k">ISO 8601</span><span class="v">2026-11-10T10:00:00Z</span><span class="h">Sao chép</span></button>
+              </div>
+            </div>
+            <div class="card wide">
+              <h3><span class="chip"><svg class="ic" viewBox="0 0 16 16"><rect x="2.5" y="2" width="11" height="12" rx="1.5"/><path d="M5 5.5h6M5 8h6M5 10.5h3"/></svg></span>Bảng tra giây<span style="margin-left:auto;font-weight:400;font-size:12px;color:#555D69">Bấm để sao chép</span></h3>
+              <div class="refs">
+                <button><small>1 giờ</small><b>3.600</b></button>
+                <button><small>1 ngày</small><b>86.400</b></button>
+                <button><small>1 tuần</small><b>604.800</b></button>
+                <button><small>30 ngày</small><b>2.592.000</b></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <h3>Khác gì hiện tại</h3>
+        <ul><li>Rail tối tạo tương phản mạnh, nhận ra app ngay từ thanh menu.</li><li>Hero là điểm nhấn duy nhất: số chạy, vòng giây; hoạ tiết lưới là minh hoạ (ngoại lệ được phép có màu, ở đây vẫn xám).</li><li>Hai cột: nhập và kết quả nằm cùng màn, khung còn 760×540.</li></ul>
+        <h3>Đánh đổi</h3>
+        <ul><li>Mất nhãn chữ ở thanh bên: chỉ còn icon + bong bóng tên.</li><li>Mục con (Batch, Duration…) phải vào thanh tab nhỏ trong nội dung.</li></ul>
+        <h3>Chuyển động</h3>
+        <ul><li><code>press-scale</code> nút, <code>copy-confirm</code> dòng kết quả, vòng giây chạy tuyến tính (chỉ báo trạng thái, tắt khi giảm chuyển động).</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= B ================= -->
+  <section class="opt">
+    <h2><b>B</b>Tab ngang + vùng làm việc tách đôi</h2>
+    <p class="one">Thanh tab ngang có nền trượt; bên trái là danh sách công cụ của tab, bên phải chỉ một công cụ đang mở với kết quả trên khối mực tối như terminal.</p>
+    <div class="row">
+      <div class="frame B">
+        <div class="top">
+          <div class="logo">{ }</div>
+          <div class="tabs" role="tablist" id="bTabs">
+            <span class="pill" id="bPill"></span>
+            <button class="tab on" role="tab" aria-selected="true"><svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></svg>Thời gian</button>
+            <button class="tab" role="tab" aria-selected="false"><svg class="ic" viewBox="0 0 16 16"><path d="M5.5 2.5c-1.5 0-2 .7-2 2v1.6c0 .9-.5 1.4-1.5 1.9 1 .5 1.5 1 1.5 1.9v1.6c0 1.3.5 2 2 2M10.5 2.5c1.5 0 2 .7 2 2v1.6c0 .9.5 1.4 1.5 1.9-1 .5-1.5 1-1.5 1.9v1.6c0 1.3-.5 2-2 2"/></svg>JSON</button>
+            <button class="tab" role="tab" aria-selected="false"><svg class="ic" viewBox="0 0 16 16"><path d="M5 4.5 1.75 8 5 11.5M11 4.5 14.25 8 11 11.5M9.25 3 6.75 13"/></svg>Mã hoá</button>
+            <button class="tab" role="tab" aria-selected="false"><svg class="ic" viewBox="0 0 16 16"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4z"/></svg>Tạo mã</button>
+            <button class="tab" role="tab" aria-selected="false"><svg class="ic" viewBox="0 0 16 16"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.6-3.4M1.75 13.5h12.5"/></svg>Hệ thống</button>
+          </div>
+          <div class="clock"><b class="bEp">1796112295</b><span class="bLoc">15:04:55</span></div>
+        </div>
+        <div class="split">
+          <div class="list">
+            <div class="li on"><svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></svg>Timestamp sang ngày</div>
+            <div class="li"><svg class="ic" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5 1.75v2.5M11 1.75v2.5"/></svg>Ngày sang timestamp</div>
+            <div class="li"><svg class="ic" viewBox="0 0 16 16"><path d="M3 2.5h10M3 13.5h10M4.5 2.5c0 3 3.5 3.5 3.5 5.5S4.5 10.5 4.5 13.5M11.5 2.5c0 3-3.5 3.5-3.5 5.5s3.5 2.5 3.5 5.5"/></svg>Đầu và cuối kỳ</div>
+            <div class="li"><svg class="ic" viewBox="0 0 16 16"><path d="M8 3v5h4"/><circle cx="8" cy="8" r="6.25"/></svg>Khoảng thời gian</div>
+            <div class="li"><svg class="ic" viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>Đổi hàng loạt</div>
+            <div class="li"><svg class="ic" viewBox="0 0 16 16"><rect x="2.5" y="2" width="11" height="12" rx="1.5"/><path d="M5 5.5h6M5 8h6M5 10.5h3"/></svg>Bảng tra giây</div>
+          </div>
+          <div class="work">
+            <div class="wh"><h1>Timestamp sang ngày</h1><p>Tự nhận giây, mili-giây, micro-giây, nano-giây theo độ dài; ObjectId 24 ký tự cho ra thời điểm tạo.</p></div>
+            <div class="form">
+              <span class="lab">Timestamp</span>
+              <div style="display:flex;gap:6px"><div class="in m" style="flex:1">VD: 1731200000</div><button class="btn pri">Đổi</button><button class="btn"><svg class="ic" viewBox="0 0 16 16" style="width:14px"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></svg>Bây giờ</button></div>
+            </div>
+            <div class="out">
+              <div class="head"><span>Kết quả · đọc là giây</span><span>Bấm một dòng để sao chép</span></div>
+              <button class="cp"><span class="k">Giờ địa phương</span><span class="v">10/11/2024 07:53:20 +07:00</span><span class="h">Sao chép</span></button>
+              <button class="cp"><span class="k">UTC</span><span class="v">10/11/2024 00:53:20</span><span class="h">Sao chép</span></button>
+              <button class="cp"><span class="k">ISO 8601</span><span class="v">2024-11-10T00:53:20.000Z</span><span class="h">Sao chép</span></button>
+              <button class="cp"><span class="k">Unix mili-giây</span><span class="v">1731200000000</span><span class="h">Sao chép</span></button>
+              <button class="cp"><span class="k">Tương đối</span><span class="v">2 năm trước</span><span class="h">Sao chép</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <h3>Khác gì hiện tại</h3>
+        <ul><li>Nhóm công cụ lên thanh tab trên cùng, giống ứng dụng macOS; bấm thử để thấy nền trượt.</li><li>Một công cụ một màn: tiêu đề h1 lớn, form ngắn, khối kết quả tối làm điểm nhấn thị giác.</li><li>Đồng hồ gọn ở góc phải, bỏ lặp với hero.</li></ul>
+        <h3>Đánh đổi</h3>
+        <ul><li>Không thấy nhiều công cụ cùng lúc như bây giờ; phải bấm danh sách trái.</li><li>Thêm một cấp chọn (tab → công cụ).</li></ul>
+        <h3>Chuyển động</h3>
+        <ul><li><code>tab-indicator-shared</code> cho thanh tab, <code>copy-confirm</code>, <code>press-scale</code>.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= C ================= -->
+  <section class="opt">
+    <h2><b>C</b>Ô dán thông minh</h2>
+    <p class="one">Mở popover là con trỏ nằm sẵn trong ô lớn. Dán gì vào cũng được nhận dạng (timestamp, JSON, JWT, Base64, URL) và hiện kết quả ngay; công cụ khác là lối tắt bên dưới.</p>
+    <div class="row">
+      <div class="frame C">
+        <div class="bar">
+          <div class="search"><svg class="ic" viewBox="0 0 16 16"><rect x="4" y="2.5" width="8" height="11" rx="1.5"/><path d="M6.5 2.5h3v2h-3z"/></svg><span class="q">1731200000</span><span class="kbd">⌘V</span></div>
+          <div class="det">Nhận ra:
+            <button class="chip on"><svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></svg>Timestamp (giây)</button>
+            <button class="chip">Khoảng thời gian</button>
+            <button class="chip">Số thường</button>
+          </div>
+        </div>
+        <div class="grid">
+          <div class="card">
+            <h3><svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></svg>Timestamp sang ngày</h3>
+            <div class="big">10/11/2024 07:53</div>
+            <button class="cp"><span class="k">UTC</span><span class="v">10/11/2024 00:53:20</span><span class="h">Sao chép</span></button>
+            <button class="cp"><span class="k">ISO 8601</span><span class="v">2024-11-10T00:53:20Z</span><span class="h">Sao chép</span></button>
+            <button class="cp"><span class="k">Unix mili-giây</span><span class="v">1731200000000</span><span class="h">Sao chép</span></button>
+            <button class="cp"><span class="k">Tương đối</span><span class="v">2 năm trước</span><span class="h">Sao chép</span></button>
+          </div>
+          <div class="card">
+            <h3><svg class="ic" viewBox="0 0 16 16"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4z"/></svg>Công cụ</h3>
+            <div class="tools">
+              <div class="tool"><svg class="ic" viewBox="0 0 16 16"><path d="M5.5 2.5c-1.5 0-2 .7-2 2v1.6c0 .9-.5 1.4-1.5 1.9 1 .5 1.5 1 1.5 1.9v1.6c0 1.3.5 2 2 2M10.5 2.5c1.5 0 2 .7 2 2v1.6c0 .9.5 1.4 1.5 1.9-1 .5-1.5 1-1.5 1.9v1.6c0 1.3-.5 2-2 2"/></svg>JSON</div>
+              <div class="tool"><svg class="ic" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>JWT</div>
+              <div class="tool"><svg class="ic" viewBox="0 0 16 16"><path d="M5 4.5 1.75 8 5 11.5M11 4.5 14.25 8 11 11.5"/></svg>Base64</div>
+              <div class="tool"><svg class="ic" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1"/></svg>URL</div>
+              <div class="tool"><svg class="ic" viewBox="0 0 16 16"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4z"/></svg>UUID</div>
+              <div class="tool"><svg class="ic" viewBox="0 0 16 16"><path d="M3.5 6h9M3.5 10h9M6.5 2.5l-1 11M10.5 2.5l-1 11"/></svg>Hash</div>
+              <div class="tool"><svg class="ic" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5 1.75v2.5M11 1.75v2.5"/></svg>Ngày → giây</div>
+              <div class="tool"><svg class="ic" viewBox="0 0 16 16"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.6-3.4M1.75 13.5h12.5"/></svg>Hệ thống</div>
+            </div>
+          </div>
+        </div>
+        <div class="foot"><span class="cEp">1796112295</span><span class="cLoc">15:04:55</span><span style="margin-left:auto">CPU 31% <span class="bars"><i style="height:5px"></i><i style="height:8px"></i><i style="height:6px"></i><i style="height:10px"></i><i style="height:7px"></i></span></span><span>RAM 72%</span></div>
+      </div>
+      <div class="notes">
+        <h3>Khác gì hiện tại</h3>
+        <ul><li>Bỏ bước "chọn công cụ": dán là ra kết quả. Hợp với cách dùng popover (mở, dán, chép, đóng).</li><li>Ô dán là điểm nhấn duy nhất có viền teal; còn lại trung tính.</li><li>Thanh dưới gom đồng hồ và CPU/RAM.</li></ul>
+        <h3>Đánh đổi</h3>
+        <ul><li>Tốn công nhất: cần bộ nhận dạng đầu vào và xử lý chuỗi mơ hồ (số 10 chữ số vừa là timestamp vừa là số thường), nên có chip để đổi cách đọc.</li><li>Công cụ dài (JSON viewer) vẫn mở thành màn riêng.</li></ul>
+        <h3>Chuyển động</h3>
+        <ul><li><code>content-fade-in</code> khi kết quả đổi, <code>copy-confirm</code>, <code>press-scale</code>.</li></ul>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+// Live clock for the mocks.
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tick(){
+  const now = Date.now(), s = Math.floor(now / 1000), str = String(s);
+  const t = new Date(now), p = n => String(n).padStart(2, '0');
+  const hms = `${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}`;
+  document.querySelector('.aHead').textContent = str.slice(0, -2);
+  document.querySelector('.aTail').textContent = str.slice(-2);
+  document.querySelector('.aLoc').textContent = `${p(t.getDate())}/${p(t.getMonth()+1)}/${t.getFullYear()} ${hms} +07:00`;
+  document.querySelector('.bEp').textContent = str; document.querySelector('.bLoc').textContent = hms;
+  document.querySelector('.cEp').textContent = str; document.querySelector('.cLoc').textContent = hms;
+  const ring = document.getElementById('aRing');
+  if (!reduce) { ring.style.strokeDashoffset = 201 - 201 * ((t.getSeconds() + 1) / 60); }
+}
+tick(); setInterval(tick, 1000);
+
+// copy-confirm: the row's hint turns into "Đã chép ✓" for 1.2 s.
+document.querySelectorAll('.cp').forEach(b => b.addEventListener('click', () => {
+  const h = b.querySelector('.h'), old = 'Sao chép';
+  navigator.clipboard?.writeText(b.querySelector('.v').textContent).catch(() => {});
+  b.classList.add('ok'); h.textContent = '✓ Đã chép';
+  setTimeout(() => { b.classList.remove('ok'); h.textContent = old; }, 1200);
+}));
+
+// tab-indicator-shared: white pill slides under the selected tab.
+const tabs = [...document.querySelectorAll('#bTabs .tab')], pill = document.getElementById('bPill');
+function place(el){ pill.style.left = el.offsetLeft + 'px'; pill.style.width = el.offsetWidth + 'px'; }
+tabs.forEach(tb => tb.addEventListener('click', () => {
+  tabs.forEach(x => { x.classList.toggle('on', x === tb); x.setAttribute('aria-selected', x === tb); });
+  place(tb);
+}));
+place(tabs[0]);
+</script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+import AppKit
+
+// Minimal test runner (no XCTest / no packages): exits non-zero on any failure.
+
+var failures = 0
+var checks = 0
+
+func check(_ condition: @autoclosure () -> Bool, _ message: String, line: Int = #line) {
+    checks += 1
+    if !condition() {
+        failures += 1
+        print("FAIL (line \(line)): \(message)")
+    }
+}
+
+// MARK: ClipStore
+
+do {
+    let store = ClipStore(capacity: 3)
+    check(store.isEmpty, "starts empty")
+    check(store.push("a"), "push a")
+    store.push("b")
+    store.push("c")
+    store.push("d")
+    check(store.items == ["d", "c", "b"], "capacity drops the oldest: \(store.items)")
+
+    store.push("b")
+    check(store.items == ["b", "d", "c"], "duplicate moves to top, no copy: \(store.items)")
+
+    check(!store.push(""), "empty ignored")
+    check(!store.push("  \n\t "), "whitespace-only ignored")
+    check(!store.push(String(repeating: "x", count: ClipStore.maxBytes + 1)), "oversize ignored")
+    check(store.push(String(repeating: "x", count: ClipStore.maxBytes)), "exactly max size accepted")
+    check(store.count == 3, "count stays at capacity")
+
+    store.clear()
+    store.push("1"); store.push("2"); store.push("3")       // ["3","2","1"]
+    store.moveToTop(2)
+    check(store.items == ["1", "3", "2"], "moveToTop: \(store.items)")
+    store.moveToTop(0)
+    store.moveToTop(99)
+    check(store.items == ["1", "3", "2"], "moveToTop no-op for 0 / out of range")
+
+    store.remove(at: 1)
+    check(store.items == ["1", "2"], "remove: \(store.items)")
+    store.remove(at: 99)
+    check(store.count == 2, "remove out of range is no-op")
+    check(store.item(at: 5) == nil, "item(at:) out of range is nil")
+
+    store.clear()
+    check(store.isEmpty, "clear")
+
+    check(ClipStore(capacity: 40).capacity == ClipStore.defaultCapacity, "default capacity")
+}
+
+// MARK: ClipFilter
+
+do {
+    check(ClipFilter.shouldRecord(types: ["public.utf8-plain-text", "NSStringPboardType"]), "plain text recorded")
+    check(ClipFilter.shouldRecord(types: []), "no types → allowed (then no string → nothing stored)")
+    for marker in ClipFilter.doNotRecordTypes {
+        check(!ClipFilter.shouldRecord(types: ["public.utf8-plain-text", marker]), "skip marker \(marker)")
+    }
+}
+
+// MARK: ClipFormat
+
+do {
+    check(ClipFormat.menuTitle("hello") == "hello", "simple title")
+    check(ClipFormat.menuTitle("  hello   world  ") == "hello world", "whitespace collapsed")
+    check(ClipFormat.menuTitle("\n\n  first\nsecond") == "first ⏎", "first non-blank line + multi-line mark")
+    check(ClipFormat.menuTitle(" \n\t ") == "(khoảng trắng)", "blank title")
+    let long = String(repeating: "a", count: 80)
+    check(ClipFormat.menuTitle(long) == String(repeating: "a", count: ClipFormat.menuTitleLimit) + "…", "title truncated")
+    check(ClipFormat.menuTitle("Tiếng Việt có dấu") == "Tiếng Việt có dấu", "unicode kept")
+    check(ClipFormat.preview("a\tb") == "a    b", "tabs expanded")
+
+// MARK: ClipKind
+
+check(ClipKind.of("https://example.com/a?b=1") == .link, "https link")
+check(ClipKind.of("  www.example.com \n") == .link, "www link, trimmed")
+check(ClipKind.of("see https://example.com") == .text, "sentence with link is text")
+check(ClipKind.of("an.nguyen+tag@mail.example.vn") == .email, "email")
+check(ClipKind.of("#1E90FF") == .color && ClipKind.of("#abc") == .color, "hex colours")
+check(ClipKind.of("#12345") != .color, "bad hex length is not a colour")
+check(ClipKind.of("1.250.000") == .number && ClipKind.of("+84 912 345 678") == .number
+      && ClipKind.of("-3,5") == .number && ClipKind.of("42%") == .number, "numbers")
+check(ClipKind.of("2024 là năm") == .text, "number followed by words is text")
+check(ClipKind.of("func a() { return 1 }") == .code, "braces → code")
+check(ClipKind.of("let a = 1;\nlet b = 2;") == .code, "semicolon lines → code")
+check(ClipKind.of("Dòng một.\nDòng hai.") == .paragraph, "multi-line prose → paragraph")
+check(ClipKind.of("Xin chào") == .text, "plain text")
+check(ClipKind.rgb("#ff0000").map { $0.red == 1 && $0.green == 0 && $0.blue == 0 } == true, "rgb #ff0000")
+check(ClipKind.rgb("#0f0").map { $0.green == 1 && $0.red == 0 } == true, "rgb short form")
+check(ClipKind.rgb("hello") == nil, "rgb of non-colour")
+check(ClipFormat.menuSubtitle("Xin chào") == "Văn bản · 8 ký tự", "subtitle single line")
+check(ClipFormat.menuSubtitle("a\nb") == "Đoạn văn · 2 dòng · 3 ký tự", "subtitle multi-line")
+    check(ClipFormat.preview(String(repeating: "z", count: 5000)).count == ClipFormat.previewLimit + 1, "preview capped")
+}
+
+// MARK: PasteboardWatcher (private, uniquely named pasteboard — the real clipboard is not touched)
+
+do {
+    let pasteboard = NSPasteboard(name: NSPasteboard.Name("local.clipstack.tests.\(UUID().uuidString)"))
+    defer { pasteboard.releaseGlobally() }
+
+    let store = ClipStore()
+    let watcher = PasteboardWatcher(pasteboard: pasteboard)
+    watcher.onText = { store.push($0) }
+
+    check(watcher.poll() == nil, "no change → nothing read")
+
+    pasteboard.clearContents()
+    pasteboard.setString("hello", forType: .string)
+    check(watcher.poll() == "hello", "change recorded")
+    check(store.items == ["hello"], "store got it")
+    check(watcher.poll() == nil, "same change not read twice")
+
+    let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+    pasteboard.clearContents()
+    pasteboard.declareTypes([.string, concealed], owner: nil)
+    pasteboard.setString("p@ssw0rd", forType: .string)
+    pasteboard.setData(Data(), forType: concealed)
+    check(watcher.poll() == nil, "password-manager clip skipped")
+    check(!store.items.contains("p@ssw0rd"), "password never stored")
+
+    watcher.write("mine")
+    check(pasteboard.string(forType: .string) == "mine", "write puts text on pasteboard")
+    check(watcher.poll() == nil, "own write not re-recorded")
+
+    watcher.isPaused = true
+    pasteboard.clearContents()
+    pasteboard.setString("while paused", forType: .string)
+    check(watcher.poll() == nil, "paused → skipped")
+    watcher.isPaused = false
+    check(watcher.poll() == nil, "change made while paused is not imported after resume")
+    check(!store.items.contains("while paused"), "paused clip never stored")
+
+    pasteboard.clearContents()
+    pasteboard.setData(Data([0x89, 0x50, 0x4E, 0x47]), forType: .png)
+    check(watcher.poll() == nil, "non-text clip ignored")
+
+    pasteboard.clearContents()
+    pasteboard.setString("after", forType: .string)
+    check(watcher.poll() == "after", "recording resumes")
+    check(store.items == ["after", "hello"], "final stack: \(store.items)")
+}
+
+// MARK: PasteboardWatcher.resync (translate feature's temporary ⌘C must not be recorded)
+
+do {
+    let pasteboard = NSPasteboard(name: NSPasteboard.Name("local.clipstack.tests.\(UUID().uuidString)"))
+    defer { pasteboard.releaseGlobally() }
+    let watcher = PasteboardWatcher(pasteboard: pasteboard)
+    pasteboard.clearContents()
+    pasteboard.setString("selected text", forType: .string)
+    pasteboard.clearContents()
+    pasteboard.setString("restored clipboard", forType: .string)
+    watcher.resync()
+    check(watcher.poll() == nil, "resync: copy + restore not recorded")
+    pasteboard.clearContents()
+    pasteboard.setString("next real copy", forType: .string)
+    check(watcher.poll() == "next real copy", "resync: later copies still recorded")
+}
+
+// MARK: HaikuAPI (offline: request building + fixture responses, no network)
+
+do {
+    let request = try! HaikuAPI.makeRequest(text: "Hello\nworld", apiKey: "sk-test")
+    check(request.url?.absoluteString == "https://api.anthropic.com/v1/messages", "endpoint")
+    check(request.httpMethod == "POST", "POST")
+    check(request.value(forHTTPHeaderField: "x-api-key") == "sk-test", "api key header")
+    check(request.value(forHTTPHeaderField: "anthropic-version") == "2026-10-21", "api version header")
+    let body = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data())) as? [String: Any] ?? [:]
+    check(body["model"] as? String == "claude-haiku-5-5", "model id")
+    check((body["output_config"] as? [String: Any])?["effort"] as? String == "low", "effort low")
+    check(body["temperature"] == nil && body["thinking"] == nil, "no temperature / thinking fields")
+    check((body["max_tokens"] as? Int ?? 0) >= 4000, "max_tokens has headroom")
+    let messages = body["messages"] as? [[String: Any]] ?? []
+    check(messages.count == 1 && messages[0]["content"] as? String == "Hello\nworld", "user text sent verbatim")
+    check((body["system"] as? String ?? "").contains("Vietnamese"), "system prompt")
+
+    func json(_ s: String) -> Data { Data(s.utf8) }
+    let ok = json(#"{"content":[{"type":"thinking","thinking":"","signature":"x"},{"type":"text","text":"  Xin chào  "}],"stop_reason":"end_turn"}"#)
+    check(HaikuAPI.parse(status: 200, data: ok) == .translated("Xin chào"), "text read by type, thinking skipped, trimmed")
+    let multi = json(#"{"content":[{"type":"text","text":"Dòng 1\n"},{"type":"text","text":"Dòng 2"}],"stop_reason":"end_turn"}"#)
+    check(HaikuAPI.parse(status: 200, data: multi) == .translated("Dòng 1\nDòng 2"), "text blocks joined")
+    let cut = json(#"{"content":[{"type":"text","text":"Một phần"}],"stop_reason":"max_tokens"}"#)
+    check(HaikuAPI.parse(status: 200, data: cut) == .translated("Một phần …"), "max_tokens marked")
+    let refusal = json(#"{"content":[],"stop_reason":"refusal","stop_details":{"type":"refusal","category":null}}"#)
+    check(HaikuAPI.parse(status: 200, data: refusal) == .failed("Claude từ chối dịch đoạn này."), "refusal handled")
+    let empty = json(#"{"content":[{"type":"thinking","thinking":""}],"stop_reason":"end_turn"}"#)
+    check(HaikuAPI.parse(status: 200, data: empty) == .failed("Claude không trả về bản dịch."), "no text block")
+    let unauthorized = json(#"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#)
+    if case .failed(let m) = HaikuAPI.parse(status: 401, data: unauthorized) {
+        check(m.hasPrefix("API key sai") && m.contains("invalid x-api-key"), "401 message: \(m)")
+    } else { check(false, "401 must fail") }
+    if case .failed(let m) = HaikuAPI.parse(status: 529, data: json(#"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#)) {
+        check(m.hasPrefix("Máy chủ Anthropic đang bận"), "529 message: \(m)")
+    } else { check(false, "529 must fail") }
+    if case .failed = HaikuAPI.parse(status: 200, data: json("not json")) {} else { check(false, "garbage must fail") }
+}
+
+print(failures == 0 ? "OK — \(checks) checks passed" : "\(failures)/\(checks) checks FAILED")
+exit(failures == 0 ? 0 : 1)

@@ -1,0 +1,2616 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dev Tools</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230B7A83'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='15' font-weight='700' fill='white' text-anchor='middle'%3E%7B%7D%3C/text%3E%3C/svg%3E">
+<!-- Fully offline: no network access of any kind. Inline script/style only; images only from data: URIs. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<style>
+:root{
+  --bg:#F2F3F5;--surface:#FFFFFF;--ink:#1A1D21;--mute:#565F6B;--faint:#9AA2AD;
+  --line:#DADDE2;--rule:#ECEEF1;--hover:#F3F5F7;--field:#F7F8FA;
+  --acc:#0B7A83;--acc-ink:#fff;--acc-soft:#0B7A8318;--ann:#A0570A;
+  --k:#1F4E8C;--s:#2C7348;--m:#7A3E9D;--l:#B03A2E;--err:#C2362B;--err-bg:#FBE9E7;
+  /* data series that are not status: never red or orange */
+  --sys:#6B5FA8;--wired:#4F6D7A;
+  /* rail (always dark) and hero */
+  --rail:#1C1F24;--rail-ink:#A9B0BA;--rail-on:#FFFFFF1F;--rail-hover:#FFFFFF12;--grid:#C9CED5;--chip:#EEF0F2;
+  --shadow:0 0 0 1px var(--line),0 1px 2px #0000000d;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#17191C;--surface:#212429;--ink:#E4E7EB;--mute:#949DA9;--faint:#5F6772;
+  --line:#32363C;--rule:#2A2E33;--hover:#292D33;--field:#1B1E22;
+  --acc:#3FB8C1;--acc-ink:#0A1B1D;--acc-soft:#3FB8C11F;--ann:#E1A653;
+  --k:#7FB0F0;--s:#8CCB9C;--m:#C79BE6;--l:#F08A7E;--err:#FF7A6E;--err-bg:#3A1F1D;
+  --sys:#A99BE6;--wired:#9DB4C0;
+  --rail:#0F1113;--grid:#34393F;--chip:#2A2E33;
+  --shadow:0 0 0 1px var(--line),0 1px 2px #00000040;
+}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:13.5px/1.5 var(--sans);-webkit-font-smoothing:antialiased;
+  display:grid;grid-template-columns:56px minmax(0,1fr);overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radius:4px}
+.i{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- rail ---------- */
+.rail{position:relative;z-index:10;background:var(--rail);display:flex;flex-direction:column;align-items:center;padding:12px 0 10px;gap:4px;min-height:0}
+.logo{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--acc);color:#fff;font:700 11px var(--mono);letter-spacing:-.05em;margin-bottom:10px}
+@media (prefers-color-scheme:dark){.logo{background:#0B7A83}}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav a{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;color:var(--rail-ink);text-decoration:none;transition:background .15s,color .15s}
+.nav a svg{width:18px;height:18px}
+.nav a:hover{background:var(--rail-hover);color:#fff}
+.nav a[aria-current=page]{background:var(--rail-on);color:#fff}
+.nav a[aria-current=page]::before{content:"";position:absolute;left:-8px;top:10px;bottom:10px;width:3px;border-radius:2px;background:#fff}
+.nav a:focus-visible{outline-color:#fff}
+/* name bubble on hover / focus */
+.nav a::after{content:attr(aria-label);position:absolute;left:calc(100% + 10px);top:50%;transform:translate(-4px,-50%);padding:4px 9px;border-radius:7px;
+  background:#2A2E34;color:#fff;font:500 12px var(--sans);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s,transform .12s;box-shadow:0 4px 14px #0000003d}
+.nav a:hover::after,.nav a:focus-visible::after{opacity:1;transform:translate(0,-50%)}
+.rail .sp{flex:1}
+/* CPU/RAM summary (filled by the menu bar app; hidden in a plain browser) */
+.mini{display:flex;flex-direction:column;gap:8px;align-items:center;width:46px;padding:6px 0;border:0;border-radius:9px;background:none;cursor:pointer;color:var(--rail-ink)}
+.mini:hover{background:var(--rail-hover)}
+.mini-i{display:flex;flex-direction:column;align-items:center;gap:2px;font:600 9.5px var(--sans);letter-spacing:.02em}
+.mini-v{display:flex;align-items:center;gap:3px;font:600 11.5px var(--mono);font-variant-numeric:tabular-nums;color:#fff;white-space:nowrap}
+.mini-v.warn{color:#E8A94A}.mini-v.bad{color:#FF7A6E}
+.mini-v.warn::before,.mini-v.bad::before{content:"";width:9px;height:9px;flex:none;background:var(--lvimg) center/contain no-repeat}
+.mini-v.warn{--lvimg:var(--img-warn-d)}.mini-v.bad{--lvimg:var(--img-bad-d)}
+.mini .meter{width:30px;height:3px;background:#FFFFFF24}
+.mini-x{display:none}
+
+/* ---------- status shapes (not-color-alone): ✓ circle, ! triangle, ✕ circle ---------- */
+:root{
+  --img-ok:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5.6' fill='%23237040'/%3E%3Cpath d='M3.4 6.2l1.8 1.7 3.4-3.5' stroke='white' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --img-warn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 .6l5.6 10.2H.4z' fill='%2396590A' stroke='%2396590A' stroke-linejoin='round'/%3E%3Cpath d='M6 4.2v3M6 8.9v.2' stroke='white' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  --img-bad:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5.6' fill='%23C2362B'/%3E%3Cpath d='M4 4l4 4M8 4l-4 4' stroke='white' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  --img-info:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='3' fill='%23565F6B'/%3E%3C/svg%3E");
+  --img-warn-d:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 .6l5.6 10.2H.4z' fill='%23E8A94A' stroke='%23E8A94A' stroke-linejoin='round'/%3E%3Cpath d='M6 4.2v3M6 8.9v.2' stroke='%23111' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  --img-bad-d:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5.6' fill='%23FF7A6E'/%3E%3Cpath d='M4 4l4 4M8 4l-4 4' stroke='%23111' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme:dark){:root{
+  --img-ok:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5.6' fill='%235CC487'/%3E%3Cpath d='M3.4 6.2l1.8 1.7 3.4-3.5' stroke='%23111' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --img-warn:var(--img-warn-d);--img-bad:var(--img-bad-d);
+  --img-info:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='3' fill='%23949DA9'/%3E%3C/svg%3E");
+}}
+
+/* page */
+:root{--ok:#237040;--warn:#96590A;--bad:#C2362B;--ok-bg:#2E8A4F17;--warn-bg:#B7700B1C;--bad-bg:#C2362B17;--info:var(--mute)}
+@media (prefers-color-scheme:dark){:root{--ok:#5CC487;--warn:#E8A94A;--bad:#FF7A6E;--ok-bg:#5CC4871C;--warn-bg:#E8A94A21;--bad-bg:#FF7A6E1F}}
+#sys{padding:18px 22px 40px}
+body[data-tab=sys] #sys{display:block}
+.sys-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;color:var(--mute);font-size:12.5px}
+.sys-head h1{margin:0;font-size:18px;font-weight:650;letter-spacing:-.015em;color:var(--ink);display:flex;align-items:center;gap:8px}
+.sys-head h1 .i{width:17px;height:17px;color:var(--mute)}
+.sys-head .pill{margin-left:auto}
+.sys-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px 15px;display:flex;flex-direction:column;gap:10px;min-width:0;position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--lv,transparent)}
+.card[data-lv=ok]{--lv:var(--ok)}.card[data-lv=warn]{--lv:var(--warn)}.card[data-lv=bad]{--lv:var(--bad)}
+.card-h{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--mute)}
+.card-h svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.card-h .big{margin-left:auto}
+.big{font:650 26px/1 var(--mono);letter-spacing:-.04em;color:var(--ink);font-variant-numeric:tabular-nums}
+button.big.warn{color:var(--warn)}button.big.bad{color:var(--bad)}
+
+/* status pill + dot (3 levels: ok / warn / bad; info = neutral) */
+.pill{position:relative;display:inline-flex;align-items:center;gap:5px;font:650 10.5px/1 var(--sans);padding:4px 8px 4px 7px;border-radius:10px;border:0;cursor:pointer;white-space:nowrap;letter-spacing:.01em}
+.pill::before{content:"";width:10px;height:10px;flex:none;background:var(--img-info) center/contain no-repeat}
+.pill.lv-ok::before{background-image:var(--img-ok)}.pill.lv-warn::before{background-image:var(--img-warn)}.pill.lv-bad::before{background-image:var(--img-bad)}
+.lv-ok{color:var(--ok);background:var(--ok-bg)}.lv-warn{color:var(--warn);background:var(--warn-bg)}.lv-bad{color:var(--bad);background:var(--bad-bg)}
+.lv-info{color:var(--mute);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.pill:hover{filter:brightness(1.08);box-shadow:0 0 0 1px currentColor inset}
+.dot{width:10px;height:10px;flex:none;display:inline-block;background:var(--img-info) center/contain no-repeat}
+.dot.ok{background-image:var(--img-ok)}.dot.warn{background-image:var(--img-warn)}.dot.bad{background-image:var(--img-bad)}
+/* anything with data-m opens the explanation */
+[data-m]{cursor:pointer}
+.mx{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:2px 4px;margin:-2px -4px;border-radius:6px;font:inherit;color:inherit;text-align:left}
+.mx:hover{background:var(--hover)}
+.qm{display:inline-grid;place-items:center;width:13px;height:13px;border-radius:50%;border:1px solid currentColor;font:650 8.5px/1 var(--sans);opacity:.45;flex:none}
+[data-m]:hover .qm{opacity:1;color:var(--acc)}
+.big.mx{color:var(--ink);font:650 26px/1 var(--mono);letter-spacing:-.04em;margin:-4px -6px -4px auto;padding:4px 6px}
+
+.spark{width:100%;height:46px;display:block;overflow:visible}
+.spark.sm{height:34px}
+.meter{display:flex;height:7px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.meter i{display:block;height:100%;transition:width .4s ease}
+.meter i + i{box-shadow:-1px 0 0 var(--surface)}
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 14px;font-size:12px;color:var(--mute)}
+.legend > span,.legend > button{display:flex;align-items:center;gap:6px;min-width:0}
+.legend b{margin-left:auto;font:500 12px var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.legend i{width:8px;height:8px;border-radius:2px;flex:none}
+.legend .mx{margin:-2px -4px;width:calc(100% + 8px)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;border-radius:8px;margin:-4px -6px;padding:4px 6px}
+.pair:hover{background:var(--hover)}
+.pair div{display:flex;flex-direction:column;gap:1px}
+.pair small{font-size:11.5px;color:var(--mute);display:flex;align-items:center;gap:5px}
+.pair small i{width:8px;height:2px;border-radius:1px}
+.pair b{font:600 17px var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px}
+.tile{display:flex;flex-direction:column;gap:2px;text-align:left;font:inherit;color:inherit;background:var(--field);border:1px solid var(--rule);border-radius:9px;padding:8px 9px;min-width:0;position:relative}
+.tile:hover{border-color:color-mix(in srgb,var(--acc) 60%,var(--line))}
+.tile small{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--mute);padding-right:16px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile small .qm{position:absolute;top:8px;right:8px}
+.tile b{font:600 13.5px var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile em{font-style:normal;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile em.ok{color:var(--ok)}.tile em.warn{color:var(--warn)}.tile em.bad{color:var(--bad)}
+.tile svg{width:15px;height:11px;vertical-align:0;margin-right:3px}
+.kv{border-top:1px solid var(--rule);margin:0 -16px -15px;font-size:12.5px}
+.kv > div{display:grid;grid-template-columns:104px 1fr auto;gap:10px;align-items:center;padding:6px 16px;border-bottom:1px solid var(--rule)}
+.kv > div:last-child{border-bottom:0}
+.kv .lb{color:var(--mute)}
+.kv .lb.mx{gap:5px}
+.kv .cpv{all:unset;box-sizing:border-box;grid-column:2 / 4;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;cursor:pointer;border-radius:6px;padding:2px 4px;margin:-2px -4px}
+.kv .cpv:hover{background:var(--hover)}
+.kv .cpv:focus-visible{outline:2px solid var(--acc)}
+.kv .val{font:12.5px var(--mono);overflow-wrap:anywhere}
+.zrow .dd{max-width:100%}
+.kv .btn{justify-self:start}
+
+/* explanation tooltip: same layout for every metric */
+.tip{position:fixed;z-index:20;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--surface);color:var(--ink);
+  border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 48px -12px rgb(0 0 0 / .35),0 2px 6px rgb(0 0 0 / .08);padding:14px 16px 14px;
+  font-size:12.5px;line-height:1.5;animation:tipIn .14s ease-out}
+@keyframes tipIn{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+.tip-top{display:flex;align-items:center;gap:8px}
+.tip-x{margin-left:auto;background:none;border:0;width:24px;height:24px;border-radius:6px;cursor:pointer;color:var(--mute);font-size:17px;line-height:1}
+.tip-x:hover{background:var(--hover);color:var(--ink)}
+.tip h3{margin:8px 0 0;font-size:15px;font-weight:650;letter-spacing:-.01em}
+.tip h3 small{font-weight:500;color:var(--mute);font-size:12px;margin-left:6px}
+.tip-v{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:6px 0 2px}
+.tip-v b{font:650 24px/1.1 var(--mono);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.tip-v b.ok{color:var(--ok)}.tip-v b.warn{color:var(--warn)}.tip-v b.bad{color:var(--bad)}
+.tip-v span{color:var(--mute);font:12px var(--mono)}
+.zones{position:relative;margin:14px 0 4px;padding-top:2px}
+.zones .bar{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px}
+.zones .bar i{display:block;height:100%;opacity:.35}
+.zones .bar i.on{opacity:1}
+.zones .mark{position:absolute;top:-5px;width:2px;height:18px;margin-left:-1px;background:var(--ink);border-radius:1px;box-shadow:0 0 0 2px var(--surface)}
+.zl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.zl div{border-radius:8px;padding:5px 7px;font-size:11px;color:var(--mute);border:1px solid transparent}
+.zl div b{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--ink)}
+.zl div span{font-family:var(--mono);font-size:10.5px}
+.zl div.on{border-color:currentColor}
+.zl .z-ok.on{color:var(--ok);background:var(--ok-bg)}.zl .z-warn.on{color:var(--warn);background:var(--warn-bg)}.zl .z-bad.on{color:var(--bad);background:var(--bad-bg)}
+.tip section{margin-top:11px}
+.tip h4{margin:0 0 2px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.tip p{margin:0}
+.tip section.what p{color:var(--mute)}
+.tip ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:2px}
+.tip li{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-bottom:1px dashed var(--rule);padding:2px 0}
+.tip li span:last-child{font-family:var(--mono);color:var(--mute);text-align:right}
+.xray{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 10px 4px;margin:0 0 12px;
+  --alu1:#e3e6ea;--alu2:#c9cdd3;--alu-edge:#b3b8bf;--x-ok:#5CC487;--x-warn:#E8A94A;--x-bad:#FF7A6E;--x-up:#7FB0F0;--x-acc:#3FB8C1}
+@media (prefers-color-scheme:dark){.xray{--alu1:#4a4f57;--alu2:#33373d;--alu-edge:#5a6069}}
+.xray svg{display:block;width:100%;height:auto}
+.xray .xt{font:11px var(--sans);fill:var(--mute)}
+.xray .xt.in{fill:#c9ced6}
+.xray .xt.tiny{font-size:9.5px;fill:#8b93a0}
+.xray .xt.mono{font-family:var(--mono)}
+.xray .xt.tag{font:700 9px var(--mono);letter-spacing:.08em;fill:#c9ced6}
+.xray .xt.rate{font-size:12px;font-weight:600}
+.xray .xt.big{font:650 14px var(--mono);letter-spacing:-.02em}
+.xray .xp{cursor:pointer;transition:filter .15s}
+.xray .ctitle{font-size:13px;font-weight:600;fill:var(--ink)}
+.xray .clv{font-size:11.5px;font-weight:650}
+.xray .cbig{font:650 20px var(--mono);letter-spacing:-.03em}
+.xray .csub{font-size:11.5px;fill:var(--mute)}
+.xray .csub .cv{fill:var(--ink);font:600 10.5px var(--mono);letter-spacing:-.04em}
+.xray .csub .cdot{fill:var(--mute);opacity:.6}
+.xray .xbg-dot{animation:xBgDot 3.2s ease-in-out infinite}
+@keyframes xBgDot{0%,100%{opacity:.2}50%{opacity:.6}}
+@media (prefers-reduced-motion:reduce){.xray .xbg-dot{animation:none}}
+.xray .co:hover rect{filter:none}
+.xray .xp{transition:opacity .2s ease,filter .2s ease}
+.xray svg.hov .xp:not(.hl){opacity:.28}
+.xray svg.hov .xp.hl{animation:xHl 1.4s ease-in-out infinite}
+@keyframes xHl{0%,100%{filter:drop-shadow(0 0 2px rgb(255 255 255 / .35)) brightness(1.1)}50%{filter:drop-shadow(0 0 8px rgb(255 255 255 / .75)) brightness(1.3)}}
+.xray .lead{transition:stroke-width .2s}
+.xray svg.hov .xp.hl .lead{stroke-width:2.2;stroke-dasharray:5 4;animation:xLead .6s linear infinite}
+@keyframes xLead{to{stroke-dashoffset:-9}}
+@media (prefers-reduced-motion:reduce){.xray svg.hov .xp.hl,.xray svg.hov .xp.hl .lead{animation:none}}
+.xray .xp.sel{filter:drop-shadow(0 0 5px rgb(255 255 255 / .55)) brightness(1.15)}
+.xray [data-part]{cursor:pointer}
+.xray-legend{display:flex;gap:14px;align-items:center;font-size:11.5px;color:var(--mute);padding:2px 4px 4px;flex-wrap:wrap}
+.xray-legend span{display:inline-flex;align-items:center;gap:5px}
+.xray-legend em{margin-left:auto;font-style:normal}
+/* only the drawing by default; clicking a part shows that part's card */
+#sys .sys-grid{grid-template-columns:1fr}
+#sys .sys-grid .card{display:none}
+#sys[data-card=cCpu] #cCpu,#sys[data-card=cRam] #cRam,#sys[data-card=cNet] #cNet,#sys[data-card=cDisk] #cDisk,#sys[data-card=cBat] #cBat{display:flex;animation:cardIn .18s ease-out}
+@keyframes cardIn{from{opacity:0;transform:translateY(6px)}}
+.card-x{position:absolute;top:10px;right:10px;width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:6px;background:none;color:var(--mute);cursor:pointer;z-index:1}
+.card-x:hover{background:var(--hover);color:var(--ink)}
+.card .card-h{padding-right:28px}
+@media (max-width:760px){.sys-grid{grid-template-columns:1fr}}
+@media (max-width:720px){#sys{padding:16px 14px 48px}.sys-head .pill{margin-left:0}}
+
+/* ---------- content ---------- */
+.content{min-width:0;min-height:0;overflow:auto}
+
+/* ---------- shared controls ---------- */
+.btn{position:relative;display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:4px 11px;font-size:13px;font-weight:500;cursor:pointer;line-height:1.5;white-space:nowrap;
+  box-shadow:0 1px 0 color-mix(in srgb,var(--ink) 5%,transparent);transition:transform .1s cubic-bezier(.2,0,0,1),background .15s}
+.btn .i{width:14px;height:14px;color:var(--mute)}
+.btn:hover{background:var(--hover)}
+.btn:active{transform:scale(.97)}   /* press-scale: feedback < 100 ms */
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.btn.pri .i{color:currentColor}
+.btn.pri:hover{background:color-mix(in srgb,var(--acc) 88%,var(--ink))}
+.btn.sm{padding:1px 8px;font-size:12.5px}
+/* touch-target-size: invisible hit area, the control keeps its look */
+.btn.sm::after,.seg button::after,.subtabs button::after,.jtabs button::after,.pill::after{content:"";position:absolute;inset:-3px 0}
+.inp,.sel{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:14px var(--mono)}
+.inp::placeholder,.dt input::placeholder{color:var(--mute)}
+.inp:focus,.dt input:focus{outline:none;border-color:var(--acc);background:var(--surface);box-shadow:0 0 0 3px var(--acc-soft)}
+.seg{display:inline-flex;padding:2px;gap:2px;border-radius:8px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.seg button{position:relative;display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:2px 10px;font-size:12.5px;font-weight:500;cursor:pointer;border-radius:6px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 18%,transparent)}
+.tog{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute);cursor:pointer;user-select:none;min-height:24px}
+.tog input{accent-color:var(--acc);margin:0}
+.s{color:var(--s)} .m{color:var(--m)} .l{color:var(--l)}
+.ann{color:var(--mute);font-style:italic;padding-left:2ch;font-family:var(--mono)}
+kbd{font:12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--surface)}
+
+/* custom dropdown (custom-dropdown): the real <select> stays hidden and keeps .value + change events */
+.dd{position:relative;display:inline-block}
+.dd > select{display:none}
+.dd-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 8px 0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font:13px var(--sans);cursor:pointer;white-space:nowrap;max-width:100%}
+.dd-btn:hover{background:var(--hover)}
+.dd-btn .i{width:12px;height:12px;color:var(--mute);margin-left:auto}
+.dd-btn span{overflow:hidden;text-overflow:ellipsis}
+.dd.sm .dd-btn{height:26px;font-size:12.5px;padding:0 6px 0 8px}
+.dd-list{position:fixed;z-index:30;min-width:160px;max-height:260px;overflow:auto;margin:0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:10px;
+  box-shadow:0 12px 32px -8px #0000004d,0 2px 6px #00000014;font-size:13px;transform-origin:top left;animation:ddIn .14s cubic-bezier(.2,0,0,1)}
+@keyframes ddIn{from{opacity:0;transform:scale(.97)}}   /* popover-origin-scale */
+.dd-list li{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 8px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.dd-list li .i{width:13px;height:13px;visibility:hidden}
+.dd-list li[aria-selected=true]{font-weight:600}
+.dd-list li[aria-selected=true] .i{visibility:visible}
+.dd-list li.act{background:var(--hover)}
+
+.view{display:none}
+body[data-tab=ts] #ts,body[data-tab=enc] #enc,body[data-tab=gen] #gen{display:block}
+body[data-tab=json] #json{display:flex}
+
+/* ---------- page header, sub-tabs, cards ---------- */
+.phead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 20px 0}
+.phead h1{margin:0;font-size:18px;font-weight:650;letter-spacing:-.015em;display:flex;align-items:center;gap:8px}
+.phead h1 .i{width:17px;height:17px;color:var(--mute)}
+.subtabs{position:relative;display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.subtabs button{position:relative;z-index:1;display:inline-flex;align-items:center;gap:6px;border:0;background:none;height:26px;padding:0 11px 0 9px;border-radius:7px;font:500 12.5px var(--sans);color:var(--mute);cursor:pointer;white-space:nowrap;transition:color .2s}
+.subtabs button[aria-selected=true]{color:var(--ink);font-weight:600}
+.subtabs .i,.jtabs .i,.seg .i{width:13px;height:13px}
+.subtabs .ind{position:absolute;z-index:0;top:3px;height:26px;border-radius:7px;background:var(--surface);box-shadow:0 1px 3px #0000001f,0 0 0 1px #0000000a;
+  transition:left .22s cubic-bezier(.2,0,0,1),width .22s cubic-bezier(.2,0,0,1)}   /* tab-indicator-shared */
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 20px 24px;align-items:start}
+.cards > .tool{display:none}
+.cards > .tool.on{display:block;animation:cardFade .16s ease-out}
+@keyframes cardFade{from{opacity:0}}
+.cards > .tool.solo{grid-column:1 / -1}
+.tool{position:relative;background:var(--surface);border-radius:12px;box-shadow:var(--shadow);padding:14px 16px 16px;min-width:0}
+h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;display:flex;align-items:center;gap:9px}
+.chip{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--chip);color:var(--ink);flex:none}
+.chip .i{width:14px;height:14px}
+
+/* ---------- hero (Timestamp) ---------- */
+.hero{position:relative;overflow:hidden;background:var(--surface);border-bottom:1px solid var(--line);padding:16px 20px 14px}
+.hero h1{margin:0;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;color:var(--mute)}
+.hero h1 b{color:var(--ink);font-weight:650}
+.hero h1 .i{width:14px;height:14px}
+.hero .ill{position:absolute;right:0;top:0;width:300px;height:100%;pointer-events:none;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 55%);mask-image:linear-gradient(90deg,transparent,#000 55%)}
+.ring{position:absolute;right:26px;top:50%;width:84px;height:84px;margin-top:-42px;pointer-events:none}
+.ring circle{fill:none;stroke-width:5}
+.ring .tr{stroke:var(--rule)}
+.ring .pr{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset .95s linear}   /* progress-indicator: current second */
+.ring.wrap .pr{transition:none}
+.ring text{font:600 15px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.ring .u{font:500 9px var(--sans);fill:var(--mute)}
+.epoch{position:relative;display:block;font:650 44px/1.1 var(--mono);letter-spacing:-.035em;background:none;border:0;padding:0;margin:4px 0 6px;cursor:pointer;font-variant-numeric:tabular-nums;color:var(--ink);border-radius:6px}
+.epoch .tail{color:var(--acc)}
+.epoch:hover{opacity:.85}
+.hero-sub{position:relative;display:flex;gap:14px;align-items:center;flex-wrap:wrap;color:var(--mute);font-size:12.5px}
+.hero-sub span{font-family:var(--mono);font-size:12.5px}
+.ts-sub{padding:12px 20px 0}
+
+/* ---------- tool internals ---------- */
+.line{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.wide{flex:1;min-width:160px}
+.help{font-size:12.5px;color:var(--mute);margin:8px 0 0}
+.or{font-size:12.5px;color:var(--mute);margin:14px 0 6px}
+.result:not(:empty){margin-top:12px}
+.bad{color:var(--err);margin:0;display:flex;gap:6px;align-items:flex-start}
+p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;background:var(--img-bad) center/contain no-repeat}
+.dt{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap}
+.dt .f{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--mute)}
+.dt input{width:4.6ch;text-align:center;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:6px 3px;font:13.5px var(--mono);color:var(--ink)}
+.dt .y input{width:6.4ch}
+.dt .sep{padding-bottom:7px;color:var(--mute)}
+.dt .gap{margin-left:8px}
+.dt input:disabled{opacity:.4}
+.kind{font-size:12.5px;color:var(--mute);margin:0 0 8px}
+.rows{border:1px solid var(--rule);border-radius:var(--r);overflow:hidden;background:var(--field)}
+.row{all:unset;box-sizing:border-box;display:grid;width:100%;grid-template-columns:160px minmax(0,1fr) auto;gap:12px;align-items:center;border-top:1px solid var(--rule);padding:7px 12px;cursor:pointer;transition:background .15s}
+.row:first-child{border-top:0}
+.row:hover{background:var(--hover)}
+.row:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.row .lb{color:var(--mute);font-size:12.5px}
+.row .val{font:13px var(--mono);overflow-wrap:anywhere}
+.hint{font-size:11.5px;color:var(--mute);font-weight:500;opacity:0;transition:opacity .15s;white-space:nowrap}
+.row:hover .hint,.row:focus-visible .hint,.cpv:hover .hint,.cpv:focus-visible .hint{opacity:1}
+.ok-flash .hint,.hint.ok{opacity:1!important;color:var(--ok)}   /* copy-confirm */
+.zrow{cursor:default}
+.zrow .cpv{all:unset;box-sizing:border-box;grid-column:2 / 4;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;cursor:pointer;border-radius:6px;padding:2px 4px;margin:-2px -4px}
+.zrow .cpv:focus-visible{outline:2px solid var(--acc)}
+.cards > .tool:not(.solo) .row{grid-template-columns:104px minmax(0,1fr) auto;gap:10px}
+.tbl{border:1px solid var(--rule);border-radius:var(--r);overflow:auto;background:var(--field)}
+.tbl table{width:100%;border-collapse:collapse;font:13px var(--mono)}
+.tbl th{text-align:left;font:500 12px var(--sans);color:var(--mute);padding:7px 12px;white-space:nowrap;background:var(--surface)}
+.tbl td{padding:0;border-top:1px solid var(--rule);white-space:nowrap}
+.tbl td.lb,.tbl td.bad,.tbl td.rel,.tbl td.plain{padding:7px 12px}
+.tbl td.lb{font-family:var(--sans);color:var(--mute)}
+.tbl td.bad{color:var(--err);font-family:var(--sans)}
+.tbl td.rel{color:var(--mute);font-family:var(--sans)}
+.cp{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 12px;cursor:pointer;font:inherit;white-space:inherit;transition:background .15s}
+.cp:hover{background:var(--hover)}
+.cp:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.cp.ok-flash{background:color-mix(in srgb,var(--ok) 12%,transparent)}
+#bIn{width:100%;min-height:110px;resize:vertical;font:13.5px/1.6 var(--mono)}
+.ref .tbl{max-width:420px}
+.ref .tbl td+td{text-align:right}
+
+.area{display:block;width:100%;min-height:84px;resize:vertical;font:13.5px/1.6 var(--mono)}
+.line+.area,.line+.lab{margin-top:10px}
+.lab + .line, .lab + .area{margin-top:0}
+.lab{display:block;font-size:12px;font-weight:500;color:var(--mute);margin:0 0 5px}
+.out{margin:0;background:var(--field);border:1px solid var(--rule);border-radius:var(--r);padding:10px 14px;font:13px/1.6 var(--mono);white-space:pre-wrap;word-break:break-all;max-height:360px;overflow:auto;cursor:pointer}
+.out:hover{border-color:var(--line)}
+.out.ok-flash{border-color:var(--ok)}
+.sub-h{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--mute);margin:16px 0 6px;flex-wrap:wrap}
+.sub-h:first-child{margin-top:0}
+.badge{display:inline-flex;align-items:center;gap:5px;font:500 12px var(--sans);padding:1px 9px;border-radius:99px;background:var(--hover);color:var(--mute);border:1px solid var(--rule)}
+.badge.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.badge.bad{background:var(--err-bg);color:var(--err);border-color:transparent}
+.badge.ok::before,.badge.bad::before{content:"";width:10px;height:10px;background:var(--img-ok) center/contain no-repeat}
+.badge.bad::before{background-image:var(--img-bad)}
+.fl{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
+.num{width:7ch}
+
+/* ---------- JSON page ---------- */
+#json{height:100%;flex-direction:column;gap:12px;padding:0 20px 18px}
+#json .phead{padding:16px 0 0}
+.jtabs{display:inline-flex;padding:2px;gap:2px;border-radius:8px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.jtabs button{position:relative;display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:3px 16px;cursor:pointer;font-weight:500;font-size:13px;color:var(--mute);border-radius:6px}
+.jtabs button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 18%,transparent)}
+.jpanel{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--surface);box-shadow:var(--shadow);border-radius:12px;overflow:hidden}
+.jtool{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--rule);flex-wrap:wrap;align-items:center}
+.jtool .div{width:1px;align-self:stretch;background:var(--line);margin:2px 4px}
+.jtool .sp{flex:1}
+#jstatus{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center}
+#jstatus.err{color:var(--err)}
+#jin{flex:1;min-height:0;border:0;resize:none;padding:12px 14px;font:12.5px/1.6 var(--mono);background:transparent;tab-size:2}
+#jin:focus{outline:none}
+#json[data-jt=text] .vonly,#json[data-jt=viewer] .tonly{display:none!important}
+
+.viewer{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);position:relative}
+#tree{overflow:auto;border-right:1px solid var(--line);font:12.5px var(--mono);padding:6px 0}
+#tree:focus{outline:none}
+.nrow{white-space:nowrap;line-height:23px;padding-right:12px;cursor:default;width:max-content;min-width:100%}
+.nrow:hover{background:var(--hover)}
+.nrow.sel{background:color-mix(in srgb,var(--acc) 20%,transparent)}
+#tree:focus .nrow.sel{box-shadow:inset 2px 0 0 var(--acc)}
+.tw{display:inline-block;width:16px;color:var(--mute);cursor:pointer;text-align:center}
+.ic{color:var(--mute);margin-right:6px}
+.ic.io{color:var(--k)} .ic.ia{color:var(--m)}
+.nk{color:var(--k)}
+.np{color:var(--mute)}
+.nc{color:var(--mute);margin-left:8px;font-family:var(--sans);font-size:12px}
+.props{overflow:auto}
+.props table{width:100%;border-collapse:collapse;font:12.5px/1.5 var(--mono)}
+.props th{position:sticky;top:0;background:var(--surface);text-align:left;font:500 12.5px var(--sans);color:var(--mute);padding:7px 12px;border-bottom:1px solid var(--line);z-index:1}
+.props td{padding:5px 12px;border-top:1px solid var(--rule);vertical-align:top}
+.props tr:first-child td{border-top:0}
+.props td.pn{color:var(--k);width:34%;word-break:break-all}
+.props td.pv{white-space:pre-wrap;word-break:break-all}
+.props tbody tr{cursor:pointer}
+.props tbody tr:hover{background:var(--hover)}
+.props tr.c td.pv .nc{margin-left:0}
+.props .ann{display:block;padding-left:0}
+.vmsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:var(--mute);background:var(--surface)}
+.vmsg.err{color:var(--err)}
+.pathbar{display:flex;gap:8px;align-items:center;border-top:1px solid var(--rule);padding:6px 10px;background:var(--field);font:12.5px var(--mono);color:var(--mute)}
+#path{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,8px);background:var(--ink);color:var(--surface);padding:7px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;max-width:90vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;z-index:9}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:820px){
+  .viewer{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+  #tree{border-right:0;border-bottom:1px solid var(--line)}
+}
+@media (max-width:600px){
+  body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  .rail{flex-direction:row;padding:6px 10px;gap:4px;overflow-x:auto}
+  .logo{margin:0 6px 0 0}.nav{flex-direction:row}.rail .sp,.mini{display:none}
+  .nav a::after,.nav a[aria-current=page]::before{display:none}
+  .cards{grid-template-columns:1fr;padding:12px 12px 20px}.ring{display:none}
+  #json{padding:0 12px 12px}
+}
+@media (max-width:600px){
+  .row{grid-template-columns:1fr;gap:2px}.row .hint{display:none}
+  .dt .gap{margin-left:4px}
+  .dt{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-tab="ts">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5 1.75v2.5M11 1.75v2.5"/></symbol>
+  <symbol id="i-period" viewBox="0 0 16 16"><path d="M3.5 2h9M3.5 14h9M4.5 2c0 3.2 3.5 3.8 3.5 6s-3.5 2.8-3.5 6M11.5 2c0 3.2-3.5 3.8-3.5 6s3.5 2.8 3.5 6"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 16 16"><circle cx="8" cy="9" r="5.5"/><path d="M8 9V6M6.5 1.75h3M12.5 4.5l1-1"/></symbol>
+  <symbol id="i-list" viewBox="0 0 16 16"><path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></symbol>
+  <symbol id="i-table" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M7 6.5v7"/></symbol>
+  <symbol id="i-json" viewBox="0 0 16 16"><path d="M5.5 2.5c-1.5 0-2 .7-2 2v1.6c0 .9-.5 1.4-1.5 1.9 1 .5 1.5 1 1.5 1.9v1.6c0 1.3.5 2 2 2M10.5 2.5c1.5 0 2 .7 2 2v1.6c0 .9.5 1.4 1.5 1.9-1 .5-1.5 1-1.5 1.9v1.6c0 1.3-.5 2-2 2"/></symbol>
+  <symbol id="i-code" viewBox="0 0 16 16"><path d="M5 4.5 1.75 8 5 11.5M11 4.5 14.25 8 11 11.5M9.25 3 6.75 13"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M7 1.75l1.3 3.45L11.75 6.5 8.3 7.8 7 11.25 5.7 7.8 2.25 6.5 5.7 5.2z"/><path d="M12 10.25l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 16 16"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.6-3.4M1.75 13.5h12.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+  <symbol id="i-bin" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M5 6v4M8 6v4M11 6v4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></symbol>
+  <symbol id="i-id" viewBox="0 0 16 16"><rect x="1.75" y="3.5" width="12.5" height="9" rx="1.5"/><path d="M4.5 6.5v3M7 6.5v3h1.2a1.5 1.5 0 0 0 0-3z"/><path d="M11 6.5h1.5M11 9.5h1.5"/></symbol>
+  <symbol id="i-db" viewBox="0 0 16 16"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/></symbol>
+  <symbol id="i-key" viewBox="0 0 16 16"><circle cx="5" cy="8" r="2.75"/><path d="M7.75 8h6.5M12 8v2.5M10 8v1.75"/></symbol>
+  <symbol id="i-hash" viewBox="0 0 16 16"><path d="M3 6h10.5M2.5 10H13M6.5 2.5l-1 11M10.5 2.5l-1 11"/></symbol>
+  <symbol id="i-paste" viewBox="0 0 16 16"><rect x="3.5" y="2.75" width="9" height="11.5" rx="1.5"/><path d="M6 2.75h4v2H6z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3 10.5V3.5a1 1 0 0 1 1-1h6.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.75h5l3 3v9.5H4zM9 1.75v3h3"/></symbol>
+  <symbol id="i-format" viewBox="0 0 16 16"><path d="M2 3.5h12M5 6.5h9M5 9.5h9M2 12.5h12"/></symbol>
+  <symbol id="i-squeeze" viewBox="0 0 16 16"><path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/></symbol>
+  <symbol id="i-now" viewBox="0 0 16 16"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9"/><path d="M2.5 2.5v2.5H5M8 5v3l2 1.25"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="i-collapse" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></symbol>
+  <symbol id="i-path" viewBox="0 0 16 16"><path d="M2.5 13.5 6 2.5M8 8h5.5M8 11.5h3.5"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 16 16"><path d="M3 5.5h10M10.5 3 13 5.5 10.5 8M13 10.5H3M5.5 8 3 10.5 5.5 13"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 16 16"><rect x="1.75" y="2" width="5" height="3.5" rx="1"/><rect x="9.25" y="6.25" width="5" height="3.5" rx="1"/><rect x="9.25" y="11" width="5" height="3.5" rx="1"/><path d="M4.25 5.5v7.25h5M4.25 8h5"/></symbol>
+  <symbol id="i-text" viewBox="0 0 16 16"><path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h11M2.5 12.5h7"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.8-1"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.75v2.25M9.5 1.75v2.25M6.5 12v2.25M9.5 12v2.25M1.75 6.5H4M1.75 9.5H4M12 6.5h2.25M12 9.5h2.25"/></symbol>
+</svg>
+<nav class="rail" aria-label="Công cụ">
+  <span class="logo" aria-hidden="true">{ }</span>
+  <div class="nav">
+    <a href="#timestamp" data-tab="ts" aria-label="Thời gian"><svg class="i"><use href="#i-clock"/></svg></a>
+    <a href="#json" data-tab="json" aria-label="JSON"><svg class="i"><use href="#i-json"/></svg></a>
+    <a href="#encode" data-tab="enc" aria-label="Mã hoá"><svg class="i"><use href="#i-code"/></svg></a>
+    <a href="#generate" data-tab="gen" aria-label="Tạo mã"><svg class="i"><use href="#i-spark"/></svg></a>
+    <a href="#system" data-tab="sys" id="navSys" aria-label="Hệ thống" hidden><svg class="i"><use href="#i-gauge"/></svg></a>
+  </div>
+  <span class="sp"></span>
+  <button class="mini" id="mini" hidden aria-label="Mở tab Hệ thống">
+    <span class="mini-i">CPU<span class="mini-v" id="miniCpu"></span><span class="meter" id="miniCpuBar"></span></span>
+    <span class="mini-i">RAM<span class="mini-v" id="miniRam"></span><span class="meter" id="miniRamBar"></span></span>
+    <span class="mini-x"><span id="miniDisk"></span><span id="miniDiskBar"></span><span id="miniNet"></span></span>
+  </button>
+</nav>
+<div class="content" id="content">
+
+<!-- ================= TIMESTAMP ================= -->
+<main id="ts" class="view">
+  <section class="hero">
+    <svg class="ill" aria-hidden="true"><defs><pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.1" fill="var(--grid)"/></pattern></defs><rect width="100%" height="100%" fill="url(#dots)"/></svg>
+    <svg class="ring" id="ring" viewBox="0 0 84 84" aria-hidden="true">
+      <circle class="tr" cx="42" cy="42" r="36"/>
+      <circle class="pr" id="ringP" cx="42" cy="42" r="36" stroke-dasharray="226.2" stroke-dashoffset="226.2" transform="rotate(-90 42 42)"/>
+      <text x="42" y="38" id="ringS">00</text><text class="u" x="42" y="54">giây</text>
+    </svg>
+    <h1><svg class="i"><use href="#i-clock"/></svg><b>Thời gian</b> · Unix lúc này</h1>
+    <button class="epoch" id="epoch" title="Bấm để sao chép"></button>
+    <div class="hero-sub">
+      <span id="nowLocal"></span>
+      <span id="nowUtc"></span>
+      <button class="btn sm" id="unit">Hiện mili-giây</button>
+    </div>
+  </section>
+  <div class="phead ts-sub"><div class="subtabs" role="tablist" aria-label="Công cụ thời gian"></div></div>
+  <div class="cards">
+
+  <section class="tool" data-group="convert" data-glabel="Chuyển đổi" data-gicon="i-swap">
+    <h2><span class="chip"><svg class="i"><use href="#i-clock"/></svg></span>Timestamp sang ngày</h2>
+    <label class="lab" for="tIn">Timestamp hoặc ObjectId</label>
+    <form class="line" id="tForm" autocomplete="off">
+      <input class="inp wide" id="tIn" placeholder="VD: 1731200000" spellcheck="false" aria-label="Timestamp">
+      <button class="btn pri">Đổi</button>
+      <button type="button" class="btn" id="tNow"><svg class="i"><use href="#i-now"/></svg>Bây giờ</button>
+      <button type="button" class="btn" id="tClear"><svg class="i"><use href="#i-x"/></svg>Xoá</button>
+    </form>
+    <p class="help">Tự nhận giây, mili-giây, micro-giây, nano-giây theo độ dài. ObjectId 24 ký tự cho ra thời điểm tạo.</p>
+    <div class="result" id="tOut"></div>
+  </section>
+
+  <section class="tool" data-group="convert">
+    <h2><span class="chip"><svg class="i"><use href="#i-cal"/></svg></span>Ngày sang timestamp</h2>
+    <form class="line" id="dForm" autocomplete="off">
+      <div class="dt">
+        <label class="f y">Năm<input id="dY" inputmode="numeric"></label><span class="sep">-</span>
+        <label class="f">Tháng<input id="dMo" inputmode="numeric"></label><span class="sep">-</span>
+        <label class="f">Ngày<input id="dD" inputmode="numeric"></label>
+        <label class="f gap">Giờ<input id="dH" inputmode="numeric"></label><span class="sep">:</span>
+        <label class="f">Phút<input id="dMi" inputmode="numeric"></label><span class="sep">:</span>
+        <label class="f">Giây<input id="dS" inputmode="numeric"></label>
+      </div>
+      <select class="sel" id="dZone" aria-label="Múi giờ"><option value="local">Giờ địa phương</option><option value="utc">UTC</option></select>
+      <button class="btn pri">Đổi</button>
+      <button type="button" class="btn" id="dNow"><svg class="i"><use href="#i-now"/></svg>Bây giờ</button>
+    </form>
+    <label class="or" for="dText" style="display:block">Hoặc gõ ngày theo định dạng thường gặp</label>
+    <form class="line" id="dtForm" autocomplete="off">
+      <input class="inp wide" id="dText" placeholder="VD: 2026-11-10 17:00" spellcheck="false" aria-label="Ngày dạng chữ">
+      <button class="btn">Đổi</button>
+    </form>
+    <div class="result" id="dOut"></div>
+  </section>
+
+  <section class="tool" data-group="period" data-glabel="Đầu và cuối kỳ">
+    <h2><span class="chip"><svg class="i"><use href="#i-period"/></svg></span>Đầu và cuối của năm, tháng hoặc ngày</h2>
+    <form class="line" id="seForm" autocomplete="off">
+      <select class="sel" id="seUnit" aria-label="Đơn vị"><option value="year">Năm</option><option value="month">Tháng</option><option value="day" selected>Ngày</option></select>
+      <div class="dt">
+        <label class="f y">Năm<input id="sY" inputmode="numeric"></label><span class="sep">-</span>
+        <label class="f">Tháng<input id="sMo" inputmode="numeric"></label><span class="sep">-</span>
+        <label class="f">Ngày<input id="sD" inputmode="numeric"></label>
+      </div>
+      <select class="sel" id="sZone" aria-label="Múi giờ"><option value="local">Giờ địa phương</option><option value="utc">UTC</option></select>
+      <button class="btn pri">Đổi</button>
+    </form>
+    <div class="result" id="seOut"></div>
+  </section>
+
+  <section class="tool" data-group="dur" data-glabel="Khoảng thời gian">
+    <h2><span class="chip"><svg class="i"><use href="#i-timer"/></svg></span>Giây sang ngày, giờ, phút</h2>
+    <label class="lab" for="durIn">Số giây</label>
+    <form class="line" id="durForm" autocomplete="off">
+      <input class="inp wide" id="durIn" placeholder="VD: 90061" spellcheck="false" inputmode="numeric" aria-label="Số giây">
+      <button class="btn pri">Đổi</button>
+    </form>
+    <div class="result" id="durOut"></div>
+  </section>
+
+  <section class="tool" data-group="batch" data-glabel="Đổi hàng loạt">
+    <h2><span class="chip"><svg class="i"><use href="#i-list"/></svg></span>Đổi hàng loạt</h2>
+    <label class="help" for="bIn" style="display:block;margin:0 0 6px">Mỗi dòng một timestamp hoặc một ngày</label>
+    <textarea class="inp" id="bIn" spellcheck="false" placeholder="VD: 1731200000&#10;1731200000123&#10;2026-11-10T10:00:00Z"></textarea>
+    <div class="result" id="bOut"></div>
+  </section>
+
+  <section class="tool ref" data-group="ref" data-glabel="Bảng tra giây">
+    <h2><span class="chip"><svg class="i"><use href="#i-table"/></svg></span>Bảng tra số giây</h2>
+    <div class="tbl"><table>
+      <tbody>
+        <tr><td class="lb">1 giờ</td><td><button type="button" class="cp" data-copy="3600">3.600</button></td></tr>
+        <tr><td class="lb">1 ngày</td><td><button type="button" class="cp" data-copy="86400">86.400</button></td></tr>
+        <tr><td class="lb">1 tuần</td><td><button type="button" class="cp" data-copy="604800">604.800</button></td></tr>
+        <tr><td class="lb">1 tháng, 30,44 ngày</td><td><button type="button" class="cp" data-copy="2629743">2.629.743</button></td></tr>
+        <tr><td class="lb">1 năm, 365,24 ngày</td><td><button type="button" class="cp" data-copy="31556926">31.556.926</button></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+  </div>
+</main>
+
+<!-- ================= JSON ================= -->
+<main id="json" class="view" data-jt="text">
+  <div class="phead">
+    <h1><svg class="i"><use href="#i-json"/></svg>JSON</h1>
+    <div class="jtabs" role="tablist" aria-label="Chế độ xem">
+      <button role="tab" data-jt="viewer"><svg class="i" aria-hidden="true"><use href="#i-tree"/></svg>Dạng cây</button>
+      <button role="tab" data-jt="text"><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>Văn bản</button>
+    </div>
+  </div>
+  <div class="jpanel">
+    <div class="jtool tonly">
+      <button class="btn" id="jPaste"><svg class="i"><use href="#i-paste"/></svg>Dán</button>
+      <button class="btn" id="jCopy"><svg class="i"><use href="#i-copy"/></svg>Sao chép</button>
+      <span class="div"></span>
+      <button class="btn pri" id="jFormat"><svg class="i"><use href="#i-format"/></svg>Định dạng</button>
+      <button class="btn" id="jMin"><svg class="i"><use href="#i-squeeze"/></svg>Bỏ khoảng trắng</button>
+      <span class="div"></span>
+      <button class="btn" id="jClear"><svg class="i"><use href="#i-x"/></svg>Xoá</button>
+      <button class="btn" id="jOpen"><svg class="i"><use href="#i-file"/></svg>Mở tệp</button>
+      <input type="file" id="jFile" accept=".json,application/json,text/plain" hidden>
+      <span class="div"></span>
+      <span class="fl">Thụt lề <span class="seg" id="seg" role="group" aria-label="Thụt lề"><button data-i="2">2</button><button data-i="4">4</button><button data-i="t">Tab</button></span></span>
+      <label class="tog"><input type="checkbox" class="oSort"> Xếp khoá A–Z</label>
+      <span class="sp"></span>
+      <span id="jstatus"></span>
+    </div>
+    <div class="jtool vonly">
+      <button class="btn" id="vExpand"><svg class="i"><use href="#i-expand"/></svg>Mở hết</button>
+      <button class="btn" id="vCollapse"><svg class="i"><use href="#i-collapse"/></svg>Thu hết</button>
+      <span class="div"></span>
+      <label class="tog"><input type="checkbox" class="oSort"> Xếp khoá A–Z</label>
+      <label class="tog"><input type="checkbox" id="oAnn"> Hiện ngày</label>
+      <span class="sp"></span>
+      <span class="help" style="margin:0">Phím mũi tên để đi trong cây. Bấm một giá trị bên phải để sao chép.</span>
+    </div>
+
+    <textarea id="jin" class="tonly" spellcheck="false" autocomplete="off" aria-label="JSON" placeholder='VD: {"id": 42, "tags": ["a", "b"]}'></textarea>
+
+    <div class="viewer vonly">
+      <div id="tree" tabindex="0" aria-label="Cây JSON"></div>
+      <div class="props"><table><thead><tr><th>Tên</th><th>Giá trị</th></tr></thead><tbody id="props"></tbody></table></div>
+      <div class="vmsg" id="vmsg" hidden></div>
+    </div>
+    <div class="pathbar vonly">
+      <span id="path">.</span>
+      <button class="btn sm" id="cpPath"><svg class="i"><use href="#i-path"/></svg>Chép đường dẫn</button>
+      <button class="btn sm" id="cpVal"><svg class="i"><use href="#i-copy"/></svg>Chép giá trị</button>
+    </div>
+  </div>
+</main>
+
+<!-- ================= ENCODE / DECODE ================= -->
+<!-- Nothing typed on this page is saved: tokens and secrets stay in memory only. -->
+<main id="enc" class="view page">
+  <div class="phead">
+    <h1><svg class="i"><use href="#i-code"/></svg>Mã hoá</h1>
+    <div class="subtabs" role="tablist" aria-label="Công cụ mã hoá"></div>
+  </div>
+  <div class="cards">
+  <section class="tool" data-group="jwt" data-glabel="JWT">
+    <h2><span class="chip"><svg class="i"><use href="#i-lock"/></svg></span>Giải mã JWT</h2>
+    <label class="lab" for="jwtIn">Token</label>
+    <textarea class="inp area" id="jwtIn" placeholder="VD: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2ln" spellcheck="false" autocomplete="off" aria-label="JWT"></textarea>
+    <p class="help">Chỉ giải mã trên trang này. Chữ ký không được kiểm tra.</p>
+    <div class="result" id="jwtOut"></div>
+  </section>
+
+  <section class="tool" data-group="b64url" data-glabel="Base64 và URL">
+    <h2><span class="chip"><svg class="i"><use href="#i-bin"/></svg></span>Base64</h2>
+    <div class="line">
+      <div class="seg" id="b64Mode" role="group" aria-label="Chiều"><button data-v="enc"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Mã hoá</button><button data-v="dec"><svg class="i" aria-hidden="true"><use href="#i-unlock"/></svg>Giải mã</button></div>
+      <label class="tog"><input type="checkbox" id="b64Url"> An toàn cho URL (base64url)</label>
+    </div>
+    <label class="lab" for="b64In">Nội dung</label>
+    <textarea class="inp area" id="b64In" spellcheck="false" autocomplete="off" aria-label="Nội dung Base64"></textarea>
+    <div class="result" id="b64Out"></div>
+  </section>
+
+  <section class="tool" data-group="b64url">
+    <h2><span class="chip"><svg class="i"><use href="#i-link"/></svg></span>Mã hoá URL</h2>
+    <div class="line">
+      <div class="seg" id="urlMode" role="group" aria-label="Chiều"><button data-v="enc"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Mã hoá</button><button data-v="dec"><svg class="i" aria-hidden="true"><use href="#i-unlock"/></svg>Giải mã</button></div>
+    </div>
+    <label class="lab" for="urlIn">Nội dung</label>
+    <textarea class="inp area" id="urlIn" spellcheck="false" autocomplete="off" aria-label="Nội dung URL"></textarea>
+    <div class="result" id="urlOut"></div>
+  </section>
+
+  <section class="tool" data-group="qs" data-glabel="Phân tích URL">
+    <h2><span class="chip"><svg class="i"><use href="#i-search"/></svg></span>Phân tích URL và query string</h2>
+    <label class="lab" for="qsIn">URL hoặc query string</label>
+    <input class="inp" id="qsIn" style="width:100%" spellcheck="false" autocomplete="off" aria-label="URL hoặc query string" placeholder="VD: https://api.example.com/v1/items?id=42&amp;tag=a%2Cb">
+    <div class="result" id="qsOut"></div>
+  </section>
+  </div>
+</main>
+
+<!-- ================= SYSTEM ================= -->
+<main id="sys" class="view page">
+  <div class="sys-head"><h1><svg class="i"><use href="#i-gauge"/></svg>Hệ thống</h1><span id="sysHost"></span><button class="pill" id="sysAll" hidden></button></div>
+  <section class="xray" aria-label="Máy Mac của bạn, vẽ từ số đo trực tiếp">
+    <svg id="xr" viewBox="0 0 760 412" role="img" aria-label="CPU, bộ nhớ, ổ cứng và Wi-Fi của máy"></svg>
+    <div class="xray-legend"><span><span class="dot ok"></span>Bình thường</span><span><span class="dot warn"></span>Cần chú ý</span><span><span class="dot bad"></span>Nguy hiểm</span><em>Bấm vào chip, RAM, SSD, pin hoặc sóng Wi-Fi để xem chi tiết</em></div>
+  </section>
+  <div class="sys-grid">
+    <section class="card" id="cCpu"><button class="card-x" data-close aria-label="Đóng"><svg class="i"><use href="#i-x"/></svg></button>
+      <div class="card-h"><svg class="i"><use href="#i-chip"/></svg>CPU<button class="pill" data-pill></button><button class="big mx" data-m="cpu" data-big></button></div>
+      <svg class="spark" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="meter"></div>
+      <div class="legend"></div>
+      <div class="note"><button class="mx" data-m="load" data-load></button></div>
+    </section>
+    <section class="card" id="cRam"><button class="card-x" data-close aria-label="Đóng"><svg class="i"><use href="#i-x"/></svg></button>
+      <div class="card-h"><svg viewBox="0 0 16 16"><rect x="1.75" y="4.5" width="12.5" height="7" rx="1.25"/><path d="M4.5 7v2M7 7v2M9.5 7v2M12 7v2M4 11.5v2M12 11.5v2"/></svg>Bộ nhớ<button class="pill" data-pill></button><button class="big mx" data-m="mem" data-big></button></div>
+      <div class="note" data-note></div>
+      <div class="meter"></div>
+      <div class="legend"></div>
+    </section>
+    <section class="card" id="cNet"><button class="card-x" data-close aria-label="Đóng"><svg class="i"><use href="#i-x"/></svg></button>
+      <div class="card-h"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M1.75 8h12.5M8 1.75c1.8 1.7 2.6 3.8 2.6 6.25S9.8 12.55 8 14.25C6.2 12.55 5.4 10.45 5.4 8S6.2 3.45 8 1.75"/></svg>Mạng<span class="note" data-kind></span><button class="pill" data-pill style="margin-left:auto"></button></div>
+      <div class="pair" data-m="traffic">
+        <div><small><i style="background:var(--acc)"></i>Đang nhận</small><b data-rx></b></div>
+        <div><small><i style="background:var(--m)"></i>Đang gửi<span class="qm" style="margin-left:auto">?</span></small><b data-tx></b></div>
+      </div>
+      <svg class="spark sm" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="tiles" data-tiles></div>
+      <div class="kv" data-kv></div>
+    </section>
+    <section class="card" id="cDisk"><button class="card-x" data-close aria-label="Đóng"><svg class="i"><use href="#i-x"/></svg></button>
+      <div class="card-h"><svg viewBox="0 0 16 16"><rect x="1.75" y="3.5" width="12.5" height="9" rx="1.5"/><path d="M1.75 9.5h12.5M11.5 11h.01"/></svg><span data-name>Ổ cứng</span><button class="pill" data-pill></button><button class="big mx" data-m="disk" data-big></button></div>
+      <div class="note" data-note></div>
+      <div class="meter"></div>
+      <div class="tiles" data-tiles></div>
+      <div class="pair" data-m="diskio">
+        <div><small><i style="background:var(--k)"></i>Đọc</small><b data-rd></b></div>
+        <div><small><i style="background:var(--sys)"></i>Ghi<span class="qm" style="margin-left:auto">?</span></small><b data-wr></b></div>
+      </div>
+      <svg class="spark sm" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"></svg>
+    </section>
+    <section class="card" id="cBat"><button class="card-x" data-close aria-label="Đóng"><svg class="i"><use href="#i-x"/></svg></button>
+      <div class="card-h"><svg viewBox="0 0 16 16"><rect x="1.75" y="4.5" width="11" height="7" rx="1.5"/><path d="M14.25 7v2"/></svg>Pin<button class="pill" data-pill></button><button class="big mx" data-m="batt" data-big></button></div>
+      <div class="note" data-note></div>
+      <div class="meter"></div>
+      <div class="tiles" data-tiles></div>
+    </section>
+  </div>
+  <div class="tip" id="tip" role="dialog" aria-live="polite" hidden></div>
+</main>
+
+<!-- ================= GENERATE ================= -->
+<main id="gen" class="view page">
+  <div class="phead">
+    <h1><svg class="i"><use href="#i-spark"/></svg>Tạo mã</h1>
+    <div class="subtabs" role="tablist" aria-label="Công cụ tạo mã"></div>
+  </div>
+  <div class="cards">
+  <section class="tool" data-group="ids" data-glabel="UUID và ObjectId" data-gicon="i-id">
+    <h2><span class="chip"><svg class="i"><use href="#i-id"/></svg></span>UUID</h2>
+    <div class="line">
+      <div class="seg" id="uuidVer" role="group" aria-label="Phiên bản"><button data-v="4"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>v4 ngẫu nhiên</button><button data-v="7"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>v7 theo thời gian</button></div>
+      <label class="fl">Số lượng <select class="sel" id="uuidN"><option>1</option><option>5</option><option>10</option><option>20</option></select></label>
+    </div>
+    <div class="line" style="margin-top:8px">
+      <label class="tog"><input type="checkbox" id="uuidUp"> Chữ hoa</label>
+      <label class="tog"><input type="checkbox" id="uuidNd"> Bỏ gạch nối</label>
+      <span style="flex:1"></span>
+      <button class="btn pri" id="uuidGo"><svg class="i"><use href="#i-spark"/></svg>Tạo</button>
+    </div>
+    <div class="result" id="uuidOut"></div>
+  </section>
+
+  <section class="tool" data-group="ids">
+    <h2><span class="chip"><svg class="i"><use href="#i-db"/></svg></span>Mongo ObjectId</h2>
+    <div class="line"><button class="btn pri" id="oidGo"><svg class="i"><use href="#i-spark"/></svg>Tạo ObjectId mới</button></div>
+    <div class="result" id="oidOut"></div>
+    <label class="or" for="oidIn" style="display:block">ObjectId từ một ngày, để lọc theo khoảng <code>_id</code></label>
+    <input class="inp wide" id="oidIn" style="width:100%" spellcheck="false" autocomplete="off" aria-label="Ngày hoặc timestamp" placeholder="VD: 2026-11-01 00:00">
+    <div class="result" id="oidQ"></div>
+  </section>
+
+  <section class="tool" data-group="secret" data-glabel="Chuỗi bí mật">
+    <h2><span class="chip"><svg class="i"><use href="#i-key"/></svg></span>Chuỗi bí mật ngẫu nhiên</h2>
+    <div class="line">
+      <label class="fl">Độ dài <input class="inp num" id="secLen" type="text" inputmode="numeric" pattern="[0-9]*" value="32" aria-describedby="secHelp"></label>
+      <label class="fl">Ký tự <select class="sel" id="secSet">
+        <option value="hex">Hex (0-9 a-f)</option>
+        <option value="b64">Base64url (A-Z a-z 0-9 - _)</option>
+        <option value="alnum">Chữ và số</option>
+        <option value="strong">Chữ, số và ký hiệu</option>
+      </select></label>
+      <button class="btn pri" id="secGo"><svg class="i"><use href="#i-spark"/></svg>Tạo</button>
+    </div>
+    <div class="result" id="secOut"></div>
+    <p class="help" id="secHelp">Độ dài 4–512. Tạo bằng bộ sinh số ngẫu nhiên an toàn của trình duyệt. Không lưu, không gửi đi đâu.</p>
+  </section>
+
+  <section class="tool" data-group="hash" data-glabel="Hash">
+    <h2><span class="chip"><svg class="i"><use href="#i-hash"/></svg></span>Hash</h2>
+    <label class="lab" for="hIn">Nội dung (UTF-8)</label>
+    <textarea class="inp area" id="hIn" placeholder="VD: xin chào" spellcheck="false" autocomplete="off" aria-label="Nội dung cần hash (UTF-8)"></textarea>
+    <div style="margin-top:10px"><label class="lab" for="hKey">Khoá HMAC (không bắt buộc)</label></div><div class="line"><input class="inp wide" id="hKey" placeholder="VD: my-secret-key" spellcheck="false" autocomplete="off" aria-label="Khoá HMAC (không bắt buộc)"></div>
+    <p class="help">Có khoá thì tính HMAC; để trống thì tính MD5 và SHA.</p>
+    <div class="result" id="hOut"></div>
+  </section>
+  </div>
+</main>
+
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v } catch { return d } },
+  set(k, v) { try { localStorage.setItem(k, v) } catch {} }
+};
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const ZONES = ['UTC','Asia/Ho_Chi_Minh','Asia/Singapore','Asia/Tokyo','Asia/Kolkata','Europe/London','Europe/Berlin','America/New_York','America/Los_Angeles','Australia/Sydney'];
+const INDENT = { '2': '  ', '4': '    ', 't': '\t' };
+const HINT = /time|date|_at$|At$|^ts$|_ts$|Ts$|^exp$|^iat$|^nbf$|created|updated|modified|expire|deadline|since|until|start|end|birth|last|login|seen/i;
+const state = {
+  indent: LS.get('dt.indent', '2'),
+  sort: LS.get('dt.sort', '0') === '1',
+  ann: LS.get('dt.ann', '1') === '1',
+  zone: LS.get('dt.zone', 'UTC'),
+  ms: LS.get('dt.unit', 's') === 'ms'
+};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+
+/* ================= shared helpers ================= */
+let tt;
+function toast(m) { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 1500) }
+/* copy-confirm: when the copied thing is a row or cell, confirm on that row ("✓ Đã chép") instead of a toast. */
+async function copy(text, label, el) {
+  text = String(text);
+  try { await navigator.clipboard.writeText(text) }
+  catch { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove() }
+  const hint = el && (el.querySelector('.hint') || null);
+  if (el && (hint || el.matches('.cp,.out'))) {
+    el.classList.add('ok-flash');
+    if (hint) { hint.dataset.t ??= hint.textContent; hint.textContent = '✓ Đã chép' }
+    clearTimeout(el._okT);
+    el._okT = setTimeout(() => { el.classList.remove('ok-flash'); if (hint) hint.textContent = hint.dataset.t }, 1200);
+    return;
+  }
+  toast('Đã chép ' + (label || (text.length > 60 ? text.slice(0, 57) + '…' : text)));
+}
+const fmts = {};
+function fmt(ms, tz = TZ) {
+  return (fmts[tz] ??= new Intl.DateTimeFormat('sv-SE', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })).format(ms);
+}
+function fms(ms, tz = TZ) { const f = ((ms % 1000) + 1000) % 1000; return fmt(ms, tz) + (f ? '.' + String(f).padStart(3, '0') : '') }
+function off(ms, tz = TZ) {
+  try {
+    const v = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).formatToParts(ms).find(p => p.type === 'timeZoneName').value;
+    return v === 'GMT' ? '+00:00' : v.slice(3);
+  } catch { return '' }
+}
+function rel(ms) {
+  const d = ms - Date.now(), a = Math.abs(d);
+  if (a < 5e3) return 'vừa xong';
+  const u = [['năm', 31557600e3], ['tháng', 2629800e3], ['ngày', 864e5], ['giờ', 36e5], ['phút', 6e4], ['giây', 1e3]];
+  for (const [n, v] of u) if (a >= v) { const w = `${Math.floor(a / v)} ${n}`; return d < 0 ? w + ' trước' : 'sau ' + w }
+}
+const weekday = (ms, tz = TZ) => new Intl.DateTimeFormat('vi-VN', { weekday: 'long', timeZone: tz }).format(ms);
+const nVi = (v, d = 0) => Number(v).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+function parseTs(raw) {
+  const s = String(raw).trim();
+  if (!s) return null;
+  let m = s.match(/^(?:ObjectId\(\s*["']?)?([0-9a-f]{24})(?:["']?\s*\))?$/i);
+  if (m) return ok(parseInt(m[1].slice(0, 8), 16) * 1000, 'Mongo ObjectId, thời điểm tạo');
+  if (/^-?\d+(\.\d+)?$/.test(s)) {
+    const n = Number(s), d = s.replace(/^-/, '').split('.')[0].length;
+    if (d <= 11) return ok(Math.round(n * 1000), 'giây');
+    if (d <= 14) return ok(Math.round(n), 'mili-giây');
+    if (d <= 17) return ok(Math.round(n / 1e3), 'micro-giây');
+    if (d <= 20) return ok(Math.round(n / 1e6), 'nano-giây');
+    return null;
+  }
+  if (!/\d{4}/.test(s) || s.length > 80) return null;
+  const t = Date.parse(s.replace(/^(\d{4}-\d{2}-\d{2}) (\d)/, '$1T$2'));
+  if (isNaN(t)) return null;
+  const kind = /(Z|[+-]\d{2}:?\d{2}|GMT|UTC)$/i.test(s) ? 'ngày có múi giờ'
+    : /^\d{4}-\d{2}-\d{2}$/.test(s) ? 'chỉ có ngày, đọc là nửa đêm UTC'
+    : 'ngày không có múi giờ, đọc theo giờ địa phương';
+  return ok(t, kind);
+  function ok(ms, kind) { return isFinite(ms) && !isNaN(new Date(ms).getTime()) ? { ms, kind } : null }
+}
+
+/* ================= tabs ================= */
+function setTab(t) {
+  document.body.dataset.tab = t;
+  document.querySelectorAll('.nav a').forEach(a => a.dataset.tab === t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  LS.set('dt.tab', t);
+  if (t === 'json' && J.tab === 'viewer') buildViewer();
+  $('#content').scrollTop = 0;
+  placeInds();
+  if (typeof xrLoop === 'function') xrLoop();
+}
+
+/* Sub-tabs: each page shows one group of tool cards at a time. Sections with the same data-group sit side by side;
+   a group of one spans the full width. The chosen group is remembered per page. */
+const GROUPS = {};
+function setGroup(pageId, g, focus) {
+  const page = document.getElementById(pageId), G = GROUPS[pageId]; if (!G || !G.names.includes(g)) g = G?.names[0];
+  if (!G) return;
+  G.cur = g; LS.set('dt.grp.' + pageId, g);
+  page.querySelectorAll('.cards > .tool').forEach(sec => sec.classList.toggle('on', sec.dataset.group === g));
+  G.bar.querySelectorAll('button').forEach(b => { const on = b.dataset.g === g; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus() });
+  placeInd(G);
+}
+function placeInd(G) {
+  const b = G.bar.querySelector('[aria-selected=true]'); if (!b || !b.offsetWidth) return;
+  G.ind.style.left = b.offsetLeft + 'px'; G.ind.style.width = b.offsetWidth + 'px';
+}
+function placeInds() { Object.values(GROUPS).forEach(placeInd) }
+/* Show the card that holds `el` (paste shortcuts, "/" focus). */
+function showGroupOf(el) { const sec = el.closest('.cards > .tool'), page = el.closest('main'); if (sec && page) setGroup(page.id, sec.dataset.group) }
+document.querySelectorAll('main .subtabs').forEach(bar => {
+  const page = bar.closest('main'), secs = [...page.querySelectorAll('.cards > .tool')], names = [];
+  for (const sec of secs) if (!names.includes(sec.dataset.group)) names.push(sec.dataset.group);
+  const ind = document.createElement('span'); ind.className = 'ind'; ind.setAttribute('aria-hidden', 'true'); bar.appendChild(ind);
+  for (const g of names) {
+    const members = secs.filter(x => x.dataset.group === g);
+    if (members.length === 1) members[0].classList.add('solo');
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.g = g;
+    const ic = members[0].dataset.gicon ? '#' + members[0].dataset.gicon : members[0].querySelector('h2 use')?.getAttribute('href');
+    b.innerHTML = ic ? `<svg class="i" aria-hidden="true"><use href="${ic}"/></svg>` : ''; b.append(members[0].dataset.glabel);
+    b.onclick = () => setGroup(page.id, g);
+    bar.appendChild(b);
+  }
+  bar.addEventListener('keydown', e => {
+    const i = names.indexOf(GROUPS[page.id].cur), k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (k) { e.preventDefault(); setGroup(page.id, names[(i + k + names.length) % names.length], true) }
+  });
+  GROUPS[page.id] = { bar, ind, names, cur: null };
+  setGroup(page.id, LS.get('dt.grp.' + page.id, names[0]));
+});
+addEventListener('resize', placeInds);
+const HASH_TAB = { '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#generate': 'gen', '#system': 'sys' };
+const tabFromHash = () => HASH_TAB[location.hash] || null;
+window.addEventListener('hashchange', () => { const t = tabFromHash(); if (t) setTab(t) });
+
+/* ================= TIMESTAMP PAGE ================= */
+/* A result line is a real button: Tab reaches it, Enter/Space copy its value. */
+function row(label, val, live, copyVal = val) {
+  return `<button type="button" class="row" data-copy="${esc(copyVal)}" aria-label="Sao chép ${esc(String(label).replace(/<[^>]*>/g, ''))}: ${esc(val)}"><span class="lb">${label}</span><span class="val"${live != null ? ` data-rel="${live}"` : ''}>${esc(val)}</span><span class="hint">Sao chép</span></button>`;
+}
+/* The time-zone row holds a dropdown, so the row itself is not a button: only its value is. */
+const zoneRow = (val) => `<div class="row zrow"><span class="lb"><select class="zsel" aria-label="Múi giờ">${ZONES.map(z => `<option${z === state.zone ? ' selected' : ''}>${z}</option>`).join('')}</select></span><button type="button" class="cpv" data-copy="${esc(val)}" aria-label="Sao chép giờ theo múi đã chọn: ${esc(val)}"><span class="val">${esc(val)}</span><span class="hint">Sao chép</span></button></div>`;
+const TZL = esc('Giờ của bạn, ' + TZ);
+/* Copyable table cell: the value is a button inside the cell. */
+const tdc = (v, style) => `<td${style ? ` style="${style}"` : ''}><button type="button" class="cp" data-copy="${esc(v)}">${esc(v)}</button></td>`;
+function detail(ms) {
+  return `<div class="rows">
+    ${row('UTC', `${fms(ms, 'UTC')}, ${weekday(ms, 'UTC')}`)}
+    ${row(TZL, `${fms(ms)} ${off(ms)}, ${weekday(ms)}`)}
+    ${row('Tương đối', rel(ms), ms)}
+    ${row('ISO 8601', new Date(ms).toISOString())}
+    ${row('Ngày HTTP', new Date(ms).toUTCString())}
+    ${row('Unix giây', String(Math.floor(ms / 1000)))}
+    ${row('Unix mili-giây', String(ms))}
+    ${zoneRow(`${fms(ms, state.zone)} ${off(ms, state.zone)}`)}
+  </div>`;
+}
+
+const tIn = $('#tIn'), tOut = $('#tOut');
+function t2d() {
+  const s = tIn.value.trim(); LS.set('dt.t', s);
+  if (!s) { tOut.innerHTML = ''; return }
+  const p = parseTs(s);
+  if (!p) { tOut.innerHTML = '<p class="bad">Đây không phải timestamp. Nhập chữ số, ví dụ 1731200000, hoặc một Mongo ObjectId.</p>'; return }
+  tOut.innerHTML = `<p class="kind">Đọc là ${esc(p.kind)}</p>` + detail(p.ms);
+}
+
+const D = ['dY', 'dMo', 'dD', 'dH', 'dMi', 'dS'].map(id => $('#' + id));
+const dOut = $('#dOut');
+let dSource = 'fields';
+function d2tOut(ms, note) {
+  dOut.innerHTML = (note ? `<p class="kind">${esc(note)}</p>` : '') + `<div class="rows">
+    ${row('Unix giây', String(Math.floor(ms / 1000)))}
+    ${row('Unix mili-giây', String(ms))}
+    ${row('UTC', fms(ms, 'UTC'))}
+    ${row(TZL, `${fms(ms)} ${off(ms)}`)}
+    ${row('ISO 8601', new Date(ms).toISOString())}
+    ${row('Tương đối', rel(ms), ms)}
+  </div>`;
+}
+function d2t() {
+  dSource = 'fields';
+  const v = D.map(i => i.value.trim());
+  if (v.slice(0, 3).some(x => !x)) { dOut.innerHTML = ''; return }
+  if (v.some(x => x && !/^\d+$/.test(x))) { dOut.innerHTML = '<p class="bad">Các ô ngày giờ chỉ nhận chữ số.</p>'; return }
+  const [Y, Mo, Dd, H, Mi, S] = v.map(x => +x || 0);
+  if (Mo < 1 || Mo > 12 || Dd < 1 || Dd > 31 || H > 23 || Mi > 59 || S > 59) { dOut.innerHTML = '<p class="bad">Tháng từ 1 đến 12, ngày 1–31, giờ 0–23, phút và giây 0–59.</p>'; return }
+  const utc = $('#dZone').value === 'utc';
+  const d = utc ? new Date(Date.UTC(2000, Mo - 1, Dd, H, Mi, S)) : new Date(2000, Mo - 1, Dd, H, Mi, S);
+  utc ? d.setUTCFullYear(Y) : d.setFullYear(Y);
+  d2tOut(d.getTime(), utc ? 'Đọc theo UTC' : `Đọc theo giờ địa phương, ${TZ}`);
+}
+function d2tText() {
+  dSource = 'text';
+  const s = $('#dText').value.trim();
+  if (!s) { dOut.innerHTML = ''; return }
+  const p = parseTs(s);
+  if (!p) { dOut.innerHTML = '<p class="bad">Không đọc được ngày này. Thử 2026-11-10 17:00 hoặc 2026-11-10T10:00:00Z.</p>'; return }
+  d2tOut(p.ms, 'Đọc là ' + p.kind);
+}
+function fillNow(inputs) {
+  const d = new Date(), v = [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()];
+  inputs.forEach((i, k) => i.value = k ? pad(v[k]) : v[k]);
+}
+
+const S = ['sY', 'sMo', 'sD'].map(id => $('#' + id));
+function se() {
+  const unit = $('#seUnit').value;
+  S[1].disabled = unit === 'year'; S[2].disabled = unit !== 'day';
+  const [Y, Mo, Dd] = S.map(i => +i.value.trim() || 0);
+  if (!S[0].value.trim()) { $('#seOut').innerHTML = ''; return }
+  const utc = $('#sZone').value === 'utc';
+  const mk = (y, m, d) => { const x = utc ? new Date(Date.UTC(2000, m, d)) : new Date(2000, m, d); utc ? x.setUTCFullYear(y + (x.getUTCFullYear() - 2000)) : x.setFullYear(y + (x.getFullYear() - 2000)); return x.getTime() };
+  let a, b;
+  if (unit === 'year') { a = mk(Y, 0, 1); b = mk(Y + 1, 0, 1) }
+  else if (unit === 'month') { a = mk(Y, Mo - 1, 1); b = mk(Y, Mo, 1) }
+  else { a = mk(Y, Mo - 1, Dd); b = mk(Y, Mo - 1, Dd + 1) }
+  const e = b - 1000;
+  $('#seOut').innerHTML = `<div class="tbl"><table><thead><tr><th></th><th>Unix giây</th><th>Unix mili-giây</th><th>UTC</th><th>Địa phương, ${esc(TZ)}</th></tr></thead><tbody>
+    <tr><td class="lb">Đầu</td>${tdc(a / 1000)}${tdc(a)}${tdc(fmt(a, 'UTC'))}${tdc(fmt(a))}</tr>
+    <tr><td class="lb">Cuối</td>${tdc(e / 1000)}${tdc(b - 1)}${tdc(fmt(e, 'UTC'))}${tdc(fmt(e))}</tr>
+  </tbody></table></div>`;
+}
+
+function dur() {
+  const s = $('#durIn').value.trim().replace(/[,_\s]/g, '');
+  const out = $('#durOut');
+  if (!s) { out.innerHTML = ''; return }
+  if (!/^-?\d+(\.\d+)?$/.test(s)) { out.innerHTML = '<p class="bad">Nhập số giây, ví dụ 90061.</p>'; return }
+  const n = Number(s), a = Math.abs(n);
+  const parts = [['ngày', 86400], ['giờ', 3600], ['phút', 60], ['giây', 1]];
+  let r = a; const txt = [];
+  for (const [u, v] of parts) { const x = u === 'giây' ? +(r.toFixed(3)) : Math.floor(r / v); r -= x * v; if (x) txt.push(`${x.toLocaleString('vi-VN')} ${u}`) }
+  const f = (x, d = 2) => (+x.toFixed(d)).toLocaleString('vi-VN'), raw = (x, d = 2) => String(+x.toFixed(d));
+  out.innerHTML = `<div class="rows">
+    ${row('Tách ra', (n < 0 ? 'âm ' : '') + (txt.join(', ') || '0 giây'))}
+    ${row('Phút', f(n / 60), null, raw(n / 60))}
+    ${row('Giờ', f(n / 3600), null, raw(n / 3600))}
+    ${row('Ngày', f(n / 86400, 3), null, raw(n / 86400, 3))}
+    ${row('Năm, 365,24 ngày', f(n / 31556926, 4), null, raw(n / 31556926, 4))}
+  </div>`;
+}
+
+function batch() {
+  const lines = $('#bIn').value.split('\n').map(l => l.trim()).filter(Boolean);
+  if (!lines.length) { $('#bOut').innerHTML = ''; return }
+  $('#bOut').innerHTML = `<div class="tbl"><table><thead><tr><th>Đầu vào</th><th>Địa phương, ${esc(TZ)}</th><th>UTC ISO 8601</th><th>Tương đối</th></tr></thead><tbody>${
+    lines.map(l => { const r = parseTs(l);
+      return r ? `<tr>${tdc(l)}${tdc(fms(r.ms))}${tdc(new Date(r.ms).toISOString())}<td class="rel" data-rel="${r.ms}">${rel(r.ms)}</td></tr>`
+               : `<tr><td class="plain">${esc(l)}</td><td class="bad" colspan="3">Không phải timestamp hay ngày</td></tr>` }).join('')
+  }</tbody></table></div>`;
+  LS.set('dt.batch', $('#bIn').value);
+}
+
+/* timestamp events */
+const onSubmit = (id, fn) => $(id).addEventListener('submit', e => { e.preventDefault(); fn() });
+onSubmit('#tForm', t2d); tIn.addEventListener('input', t2d);
+$('#tNow').onclick = () => { tIn.value = state.ms ? Date.now() : Math.floor(Date.now() / 1000); t2d() };
+$('#tClear').onclick = () => { tIn.value = ''; t2d(); tIn.focus() };
+onSubmit('#dForm', d2t); D.forEach(i => i.addEventListener('input', d2t)); $('#dZone').onchange = d2t;
+$('#dNow').onclick = () => { fillNow(D); d2t() };
+onSubmit('#dtForm', d2tText); $('#dText').addEventListener('input', d2tText);
+onSubmit('#seForm', se); S.forEach(i => i.addEventListener('input', se)); $('#seUnit').onchange = se; $('#sZone').onchange = se;
+onSubmit('#durForm', dur); $('#durIn').addEventListener('input', dur);
+$('#bIn').addEventListener('input', batch);
+$('#unit').onclick = () => { state.ms = !state.ms; LS.set('dt.unit', state.ms ? 'ms' : 's'); tick(true) };
+$('#epoch').onclick = e => copy(e.currentTarget.textContent);
+
+for (const page of ['#ts', '#enc', '#gen', '#sys']) {
+  $(page).addEventListener('click', e => {
+    if (e.target.closest('select,.dd') || e.target.closest('[data-m]') || getSelection().toString()) return;
+    const c = e.target.closest('[data-copy]'); if (c) copy(c.dataset.copy, null, c);
+  });
+  $(page).addEventListener('keydown', e => {   // role=button blocks (.out): Enter and Space copy
+    if (e.key !== 'Enter' && e.key !== ' ' || e.target.closest('select,input,textarea,button')) return;
+    const c = e.target.closest('[data-copy]'); if (c) { e.preventDefault(); copy(c.dataset.copy, null, c) }
+  });
+}
+$('#ts').addEventListener('change', e => {
+  if (!e.target.classList.contains('zsel')) return;
+  state.zone = e.target.value; LS.set('dt.zone', state.zone);
+  t2d(); dSource === 'text' ? d2tText() : d2t();
+});
+
+/* ================= JSON PAGE ================= */
+class Big { constructor(s) { this.s = s } }
+const reviver = (k, v, c) =>
+  typeof v === 'number' && c && typeof c.source === 'string' && !Number.isSafeInteger(v) && /^-?\d+$/.test(c.source) ? new Big(c.source) : v;
+function tryJSON(s) {
+  try {
+    let v = JSON.parse(s, reviver), note = '';
+    if (typeof v === 'string' && /^\s*[\[{]/.test(v)) { try { v = JSON.parse(v, reviver); note = 'đã gỡ khỏi một chuỗi JSON' } catch {} }
+    return { ok: true, v, note };
+  } catch (e) { return { ok: false, e } }
+}
+function tsOf(key, v) {
+  let n;
+  key = String(key);
+  if (typeof v === 'number') n = v;
+  else if (typeof v === 'string') {
+    if (/^\d{10}$|^\d{13}$/.test(v) && HINT.test(key)) n = Number(v);
+    else if (/^[0-9a-f]{24}$/i.test(v) && /(^|_)id$|Id$|^\$oid$/.test(key)) return parseInt(v.slice(0, 8), 16) * 1000;
+    else if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(v)) { const t = Date.parse(v.replace(' ', 'T')); return isNaN(t) ? null : t }
+    else return null;
+  } else return null;
+  const a = Math.abs(n);
+  const ms = a >= 1e9 && a < 1e10 ? n * 1000 : a >= 1e12 && a < 1e13 ? n : null;
+  if (ms === null) return null;
+  if (!Number.isInteger(n) && !HINT.test(key)) return null;
+  const y = new Date(ms).getUTCFullYear();
+  return y >= 2001 && y <= 2050 ? Math.round(ms) : null;
+}
+const isC = v => v !== null && typeof v === 'object' && !(v instanceof Big);
+const keysOf = v => Array.isArray(v) ? v.map((_, i) => i) : (state.sort ? Object.keys(v).sort() : Object.keys(v));
+const childPath = (path, k, arr) => arr ? `${path || '.'}[${k}]` : /^[A-Za-z_$][\w$]*$/.test(k) ? `${path}.${k}` : `${path || '.'}[${JSON.stringify(k)}]`;
+function ser(v, ind, lvl = 0) {
+  if (v === null) return 'null';
+  if (v instanceof Big) return v.s;
+  if (typeof v !== 'object') return JSON.stringify(v);
+  const arr = Array.isArray(v), ks = keysOf(v);
+  if (!ks.length) return arr ? '[]' : '{}';
+  const nl = ind ? '\n' + ind.repeat(lvl + 1) : '', end = ind ? '\n' + ind.repeat(lvl) : '', sep = ind ? ': ' : ':';
+  return (arr ? '[' : '{') + ks.map(k => nl + (arr ? '' : JSON.stringify(k) + sep) + ser(v[k], ind, lvl + 1)).join(',') + end + (arr ? ']' : '}');
+}
+const size = b => b < 1024 ? b + ' B' : b < 1048576 ? nVi(b / 1024, 1) + ' KB' : nVi(b / 1048576, 1) + ' MB';
+
+const jin = $('#jin'), jstatus = $('#jstatus'), tree = $('#tree'), props = $('#props'), vmsg = $('#vmsg');
+const J = { tab: LS.get('dt.jtab', 'text'), parsed: null, err: null, dirty: true, sel: null };
+
+function errInfo(raw, e) {
+  let msg = e.message, line, col, m;
+  if ((m = msg.match(/line (\d+) column (\d+)/))) { line = +m[1]; col = +m[2] }
+  else if ((m = msg.match(/position (\d+)/))) { const pre = raw.slice(0, +m[1]).split('\n'); line = pre.length; col = pre.at(-1).length + 1 }
+  msg = msg.replace(/^JSON\.parse: /, '').replace(/^JSON Parse error: /, '').replace(/ in JSON at position.*$/, '').replace(/,? ?"[^"]*"\.{3}.*$/, '');
+  const pos = line ? raw.split('\n').slice(0, line - 1).reduce((a, x) => a + x.length + 1, 0) + col - 1 : null;
+  return { msg: msg + (line ? ` ở dòng ${line}, cột ${col}` : ''), line, pos };
+}
+function jvalidate() {
+  const s = jin.value;
+  LS.set('dt.json', s.length < 2e6 ? s : '');
+  J.dirty = true;
+  if (!s.trim()) { J.parsed = J.err = null; jstatus.className = ''; jstatus.textContent = 'Dán hoặc gõ JSON'; return }
+  const r = tryJSON(s);
+  if (r.ok) {
+    J.parsed = r; J.err = null; jstatus.className = '';
+    jstatus.textContent = `JSON hợp lệ, ${size(new Blob([s]).size)}${r.note ? ', ' + r.note : ''}`;
+  } else {
+    J.parsed = null; J.err = errInfo(s, r.e); jstatus.className = 'err';
+    jstatus.innerHTML = `<span>${esc(J.err.msg)}</span>${J.err.pos != null ? '<button class="btn sm" id="goErr">Xem chỗ lỗi</button>' : ''}`;
+  }
+}
+function goErr() {
+  if (!J.err || J.err.pos == null) return;
+  setJTab('text');
+  const lh = parseFloat(getComputedStyle(jin).lineHeight) || 20;
+  jin.focus(); jin.setSelectionRange(J.err.pos, J.err.pos + 1);
+  jin.scrollTop = Math.max(0, (J.err.line - 5) * lh);
+}
+function setJTab(t) {
+  J.tab = t; LS.set('dt.jtab', t);
+  $('#json').dataset.jt = t;
+  document.querySelectorAll('.jtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.jt === t));
+  if (t === 'viewer') buildViewer(); else jin.focus();
+}
+
+/* tree */
+function prim(v, key, full) {
+  let cls, t;
+  if (v === null) { cls = 'l'; t = 'null' }
+  else if (v instanceof Big) { cls = 'm'; t = v.s }
+  else if (typeof v === 'string') { cls = 's'; t = JSON.stringify(v); if (!full && t.length > 160) t = t.slice(0, 157) + '…"' }
+  else if (typeof v === 'number') { cls = 'm'; t = String(v) }
+  else { cls = 'l'; t = String(v) }
+  let h = `<span class="${cls}">${esc(t)}</span>`;
+  if (state.ann) { const ms = tsOf(key, v); if (ms != null) h += `<span class="ann">${fmt(ms)} (${rel(ms)})</span>` }
+  return h;
+}
+const countTxt = v => { const arr = Array.isArray(v), n = arr ? v.length : Object.keys(v).length; return `${n} ${arr ? 'phần tử' : 'khoá'}` };
+function mkNode(key, v, path, depth, akey) {
+  const el = document.createElement('div');
+  el.className = 'node';
+  Object.assign(el, { _v: v, _path: path, _key: key, _akey: akey, _depth: depth });
+  const c = isC(v), arr = Array.isArray(v), n = c ? keysOf(v).length : 0;
+  const r = document.createElement('div');
+  r.className = 'nrow';
+  r.style.paddingLeft = (6 + depth * 18) + 'px';
+  r.innerHTML = `<span class="tw">${c && n ? '▸' : ''}</span>` +
+    (c ? `<span class="ic ${arr ? 'ia' : 'io'}">${arr ? '[ ]' : '{ }'}</span>` : '') +
+    `<span class="nk">${esc(String(key))}</span>` +
+    (c ? `<span class="nc">${countTxt(v)}</span>` : `<span class="np">: </span>${prim(v, akey)}`);
+  el.appendChild(r);
+  if (c && n) { const k = document.createElement('div'); k.className = 'kids'; k.hidden = true; el.appendChild(k) }
+  return el;
+}
+function expand(el, open) {
+  const k = el.querySelector(':scope>.kids'); if (!k) return;
+  if (open === undefined) open = k.hidden;
+  if (open && !el._filled) {
+    el._filled = true;
+    const v = el._v, arr = Array.isArray(v), frag = document.createDocumentFragment();
+    for (const key of keysOf(v)) frag.appendChild(mkNode(key, v[key], childPath(el._path, key, arr), el._depth + 1, arr ? el._akey : key));
+    k.appendChild(frag);
+  }
+  k.hidden = !open;
+  el.firstChild.querySelector('.tw').textContent = open ? '▾' : '▸';
+}
+function expandAll(el, open) {
+  if (open) { expand(el, true); el.querySelectorAll(':scope>.kids>.node').forEach(c => expandAll(c, true)) }
+  else { el.querySelectorAll('.node').forEach(c => expand(c, false)); }
+}
+function select(el) {
+  if (J.sel) J.sel.firstChild.classList.remove('sel');
+  J.sel = el; el.firstChild.classList.add('sel');
+  $('#path').textContent = el._path || '.';
+  const v = el._v;
+  if (isC(v)) {
+    const arr = Array.isArray(v);
+    props.innerHTML = keysOf(v).map((k, i) => {
+      const c = v[k];
+      return isC(c)
+        ? `<tr class="c" data-i="${i}" title="Mở"><td class="pn">${esc(String(k))}</td><td class="pv"><span class="ic ${Array.isArray(c) ? 'ia' : 'io'}">${Array.isArray(c) ? '[ ]' : '{ }'}</span><span class="nc">${countTxt(c)}</span></td></tr>`
+        : `<tr data-i="${i}" title="Chép giá trị"><td class="pn">${esc(String(k))}</td><td class="pv">${prim(c, arr ? el._akey : k, true)}</td></tr>`;
+    }).join('') || '<tr><td colspan="2" class="pv" style="color:var(--mute)">Rỗng</td></tr>';
+  } else {
+    props.innerHTML = `<tr data-self title="Chép giá trị"><td class="pn">${esc(String(el._key))}</td><td class="pv">${prim(v, el._akey, true)}</td></tr>
+      <tr><td class="pn">kiểu</td><td class="pv">${v === null ? 'null' : v instanceof Big ? 'number (số nguyên lớn)' : typeof v}</td></tr>`;
+  }
+}
+function valueText(v, pretty = true) {
+  if (typeof v === 'string') return v;
+  return ser(v, pretty ? INDENT[state.indent] : '');
+}
+function buildViewer() {
+  if (!J.dirty && tree.firstChild) return;
+  J.dirty = false; J.sel = null;
+  tree.innerHTML = ''; props.innerHTML = ''; $('#path').textContent = '.';
+  if (!jin.value.trim()) {
+    vmsg.className = 'vmsg'; vmsg.hidden = false;
+    vmsg.innerHTML = `<div>Chưa có gì để hiện.</div><div>Dán JSON ở tab Văn bản, hoặc bấm <kbd>⌘V</kbd> ở bất kỳ đâu trên trang này.</div><button class="btn" id="vToText">Sang tab Văn bản</button>`;
+    return;
+  }
+  if (J.err) {
+    vmsg.className = 'vmsg err'; vmsg.hidden = false;
+    vmsg.innerHTML = `<div>${esc(J.err.msg)}</div><button class="btn" id="vGoErr">Sửa trong tab Văn bản</button>`;
+    return;
+  }
+  vmsg.hidden = true;
+  const root = mkNode('JSON', J.parsed.v, '', 0, '');
+  tree.appendChild(root);
+  expand(root, true);
+  root.querySelectorAll(':scope>.kids>.node').forEach(c => { if (keysOf(c._v ?? 0)?.length <= 50) expand(c, true) });
+  select(root);
+}
+function openChild(el, i) {
+  expand(el, true);
+  const c = el.querySelector(':scope>.kids')?.children[i];
+  if (c) { select(c); c.firstChild.scrollIntoView({ block: 'nearest' }) }
+}
+
+/* JSON events */
+document.querySelectorAll('.jtabs button').forEach(b => b.onclick = () => setJTab(b.dataset.jt));
+let jt;
+jin.addEventListener('input', () => { clearTimeout(jt); jt = setTimeout(jvalidate, jin.value.length > 2e4 ? 250 : 60) });
+jstatus.addEventListener('click', e => { if (e.target.id === 'goErr') goErr() });
+vmsg.addEventListener('click', e => { if (e.target.id === 'vGoErr') goErr(); if (e.target.id === 'vToText') setJTab('text') });
+$('#jPaste').onclick = async () => {
+  try { jin.value = await navigator.clipboard.readText(); jvalidate(); if (J.parsed) toast('Đã dán') }
+  catch { toast('Không đọc được clipboard. Bấm vào ô rồi nhấn ⌘V.'); jin.focus() }
+};
+$('#jCopy').onclick = () => copy(jin.value, 'JSON');
+$('#jFormat').onclick = () => { if (!J.parsed) return J.err ? goErr() : jin.focus(); jin.value = ser(J.parsed.v, INDENT[state.indent]); jvalidate() };
+$('#jMin').onclick = () => { if (!J.parsed) return J.err ? goErr() : jin.focus(); jin.value = ser(J.parsed.v, ''); jvalidate() };
+$('#jClear').onclick = () => { jin.value = ''; jvalidate(); jin.focus() };
+$('#jOpen').onclick = () => $('#jFile').click();
+$('#jFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; jin.value = await f.text(); e.target.value = ''; jvalidate(); toast('Đã mở ' + f.name) };
+document.querySelectorAll('#seg button').forEach(b => {
+  b.setAttribute('aria-pressed', b.dataset.i === state.indent);
+  b.onclick = () => {
+    state.indent = b.dataset.i; LS.set('dt.indent', state.indent);
+    document.querySelectorAll('#seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    if (J.parsed) { jin.value = ser(J.parsed.v, INDENT[state.indent]); jvalidate() }
+  };
+});
+document.querySelectorAll('.oSort').forEach(c => {
+  c.checked = state.sort;
+  c.onchange = () => {
+    state.sort = c.checked; LS.set('dt.sort', state.sort ? '1' : '0');
+    document.querySelectorAll('.oSort').forEach(x => x.checked = state.sort);
+    J.dirty = true; if (J.tab === 'viewer') buildViewer();
+  };
+});
+$('#oAnn').checked = state.ann;
+$('#oAnn').onchange = e => { state.ann = e.target.checked; LS.set('dt.ann', state.ann ? '1' : '0'); J.dirty = true; buildViewer() };
+$('#vExpand').onclick = () => { const r = tree.firstChild; if (r) expandAll(r, true) };
+$('#vCollapse').onclick = () => { const r = tree.firstChild; if (r) { expandAll(r, false); expand(r, true); select(r) } };
+$('#cpPath').onclick = () => copy($('#path').textContent, 'đường dẫn ' + $('#path').textContent);
+$('#cpVal').onclick = () => { if (J.sel) copy(valueText(J.sel._v), 'giá trị') };
+
+tree.addEventListener('click', e => {
+  const r = e.target.closest('.nrow'); if (!r) return;
+  const el = r.parentElement;
+  if (e.target.classList.contains('tw')) expand(el);
+  select(el); tree.focus({ preventScroll: true });
+});
+tree.addEventListener('dblclick', e => { const r = e.target.closest('.nrow'); if (r && !e.target.classList.contains('tw')) expand(r.parentElement) });
+tree.addEventListener('keydown', e => {
+  if (!J.sel) return;
+  const rows = [...tree.querySelectorAll('.nrow')].filter(r => r.offsetParent);
+  const i = rows.indexOf(J.sel.firstChild), kids = J.sel.querySelector(':scope>.kids');
+  let t;
+  switch (e.key) {
+    case 'ArrowDown': t = rows[i + 1]; break;
+    case 'ArrowUp': t = rows[i - 1]; break;
+    case 'ArrowRight': if (kids && kids.hidden) expand(J.sel, true); else t = rows[i + 1]; break;
+    case 'ArrowLeft': if (kids && !kids.hidden) expand(J.sel, false); else { const p = J.sel.parentElement.closest('.node'); if (p) t = p.firstChild } break;
+    case 'Enter': case ' ': expand(J.sel); break;
+    case 'c': if (e.metaKey || e.ctrlKey) { if (getSelection().toString()) return; copy(valueText(J.sel._v), 'giá trị'); break } return;
+    default: return;
+  }
+  e.preventDefault();
+  if (t) { select(t.parentElement); t.scrollIntoView({ block: 'nearest' }) }
+});
+props.addEventListener('click', e => {
+  const tr = e.target.closest('tr'); if (!tr || !J.sel || getSelection().toString()) return;
+  if (tr.hasAttribute('data-self')) return copy(valueText(J.sel._v));
+  if (tr.dataset.i == null) return;
+  const v = J.sel._v, k = keysOf(v)[+tr.dataset.i], c = v[k];
+  if (isC(c)) openChild(J.sel, +tr.dataset.i); else copy(valueText(c));
+});
+
+/* ================= ENCODE PAGE ================= */
+const jwtIn = $('#jwtIn'), hIn = $('#hIn');
+const JWT_RE = /^(Bearer\s+)?eyJ[\w-]*\.[\w-]*\.[\w-]*$/;
+const te = new TextEncoder();
+const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+function bytesToB64(b, url) {
+  let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  const s = btoa(bin);
+  return url ? s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : s;
+}
+function b64ToBytes(s) {
+  s = s.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+  if (/[^A-Za-z0-9+/=]/.test(s)) throw new Error('Có ký tự không thuộc Base64.');
+  s = s.replace(/=+$/, ''); if (s.length % 4 === 1) throw new Error('Độ dài không đúng với Base64.');
+  s += '='.repeat((4 - s.length % 4) % 4);
+  return Uint8Array.from(atob(s), c => c.charCodeAt(0));
+}
+const utf8 = b => new TextDecoder('utf-8', { fatal: true }).decode(b);
+const pretty = t => { try { const v = JSON.parse(t); return v && typeof v === 'object' ? JSON.stringify(v, null, 2) : null } catch { return null } };
+const out = (text, label) => `${label ? `<div class="sub-h">${label}</div>` : ''}<pre class="out" role="button" tabindex="0" data-copy="${esc(text)}" title="Bấm để sao chép" aria-label="Sao chép${label ? ' ' + esc(label) : ''}">${esc(text)}</pre>`;
+const bad = m => `<p class="bad">${esc(m)}</p>`;
+function segBind(id, key, def, fn) {
+  const el = $(id); let v = LS.get(key, def);
+  const paint = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; v = b.dataset.v; LS.set(key, v); paint(); fn() };
+  paint(); return () => v;
+}
+
+const CLAIMS = { iss: 'Bên phát hành', sub: 'Chủ thể', aud: 'Người nhận', exp: 'Hết hạn', nbf: 'Hiệu lực từ', iat: 'Phát hành lúc', jti: 'Mã token', auth_time: 'Xác thực lúc', azp: 'Bên được uỷ quyền', scope: 'Phạm vi', sid: 'Mã phiên' };
+const TIME_CLAIMS = new Set(['exp', 'nbf', 'iat', 'auth_time', 'updated_at']);
+function jwt() {
+  const o = $('#jwtOut'), raw = jwtIn.value.trim().replace(/^Bearer\s+/i, '');
+  if (!raw) return o.innerHTML = '';
+  const parts = raw.split('.');
+  if (parts.length !== 3) return o.innerHTML = bad(`JWT có 3 phần cách nhau bởi dấu chấm; chuỗi này có ${parts.length} phần.`);
+  let head, body;
+  try { head = JSON.parse(utf8(b64ToBytes(parts[0]))) } catch { return o.innerHTML = bad('Phần header không phải JSON Base64url hợp lệ.') }
+  try { body = JSON.parse(utf8(b64ToBytes(parts[1]))) } catch { return o.innerHTML = bad('Phần payload không phải JSON Base64url hợp lệ.') }
+  const now = Date.now();
+  let status = '<span class="badge">Không có hạn</span>';
+  if (typeof body.exp === 'number') status = body.exp * 1000 < now
+    ? `<span class="badge bad">Đã hết hạn ${esc(rel(body.exp * 1000))}</span>`
+    : `<span class="badge ok">Còn hạn, hết hạn ${esc(rel(body.exp * 1000))}</span>`;
+  if (typeof body.nbf === 'number' && body.nbf * 1000 > now) status += ` <span class="badge bad">Chưa hiệu lực, có hiệu lực ${esc(rel(body.nbf * 1000))}</span>`;
+  const rows = Object.entries(body).map(([k, v]) => {
+    const val = typeof v === 'string' ? v : JSON.stringify(v);
+    const note = TIME_CLAIMS.has(k) && typeof v === 'number' ? `${fmt(v * 1000)} ${off(v * 1000)}, ${rel(v * 1000)}` : (CLAIMS[k] || '');
+    return `<tr><td class="lb">${esc(k)}</td>${tdc(val, 'white-space:pre-wrap;word-break:break-all')}<td class="rel">${esc(note)}</td></tr>`;
+  }).join('');
+  o.innerHTML = `<div class="sub-h">${status} <span class="badge">${esc(head.alg || '?')}</span>${head.typ ? ` <span class="badge">${esc(head.typ)}</span>` : ''}${head.kid ? ` <span class="badge">khoá ${esc(head.kid)}</span>` : ''}</div>
+    <div class="tbl"><table><thead><tr><th>Claim</th><th>Giá trị</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${out(JSON.stringify(head, null, 2), 'Header')}${out(JSON.stringify(body, null, 2), 'Payload')}${out(parts[2] || '(trống: token không ký)', 'Chữ ký (chưa kiểm tra)')}`;
+}
+jwtIn.oninput = jwt;
+
+const b64Mode = segBind('#b64Mode', 'dt.b64mode', 'dec', b64);
+$('#b64Url').checked = LS.get('dt.b64url', '0') === '1';
+$('#b64Url').onchange = e => { LS.set('dt.b64url', e.target.checked ? '1' : '0'); b64() };
+function b64() {
+  const o = $('#b64Out'), v = $('#b64In').value;
+  $('#b64In').placeholder = b64Mode() === 'enc' ? 'VD: xin chào' : 'VD: eGluIGNow6Bv';
+  if (!v) return o.innerHTML = '';
+  if (b64Mode() === 'enc') return o.innerHTML = out(bytesToB64(te.encode(v), $('#b64Url').checked));
+  let b; try { b = b64ToBytes(v) } catch (e) { return o.innerHTML = bad(e.message) }
+  let t; try { t = utf8(b) } catch { return o.innerHTML = out(hex(b), `Dữ liệu nhị phân, ${nVi(b.length)} byte, hiện dạng hex`) }
+  const j = pretty(t);
+  o.innerHTML = j ? out(j, 'JSON, đã định dạng') + out(t, 'Văn bản gốc') : out(t);
+}
+$('#b64In').oninput = b64;
+
+const urlMode = segBind('#urlMode', 'dt.urlmode', 'dec', urlc);
+function urlc() {
+  const o = $('#urlOut'), v = $('#urlIn').value;
+  $('#urlIn').placeholder = urlMode() === 'enc' ? 'VD: a b&c=đ' : 'VD: a%20b%26c%3D%C4%91';
+  if (!v) return o.innerHTML = '';
+  if (urlMode() === 'enc') return o.innerHTML = out(encodeURIComponent(v), 'encodeURIComponent');
+  try { o.innerHTML = out(decodeURIComponent(v.replace(/\+/g, ' '))) } catch { o.innerHTML = bad('Mã hoá phần trăm bị hỏng, ví dụ có dấu % đứng một mình.') }
+}
+$('#urlIn').oninput = urlc;
+
+function qs() {
+  const o = $('#qsOut'), v = $('#qsIn').value.trim();
+  if (!v) return o.innerHTML = '';
+  let u = null, query = v;
+  if (/^[a-z][\w+.-]*:\/\//i.test(v)) { try { u = new URL(v) } catch { return o.innerHTML = bad('URL không hợp lệ. Kiểm tra phần http:// và tên miền.') } query = u.search }
+  const params = [...new URLSearchParams(query.replace(/^[^?]*\?/, s => u ? '' : s.includes('=') ? s : '').replace(/^\?/, ''))];
+  const td = val => tdc(val, 'white-space:pre-wrap;word-break:break-all');
+  const parts = u ? [['Giao thức', u.protocol.replace(':', '')], ['Máy chủ', u.hostname], ['Cổng', u.port], ['Đường dẫn', decodeURIComponent(u.pathname)], ['Fragment', u.hash.slice(1)], ['Origin', u.origin]].filter(p => p[1]) : [];
+  o.innerHTML = (parts.length ? `<div class="rows">${parts.map(([k, x]) => row(k, x)).join('')}</div>` : '') +
+    (params.length ? `<div class="sub-h">${params.length} tham số query</div>
+      <div class="tbl"><table><thead><tr><th>Khoá</th><th>Giá trị (đã giải mã)</th></tr></thead><tbody>${params.map(([k, x]) => `<tr>${td(k)}${td(x)}</tr>`).join('')}</tbody></table></div>`
+      : `<p class="help">Không có tham số query.</p>`);
+}
+$('#qsIn').oninput = qs;
+
+/* ================= GENERATE PAGE ================= */
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+function uuid(v) {
+  const b = rnd(16);
+  if (v === '7') { let t = Date.now(); for (let i = 5; i >= 0; i--) { b[i] = t % 256; t = Math.floor(t / 256) } }
+  b[6] = (b[6] & 0x0f) | (v === '7' ? 0x70 : 0x40); b[8] = (b[8] & 0x3f) | 0x80;
+  const h = hex(b); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+const uuidVer = segBind('#uuidVer', 'dt.uuidv', '4', genUuid);
+for (const id of ['#uuidN', '#uuidUp', '#uuidNd']) $(id).onchange = genUuid;
+$('#uuidGo').onclick = genUuid;
+function genUuid() {
+  const list = Array.from({ length: +$('#uuidN').value }, () => {
+    let u = uuid(uuidVer()); if ($('#uuidNd').checked) u = u.replace(/-/g, ''); return $('#uuidUp').checked ? u.toUpperCase() : u;
+  });
+  $('#uuidOut').innerHTML = `<div class="rows">${list.map((u, i) => row(list.length > 1 ? `#${i + 1}` : `UUID v${uuidVer()}`, u)).join('')}</div>` +
+    (list.length > 1 ? `<p class="help"><button class="btn sm" data-copy="${esc(list.join('\n'))}"><svg class="i"><use href="#i-copy"/></svg>Chép cả ${list.length}</button></p>` : '');
+}
+
+// ObjectId: 4-byte seconds + 5 random bytes (per process) + 3-byte counter.
+const OID_RAND = hex(rnd(5)); let oidCount = rnd(3).reduce((a, x) => a * 256 + x, 0);
+function genOid() {
+  const now = Date.now(), id = Math.floor(now / 1000).toString(16).padStart(8, '0') + OID_RAND + ((oidCount = (oidCount + 1) % 0x1000000)).toString(16).padStart(6, '0');
+  $('#oidOut').innerHTML = `<div class="rows">${row('ObjectId', id)}${row('Shell', `ObjectId("${id}")`)}${row('Tạo lúc', `${fmt(now)} ${off(now)}`)}</div>`;
+}
+$('#oidGo').onclick = genOid;
+function oidFrom() {
+  const o = $('#oidQ'), v = $('#oidIn').value.trim();
+  if (!v) return o.innerHTML = '';
+  const p = parseTs(v); if (!p) return o.innerHTML = bad('Không đọc được thành ngày hay timestamp. Thử 2026-11-01 00:00 hoặc 1793491200.');
+  const sec = Math.floor(p.ms / 1000);
+  if (sec < 0 || sec > 0xffffffff) return o.innerHTML = bad('Thời gian của ObjectId phải nằm trong 1970–2106.');
+  const id = sec.toString(16).padStart(8, '0') + '0'.repeat(16);
+  o.innerHTML = `<p class="kind">Đọc là ${esc(p.kind)}: ${esc(fmt(p.ms))} ${esc(off(p.ms))}, ${esc(fmt(p.ms, 'UTC'))} UTC</p><div class="rows">
+    ${row('ObjectId', id)}
+    ${row('Tạo từ lúc này', `{ _id: { $gte: ObjectId("${id}") } }`)}
+    ${row('Tạo trước lúc này', `{ _id: { $lt: ObjectId("${id}") } }`)}</div>`;
+}
+$('#oidIn').oninput = oidFrom;
+
+const SETS = { hex: '0123456789abcdef', b64: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', alnum: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789', strong: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()-_=+[]{};:,.?' };
+function secret(len, set) {   // rejection sampling: no modulo bias
+  const cs = SETS[set], lim = 256 - (256 % cs.length); let s = '';
+  while (s.length < len) for (const x of rnd(len * 2)) { if (x < lim) s += cs[x % cs.length]; if (s.length === len) break }
+  return s;
+}
+$('#secSet').value = LS.get('dt.secset', 'b64');
+$('#secLen').value = LS.get('dt.seclen', '32');
+function genSec() {
+  const raw = $('#secLen').value.trim(), set = $('#secSet').value;
+  if (!/^\d+$/.test(raw) || +raw < 4 || +raw > 512) { $('#secOut').innerHTML = bad('Độ dài phải là số từ 4 đến 512.'); return }
+  const len = +raw;
+  LS.set('dt.secset', set); LS.set('dt.seclen', String(len));
+  const bits = Math.floor(len * Math.log2(SETS[set].length));
+  $('#secOut').innerHTML = `<div class="rows">${[1, 2, 3].map(i => row(i === 1 ? `${bits} bit ngẫu nhiên` : `Phương án ${i}`, secret(len, set))).join('')}</div>`;
+}
+$('#secGo').onclick = genSec; $('#secSet').onchange = genSec; $('#secLen').onchange = genSec;
+
+function md5(bytes) {
+  const K = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) >>> 0);
+  const S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+  const n = bytes.length, total = Math.ceil((n + 9) / 64) * 64, m = new Uint8Array(total);
+  m.set(bytes); m[n] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(total - 8, (n * 8) >>> 0, true); dv.setUint32(total - 4, Math.floor(n / 0x20000000), true);
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  for (let o = 0; o < total; o += 64) {
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F, g;
+      if (i < 16) { F = (B & C) | (~B & D); g = i }
+      else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16 }
+      else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16 }
+      else { F = C ^ (B | ~D); g = (7 * i) % 16 }
+      F = (F + A + K[i] + dv.getUint32(o + g * 4, true)) >>> 0;
+      A = D; D = C; C = B;
+      const r = S[(i >> 4) * 4 + (i % 4)];
+      B = (B + ((F << r) | (F >>> (32 - r)))) >>> 0;
+    }
+    a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+  }
+  const r = new DataView(new ArrayBuffer(16)); [a0, b0, c0, d0].forEach((v, i) => r.setUint32(i * 4, v, true));
+  return hex(new Uint8Array(r.buffer));
+}
+// Pure-JS SHA-1 / SHA-256 / SHA-512 and HMAC (no crypto.subtle: it needs a secure context).
+function mdPad(bytes, block, lenBytes) {
+  const n = bytes.length, total = Math.ceil((n + 1 + lenBytes) / block) * block, m = new Uint8Array(total);
+  m.set(bytes); m[n] = 0x80;
+  const dv = new DataView(m.buffer), bits = n * 8;
+  dv.setUint32(total - 4, bits >>> 0); dv.setUint32(total - 8, Math.floor(bits / 2 ** 32));
+  return dv;
+}
+function sha1(bytes) {
+  const dv = mdPad(bytes, 64, 8), w = new Uint32Array(80), h = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0];
+  const rotl = (x, n) => (x << n) | (x >>> (32 - n));
+  for (let o = 0; o < dv.byteLength; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 80; i++) w[i] = rotl(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+    let [a, b, c, d, e] = h;
+    for (let i = 0; i < 80; i++) {
+      const f = i < 20 ? (b & c) | (~b & d) : i < 40 ? b ^ c ^ d : i < 60 ? (b & c) | (b & d) | (c & d) : b ^ c ^ d;
+      const k = i < 20 ? 0x5a827999 : i < 40 ? 0x6ed9eba1 : i < 60 ? 0x8f1bbcdc : 0xca62c1d6;
+      const t = (rotl(a, 5) + f + e + k + w[i]) >>> 0;
+      e = d; d = c; c = rotl(b, 30) >>> 0; b = a; a = t;
+    }
+    h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0; h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + d) >>> 0; h[4] = (h[4] + e) >>> 0;
+  }
+  const r = new DataView(new ArrayBuffer(20)); h.forEach((v, i) => r.setUint32(i * 4, v)); return new Uint8Array(r.buffer);
+}
+const K256 = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+function sha256(bytes) {
+  const dv = mdPad(bytes, 64, 8), w = new Uint32Array(64);
+  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < dv.byteLength; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K256[i] + w[i]) >>> 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, hh].forEach((v, i) => h[i] = (h[i] + v) >>> 0);
+  }
+  const r = new DataView(new ArrayBuffer(32)); h.forEach((v, i) => r.setUint32(i * 4, v)); return new Uint8Array(r.buffer);
+}
+const K512 = ['428a2f98d728ae22','7137449123ef65cd','b5c0fbcfec4d3b2f','e9b5dba58189dbbc','3956c25bf348b538','59f111f1b605d019','923f82a4af194f9b','ab1c5ed5da6d8118','d807aa98a3030242','12835b0145706fbe','243185be4ee4b28c','550c7dc3d5ffb4e2','72be5d74f27b896f','80deb1fe3b1696b1','9bdc06a725c71235','c19bf174cf692694','e49b69c19ef14ad2','efbe4786384f25e3','0fc19dc68b8cd5b5','240ca1cc77ac9c65','2de92c6f592b0275','4a7484aa6ea6e483','5cb0a9dcbd41fbd4','76f988da831153b5','983e5152ee66dfab','a831c66d2db43210','b00327c898fb213f','bf597fc7beef0ee4','c6e00bf33da88fc2','d5a79147930aa725','06ca6351e003826f','142929670a0e6e70','27b70a8546d22ffc','2e1b21385c26c926','4d2c6dfc5ac42aed','53380d139d95b3df','650a73548baf63de','766a0abb3c77b2a8','81c2c92e47edaee6','92722c851482353b','a2bfe8a14cf10364','a81a664bbc423001','c24b8b70d0f89791','c76c51a30654be30','d192e819d6ef5218','d69906245565a910','f40e35855771202a','106aa07032bbd1b8','19a4c116b8d2d0c8','1e376c085141ab53','2748774cdf8eeb99','34b0bcb5e19b48a8','391c0cb3c5c95a63','4ed8aa4ae3418acb','5b9cca4f7763e373','682e6ff3d6b2b8a3','748f82ee5defb2fc','78a5636f43172f60','84c87814a1f0ab72','8cc702081a6439ec','90befffa23631e28','a4506cebde82bde9','bef9a3f7b2c67915','c67178f2e372532b','ca273eceea26619c','d186b8c721c0c207','eada7dd6cde0eb1e','f57d4f7fee6ed178','06f067aa72176fba','0a637dc5a2c898a6','113f9804bef90dae','1b710b35131c471b','28db77f523047d84','32caab7b40c72493','3c9ebe0a15c9bebc','431d67c49c100d4c','4cc5d4becb3e42b6','597f299cfc657e2a','5fcb6fab3ad6faec','6c44198c4a475817'].map(x => BigInt('0x' + x));
+function sha512(bytes) {
+  const M = (1n << 64n) - 1n, rotr = (x, n) => ((x >> n) | (x << (64n - n))) & M;
+  const dv = mdPad(bytes, 128, 16), w = new Array(80);
+  const h = ['6a09e667f3bcc908','bb67ae8584caa73b','3c6ef372fe94f82b','a54ff53a5f1d36f1','510e527fade682d1','9b05688c2b3e6c1f','1f83d9abfb41bd6b','5be0cd19137e2179'].map(x => BigInt('0x' + x));
+  for (let o = 0; o < dv.byteLength; o += 128) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getBigUint64(o + i * 8);
+    for (let i = 16; i < 80; i++) {
+      const s0 = rotr(w[i - 15], 1n) ^ rotr(w[i - 15], 8n) ^ (w[i - 15] >> 7n), s1 = rotr(w[i - 2], 19n) ^ rotr(w[i - 2], 61n) ^ (w[i - 2] >> 6n);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) & M;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 80; i++) {
+      const t1 = (hh + (rotr(e, 14n) ^ rotr(e, 18n) ^ rotr(e, 41n)) + ((e & f) ^ (~e & M & g)) + K512[i] + w[i]) & M;
+      const t2 = ((rotr(a, 28n) ^ rotr(a, 34n) ^ rotr(a, 39n)) + ((a & b) ^ (a & c) ^ (b & c))) & M;
+      hh = g; g = f; f = e; e = (d + t1) & M; d = c; c = b; b = a; a = (t1 + t2) & M;
+    }
+    [a, b, c, d, e, f, g, hh].forEach((v, i) => h[i] = (h[i] + v) & M);
+  }
+  const r = new DataView(new ArrayBuffer(64)); h.forEach((v, i) => r.setBigUint64(i * 8, v)); return new Uint8Array(r.buffer);
+}
+function hmac(fn, block, key, msg) {
+  if (key.length > block) key = fn(key);
+  const k = new Uint8Array(block); k.set(key);
+  const cat = (a, b) => { const r = new Uint8Array(a.length + b.length); r.set(a); r.set(b, a.length); return r };
+  return fn(cat(k.map(x => x ^ 0x5c), fn(cat(k.map(x => x ^ 0x36), msg))));
+}
+function hash() {
+  const o = $('#hOut'), v = hIn.value, key = $('#hKey').value;
+  if (!v && !key) return o.innerHTML = '';
+  const data = te.encode(v), list = [];
+  const algs = [['SHA-1', sha1, 64], ['SHA-256', sha256, 64], ['SHA-512', sha512, 128]];
+  if (key) {
+    const kb = te.encode(key);
+    for (const [n, f, blk] of algs) { const d = hmac(f, blk, kb, data); list.push([`HMAC-${n}`, hex(d)]); if (n === 'SHA-256') list.push(['HMAC-SHA-256, base64', bytesToB64(d)]) }
+  } else {
+    list.push(['MD5', md5(data)]);
+    for (const [n, f] of algs) { const d = f(data); list.push([n, hex(d)]); if (n === 'SHA-256') list.push(['SHA-256, base64', bytesToB64(d)]) }
+  }
+  o.innerHTML = `<div class="rows">${list.map(([k, x]) => row(k, x)).join('')}</div>`;
+}
+hIn.oninput = hash; $('#hKey').oninput = hash;
+
+/* ================= global ================= */
+const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || !!document.activeElement?.closest?.('.dd');
+document.addEventListener('paste', e => {
+  if (typing()) return;
+  const t = e.clipboardData?.getData('text'); if (t == null) return;
+  e.preventDefault();
+  const looksJSON = /^\s*[\[{]/.test(t);
+  if (JWT_RE.test(t.trim())) {
+    location.hash = '#encode'; setTab('enc'); showGroupOf(jwtIn); jwtIn.value = t.trim(); jwt(); jwtIn.focus();
+  } else if (document.body.dataset.tab === 'json' || looksJSON) {
+    location.hash = '#json'; setTab('json');
+    jin.value = t; jvalidate();
+    if (J.parsed) { jin.value = ser(J.parsed.v, INDENT[state.indent]); jvalidate(); setJTab('viewer') } else setJTab('text');
+  } else { if (document.body.dataset.tab !== 'ts') { location.hash = '#timestamp'; setTab('ts') } showGroupOf(tIn); tIn.value = t.trim(); t2d(); tIn.focus() }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && !typing() && !e.metaKey && !e.ctrlKey) {
+    e.preventDefault();
+    const target = { json: jin, enc: jwtIn, gen: hIn }[document.body.dataset.tab] || tIn;
+    if (target === jin) setJTab('text'); else showGroupOf(target);
+    target.focus(); target.select();
+  }
+});
+
+let lastSec = 0;
+const epochEl = $('#epoch'), ring = $('#ring'), ringP = $('#ringP'), ringS = $('#ringS'), RING = 226.2;
+/* Unix number: the fast-changing tail is drawn apart so the eye finds what moved. */
+function paintEpoch(v) { const t = String(v), k = state.ms ? 5 : 2; epochEl.innerHTML = `${t.slice(0, -k)}<span class="tail">${t.slice(-k)}</span>` }
+function tick(force) {
+  const n = Date.now(), sec = Math.floor(n / 1000);
+  if (state.ms) paintEpoch(n);
+  if (sec === lastSec && !force) return;
+  lastSec = sec;
+  if (!state.ms) paintEpoch(sec);
+  // progress-indicator: the ring fills over the minute; at :00 it resets without sweeping back.
+  const s60 = new Date(n).getSeconds();
+  ring.classList.toggle('wrap', s60 === 0 || !!force);
+  ringP.style.strokeDashoffset = RING - RING * ((s60 + (s60 === 0 ? 0 : 1)) / 60);
+  ringS.textContent = String(s60).padStart(2, '0');
+  $('#unit').textContent = state.ms ? 'Hiện giây' : 'Hiện mili-giây';
+  $('#nowLocal').textContent = `${fmt(n)} ${off(n)}`;
+  $('#nowUtc').textContent = `${fmt(n, 'UTC')} UTC`;
+  document.querySelectorAll('[data-rel]').forEach(el => el.textContent = rel(+el.dataset.rel));
+}
+setInterval(tick, 100);
+
+/* ================= SYSTEM =================
+   The menu bar app calls setStats({...}) every 2 s while the panel is open (see pushStatsToPage in DevTools.swift).
+   In a plain browser it is never called, so the System tab and the sidebar summary stay hidden.
+
+   Every metric has 3 levels: ok (Bình thường) · warn (Cần chú ý) · bad (Nguy hiểm).
+   Anything with data-m="<key>" opens the same explanation card: value, 3-zone scale, why, what to do, what it is. */
+const SYS = { publicIP: null, publicBusy: false, last: null, open: null, anchor: null, card: null };
+const fmtB = v => { const u = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']; let i = 0; v = Math.max(v, 0);
+  while (v >= 1000 && i < u.length - 1) { v /= 1000; i++ }
+  return i ? `${nVi(v, v >= 100 ? 0 : 1)} ${u[i]}` : `${Math.round(v)} B` };
+const fmtR = v => fmtB(v) + '/s';
+const fmtG = v => nVi(v / 1073741824, 1) + ' GB'; // RAM: 1024-based like Activity Monitor
+const pct = v => Math.round(v) + '%';
+const upFor = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? `${d} ngày ${h} giờ` : h ? `${h} giờ ${m} phút` : `${m} phút` };
+
+const SMART_VI = { Verified: 'Tốt', 'Not Supported': 'Không hỗ trợ', Failing: 'Sắp hỏng' };
+const LV = { ok: 'Bình thường', warn: 'Cần chú ý', bad: 'Nguy hiểm', info: 'Thông tin' };
+const LV_COLOR = { ok: 'var(--ok)', warn: 'var(--warn)', bad: 'var(--bad)', info: 'var(--acc)' };
+const RANK = { ok: 0, info: 0, warn: 1, bad: 2 };
+
+/* Metric catalogue. dir 'up' = higher is worse, 'down' = lower is worse.
+   warn/bad are the thresholds where that level starts. why/todo are per level. */
+const M = {
+  cpu: {
+    title: 'CPU usage', vi: 'Mức bận của CPU', dir: 'up', warn: 70, bad: 90, min: 0, max: 100, unit: '%',
+    get: s => s.cpu.total, fmt: v => pct(v),
+    detail: s => `Ứng dụng ${pct(s.cpu.user)} · macOS ${pct(s.cpu.system)}`,
+    what: 'Phần trăm thời gian các nhân CPU đang làm việc, đo trong 2 giây gần nhất. Ứng dụng là app của bạn, macOS là phần của hệ điều hành (kernel, driver).',
+    why: { ok: 'CPU còn dư nhiều, app phản hồi ngay.',
+           warn: 'CPU đang làm việc nặng. Thoáng qua khi mở app, build code hay xuất video là chuyện bình thường.',
+           bad: 'CPU gần kín việc: app có thể giật, quạt quay to, pin tụt nhanh. Đáng lo khi kéo dài nhiều phút.' },
+    todo: { ok: 'Không cần làm gì.',
+            warn: 'Nhìn biểu đồ 2 phút: chỉ là một nhịp ngắn thì bỏ qua. Nếu đứng cao liên tục, mở Activity Monitor và xếp theo % CPU.',
+            bad: 'Mở Activity Monitor (chuột phải icon {} trên thanh menu › Open Activity Monitor), xếp theo % CPU, thoát app đang ngốn nhiều nhất.' },
+  },
+  load: {
+    title: 'Load average', vi: 'Hàng chờ CPU', dir: 'up', warn: 1, bad: 1.5, min: 0, max: 2, unit: '/ nhân',
+    get: s => s.load ? s.load[0] / s.cores : null, fmt: v => nVi(v, 2),
+    detail: s => `${nVi(s.load[0], 2)} ÷ ${s.cores} nhân · 5 phút ${nVi(s.load[1], 2)} · 15 phút ${nVi(s.load[2], 2)}`,
+    what: 'Số tác vụ đang chạy hoặc xếp hàng chờ CPU, trung bình 1 phút. Chia cho số nhân để so sánh: 1.0 mỗi nhân nghĩa là CPU vừa kín việc.',
+    why: { ok: 'Mỗi nhân có ít hơn 1 việc: không việc nào phải chờ.',
+           warn: 'Đã có việc phải xếp hàng chờ CPU, máy bắt đầu phản hồi chậm hơn.',
+           bad: 'Hàng chờ dài gấp rưỡi số nhân: thao tác nào cũng thấy rõ độ trễ.' },
+    todo: { ok: 'Không cần làm gì.',
+            warn: 'So số 1 phút với số 15 phút: số đầu lớn hơn là tải đang tăng. Đợi tác vụ nặng chạy xong hoặc đóng bớt app.',
+            bad: 'Đóng app nặng hoặc dừng tác vụ nền (build, Docker, đồng bộ ảnh) cho tới khi số này giảm.' },
+  },
+  pressure: {
+    title: 'Memory pressure', vi: 'Áp lực bộ nhớ (do macOS đánh giá)', unit: '',
+    get: s => s.pressure ?? null, fmt: v => ({ 1: 'Normal', 2: 'Warning', 4: 'Critical' })[v] || String(v),
+    level: v => v >= 4 ? 'bad' : v >= 2 ? 'warn' : 'ok',
+    zones: { ok: 'Normal (xanh)', warn: 'Warning (vàng)', bad: 'Critical (đỏ)' },
+    detail: s => s.memFree != null ? `macOS còn ≈ ${s.memFree}% bộ nhớ dùng được ngay` : '',
+    what: 'Đánh giá của chính macOS về việc RAM có đủ dùng không, giống biểu đồ Memory Pressure trong Activity Monitor. Nó tính cả RAM nén, swap và tốc độ chúng tăng, nên đáng tin hơn % đã dùng.',
+    why: { ok: 'macOS thấy RAM đủ cho mọi thứ đang mở, kể cả khi % đã dùng cao.',
+           warn: 'macOS đang phải nén và đẩy dữ liệu ra swap thường xuyên để xoay xở: vẫn chạy được, nhưng chuyển app có thể khựng.',
+           bad: 'macOS cạn bộ nhớ: sẽ ép app nhả RAM, máy chậm rõ, có thể hiện hộp thoại đề nghị thoát app.' },
+    todo: { ok: 'Không cần làm gì.',
+            warn: 'Đóng tab và app không dùng tới. Nếu máy đã chạy nhiều ngày không khởi động lại, khởi động lại sẽ dọn sạch swap tích tụ.',
+            bad: 'Đóng app nặng ngay (trình duyệt nhiều tab, Docker, máy ảo), lưu công việc đang dở.' },
+  },
+  mem: {
+    title: 'Memory used', vi: 'RAM đã dùng', info: true,
+    get: s => s.ram.percent, fmt: v => pct(v), detail: s => `${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}`,
+    what: 'RAM đã dùng = Ứng dụng + Khoá cứng + Nén (Cache không tính vì macOS trả lại ngay khi app cần). macOS cố tình lấp đầy RAM để chạy nhanh hơn, nên con số này đứng ở 70–90% suốt là bình thường. Muốn biết RAM có đủ không, xem Memory pressure.',
+    refs: [['Ứng dụng', 'bộ nhớ của các ứng dụng'], ['Khoá cứng', 'macOS khoá cứng, không dọn được'], ['Nén', 'dữ liệu bị nén vì thiếu chỗ'], ['Cache', 'file đọc gần đây, trả lại khi cần']],
+  },
+  compressed: {
+    title: 'Compressed memory', vi: 'RAM bị nén', dir: 'up', warn: 25, bad: 50, min: 0, max: 60, unit: '% RAM',
+    get: s => s.ram.parts[2] / s.ram.total * 100, fmt: v => pct(v),
+    detail: s => `${fmtG(s.ram.parts[2])} đang bị nén`,
+    what: 'Khi RAM đầy, macOS nén dữ liệu ít dùng thay vì ghi ra ổ. Nén nhanh hơn swap nhưng tốn CPU. Đây là dấu hiệu thiếu RAM đáng tin hơn % đã dùng.',
+    why: { ok: 'Gần như không phải nén: RAM đủ cho những gì đang mở.',
+           warn: 'macOS đang nén một phần đáng kể: RAM bắt đầu không đủ.',
+           bad: 'Nén rất nhiều: RAM không đủ cho những gì đang mở, máy dễ giật.' },
+    todo: { ok: 'Không cần làm gì.',
+            warn: 'Đóng bớt app ít dùng; con số này sẽ giảm dần.',
+            bad: 'Đóng app nặng ngay. Nếu tình trạng lặp lại hằng ngày, cân nhắc máy nhiều RAM hơn.' },
+  },
+  swap: {
+    title: 'Swap used', vi: 'RAM tràn ra ổ cứng', dir: 'up', warn: 4, bad: 12, min: 0, max: 16, unit: 'GB',
+    get: s => s.swap ? s.swap.used / 1073741824 : null, fmt: v => nVi(v, 1) + ' GB',
+    detail: s => `trong file swap ${fmtG(s.swap.total)}`,
+    what: 'Khi RAM và phần nén đều không đủ, macOS chuyển dữ liệu ra ổ cứng (swap). Ổ SSD chậm hơn RAM hàng trăm lần, nên swap càng lớn máy càng ì, và ổ bị ghi nhiều hơn.',
+    why: { ok: 'Gần như không phải dùng swap: RAM đủ cho công việc.',
+           warn: 'macOS đã phải đẩy một phần dữ liệu ra ổ: chuyển qua lại giữa các app có thể khựng.',
+           bad: 'Swap rất lớn: máy đang thiếu RAM nghiêm trọng, chuyển app và mở tab mới sẽ chậm rõ.' },
+    todo: { ok: 'Không cần làm gì.',
+            warn: 'Đóng app và tab không dùng. Swap chỉ giảm dần khi RAM rảnh; máy chạy nhiều ngày liền thì swap tích tụ, khởi động lại sẽ xoá sạch.',
+            bad: 'Đóng app nặng (trình duyệt nhiều tab, Docker, máy ảo, IDE thừa). Khởi động lại máy sẽ xoá sạch swap. Nếu lặp lại thường xuyên, máy cần nhiều RAM hơn cho khối lượng việc này.' },
+  },
+  rssi: {
+    title: 'Wi-Fi signal', vi: 'Cường độ sóng', dir: 'down', warn: -67, bad: -80, min: -95, max: -30, unit: 'dBm',
+    get: s => s.net?.wifi?.rssi ?? null, fmt: v => `${v} dBm`,
+    detail: s => `${s.net.wifi.band} · kênh ${s.net.wifi.channel}`,
+    what: 'Cường độ sóng Wi-Fi máy nhận được từ router, đơn vị dBm. Số âm: càng gần 0 càng mạnh. Giảm 3 dB là còn một nửa công suất.',
+    why: { ok: 'Sóng đủ mạnh cho gọi video, tải file, chơi game.',
+           warn: 'Sóng yếu dần: tốc độ giảm, đôi lúc chập chờn khi gọi video.',
+           bad: 'Sóng quá yếu: dễ rớt mạng, tốc độ rất thấp.' },
+    todo: { ok: 'Không cần làm gì.',
+            warn: 'Lại gần router hoặc bớt tường, kim loại chắn giữa máy và router.',
+            bad: 'Ngồi gần router hơn, dùng bộ kích sóng hoặc mesh, hoặc cắm dây mạng.' },
+  },
+  snr: {
+    title: 'Signal-to-noise', vi: 'Sóng so với nhiễu', dir: 'down', warn: 25, bad: 15, min: 0, max: 60, unit: 'dB',
+    get: s => s.net?.wifi ? s.net.wifi.rssi - s.net.wifi.noise : null, fmt: v => `${v} dB`,
+    detail: s => `${s.net.wifi.rssi} dBm − (${s.net.wifi.noise} dBm)`,
+    what: 'Sóng mạnh hơn nhiễu bao nhiêu (Signal − Noise). Nhiễu đến từ Wi-Fi hàng xóm, lò vi sóng, Bluetooth. Đây mới là thứ quyết định kết nối có ổn định: sóng mạnh mà nhiễu to vẫn chập chờn.',
+    why: { ok: 'Tín hiệu vượt xa nhiễu: kết nối ổn định.',
+           warn: 'Nhiễu đáng kể: Wi-Fi phải gửi lại gói tin, tốc độ giảm.',
+           bad: 'Nhiễu gần bằng tín hiệu: mất gói, rớt mạng.' },
+    todo: { ok: 'Không cần làm gì.',
+            warn: 'Thử băng 5 GHz (ít nhiễu hơn 2.4 GHz) hoặc đổi kênh trên router.',
+            bad: 'Chuyển sang 5 GHz, đổi kênh router, để máy xa lò vi sóng và thiết bị Bluetooth.' },
+  },
+  link: {
+    title: 'Link rate', vi: 'Tốc độ máy ↔ router', dir: 'down', warn: 200, bad: 50, min: 0, max: 1200, unit: 'Mbps',
+    get: s => s.net?.wifi?.tx ?? null, fmt: v => `${Math.round(v)} Mbps`,
+    detail: s => `≈ ${fmtB(s.net.wifi.tx * 1e6 / 8 / 2)}/s thực tế`,
+    what: 'Tốc độ đường truyền giữa máy và router mà Wi-Fi đang thương lượng. Đây là trần tốc độ trong nhà, không phải tốc độ Internet. Thực tế thường đạt khoảng một nửa.',
+    why: { ok: 'Đường truyền trong nhà đủ nhanh, không phải nút thắt.',
+           warn: 'Đường truyền khá chậm: có thể thấp hơn cả gói cước Internet của bạn.',
+           bad: 'Đường truyền rất chậm: tải file, xem video chất lượng cao sẽ bị giới hạn.' },
+    todo: { ok: 'Không cần làm gì.',
+            warn: 'Thường do sóng yếu hoặc đang ở 2.4 GHz. Lại gần router, chọn mạng 5 GHz.',
+            bad: 'Lại gần router, chọn mạng 5 GHz, hoặc cắm dây mạng.' },
+  },
+  disk: {
+    title: 'Disk used', vi: 'Ổ cứng đã dùng', dir: 'up', warn: 80, bad: 90, min: 0, max: 100, unit: '%',
+    get: s => s.disk?.percent ?? null, fmt: v => pct(v),
+    detail: s => `${fmtB(s.disk.free)} trống / ${fmtB(s.disk.total)}`,
+    what: 'Phần trăm ổ khởi động đã dùng. Dung lượng trống tính như Finder, gồm cả phần macOS tự dọn được (cache, file iCloud có thể tải lại).',
+    why: { ok: 'Còn đủ chỗ cho bản cập nhật macOS, swap và snapshot.',
+           warn: 'Ổ sắp đầy: bản cập nhật macOS lớn có thể không cài được.',
+           bad: 'Ổ gần cạn: macOS thiếu chỗ cho swap, máy chậm, app có thể lỗi khi lưu file.' },
+    todo: { ok: 'Không cần làm gì.',
+            warn: 'Cài đặt hệ thống › Chung › Dung lượng để xem mục nào chiếm nhiều. Dọn Downloads, cache Xcode và Docker.',
+            bad: 'Dọn ngay: xoá file lớn không dùng, DerivedData của Xcode, image Docker; chuyển ảnh, video ra ổ ngoài.' },
+  },
+  smart: {
+    title: 'SMART status', vi: 'Sức khoẻ ổ cứng', unit: '',
+    get: s => s.disk?.smart ?? null, fmt: v => SMART_VI[v] || v,
+    level: v => /verified/i.test(v) ? 'ok' : /fail/i.test(v) ? 'bad' : 'warn',
+    zones: { ok: 'Tốt', warn: 'Không hỗ trợ', bad: 'Sắp hỏng' },
+    detail: s => s.disk.name,
+    what: 'SMART là cơ chế ổ tự kiểm tra lỗi phần cứng. Nó chỉ báo khi có lỗi nghiêm trọng, không cho biết độ mòn còn lại.',
+    why: { ok: 'Ổ tự kiểm tra không thấy lỗi.',
+           warn: 'Ổ không báo trạng thái SMART (thường gặp với ổ ngoài), nên không kiểm chứng được.',
+           bad: 'Ổ báo đang hỏng: dữ liệu có thể mất bất cứ lúc nào.' },
+    todo: { ok: 'Vẫn nên sao lưu định kỳ bằng Time Machine.',
+            warn: 'Sao lưu định kỳ, vì không có cảnh báo sớm.',
+            bad: 'Sao lưu ngay toàn bộ dữ liệu quan trọng, rồi mang máy đi kiểm tra.' },
+  },
+  batt: {
+    title: 'Battery charge', vi: 'Mức pin', dir: 'down', warn: 20, bad: 10, min: 0, max: 100, unit: '%',
+    get: s => s.battery?.percent ?? null, fmt: v => v + '%',
+    level: v => { const b = SYS.last?.battery; if (b && b.onAC) return 'ok'; return v <= 10 ? 'bad' : v <= 20 ? 'warn' : 'ok' },
+    detail: s => { const b = s.battery, m = b.minutes; const hm = m ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : '';
+      return b.charging ? `đang sạc${hm ? ' · đầy sau ' + hm : ''}` : b.onAC ? 'đang cắm sạc' : `dùng pin${hm ? ' · còn ' + hm : ''}` },
+    what: 'Phần trăm pin hiện có. Khi đang cắm sạc thì mức pin thấp không phải vấn đề.',
+    why: { ok: 'Pin còn đủ dùng, hoặc máy đang cắm sạc.',
+           warn: 'Pin dưới 20% và đang không cắm sạc: macOS sắp bật chế độ tiết kiệm.',
+           bad: 'Pin dưới 10%: máy có thể tắt đột ngột, dữ liệu chưa lưu sẽ mất.' },
+    todo: { ok: 'Không cần làm gì.', warn: 'Cắm sạc khi tiện.', bad: 'Cắm sạc ngay và lưu công việc đang dở.' },
+  },
+  bhealth: {
+    title: 'Battery health', vi: 'Độ chai pin', dir: 'down', warn: 80, bad: 70, min: 50, max: 100, unit: '%',
+    get: s => s.battery?.health ?? null, fmt: v => Math.round(v) + '%',
+    detail: s => s.battery.cycles != null ? `${s.battery.cycles} lần sạc` : '',
+    what: 'Dung lượng tối đa pin còn giữ được so với lúc mới xuất xưởng. Pin lithium chai dần theo số lần sạc và nhiệt độ. Apple khuyến nghị thay pin khi xuống dưới 80%.',
+    why: { ok: 'Pin còn giữ được phần lớn dung lượng gốc.',
+           warn: 'Pin đã chai quá ngưỡng Apple khuyến nghị: thời gian dùng pin ngắn đi rõ.',
+           bad: 'Pin chai nặng: thời gian dùng pin rất ngắn, máy có thể sụt nguồn khi tải cao.' },
+    todo: { ok: 'Không cần làm gì. Để pin bền hơn, bật Sạc pin tối ưu trong Cài đặt › Pin.',
+            warn: 'Cân nhắc thay pin. Trong lúc đó tránh để máy nóng khi sạc.',
+            bad: 'Nên thay pin sớm ở trung tâm bảo hành.' },
+  },
+  btemp: {
+    title: 'Battery temperature', vi: 'Nhiệt độ pin', dir: 'up', warn: 40, bad: 45, min: 15, max: 55, unit: '°C',
+    get: s => s.battery?.temp ?? null, fmt: v => nVi(v, 1) + ' °C',
+    what: 'Nhiệt độ đo ngay tại pin. Pin nóng lâu ngày là nguyên nhân lớn nhất khiến pin chai nhanh.',
+    why: { ok: 'Nhiệt độ pin bình thường.',
+           warn: 'Pin khá nóng: thường do vừa sạc vừa chạy việc nặng, hoặc để máy trên chăn, nệm.',
+           bad: 'Pin rất nóng: pin chai nhanh, macOS có thể tạm dừng sạc.' },
+    todo: { ok: 'Không cần làm gì.', warn: 'Kê máy chỗ thoáng, giảm việc nặng khi đang sạc.',
+            bad: 'Rút sạc, đóng app nặng, để máy nguội ở chỗ thoáng.' },
+  },
+  // Informational: no good/bad, just what it is and how to read it.
+  traffic: {
+    title: 'Network traffic', vi: 'Lưu lượng mạng', info: true,
+    get: s => s.net ? s.net.rx : null, fmt: v => `↓ ${fmtR(v)}`, detail: s => `↑ ${fmtR(s.net.tx)}`,
+    what: 'Dữ liệu đang thực sự chạy qua card mạng trong 2 giây gần nhất (Đang nhận = tải về, Đang gửi = gửi đi). Không phải tốc độ tối đa: máy rảnh thì vài KB/s là bình thường.',
+    refs: [['Máy rảnh', 'vài KB/s'], ['Nghe nhạc', '≈ 40 KB/s'], ['Video HD', '1–3 MB/s'], ['Video 4K', '3–6 MB/s'], ['Tải file', 'tới trần gói cước'], ['Quy đổi', '1 MB/s ≈ 8 Mbps']],
+  },
+  diskio: {
+    title: 'Disk read / write', vi: 'Tốc độ đọc ghi ổ', info: true,
+    get: s => s.disk ? s.disk.read : null, fmt: v => `R ${fmtR(v)}`, detail: s => `W ${fmtR(s.disk.write)}`,
+    what: 'Tốc độ đọc và ghi ổ trong 2 giây gần nhất. SSD trên Mac đọc ghi được vài GB/s, nên vài trăm MB/s vẫn là nhẹ.',
+    refsDyn: s => [['Rảnh', '0 – vài MB/s'], ['Mở app, Spotlight', 'chục – trăm MB/s'], ['Build, copy file lớn', 'có thể > 1 GB/s'],
+                   ['Đã đọc từ lúc khởi động', fmtB(s.disk.totalRead)], ['Đã ghi từ lúc khởi động', fmtB(s.disk.totalWritten)]],
+    tip: 'Ghi cao liên tục lúc máy đang rảnh thường là swap (thiếu RAM) hoặc Time Machine đang sao lưu.',
+  },
+  ip: { title: 'Local IP', vi: 'IP trong mạng nội bộ', info: true,
+    what: 'Địa chỉ của máy trong mạng nhà hoặc công ty (thường 192.168.x.x hoặc 10.x.x.x). Máy khác cùng mạng dùng địa chỉ này để kết nối tới bạn, ví dụ mở dev server trên điện thoại.' },
+  tailscale: { title: 'Tailscale IP', vi: 'IP mạng riêng Tailscale', info: true,
+    what: 'Địa chỉ trong mạng riêng Tailscale (dải 100.64.x.x – 100.127.x.x). Chỉ các máy đăng nhập cùng tài khoản Tailscale mới thấy, dùng được từ bất cứ đâu.' },
+  vpn: { title: 'VPN / other interface', vi: 'Giao diện mạng khác', info: true,
+    what: 'Địa chỉ trên một giao diện mạng ảo (VPN, bridge). Lưu lượng đi qua đường hầm của VPN đó thay vì trực tiếp ra router.' },
+  router: { title: 'Router', vi: 'Cổng ra Internet', info: true,
+    what: 'Địa chỉ của router (gateway), nơi mọi lưu lượng đi ra Internet. Mở địa chỉ này trên trình duyệt để vào trang quản trị router.' },
+  dns: { title: 'DNS', vi: 'Máy chủ phân giải tên miền', info: true,
+    what: 'Máy chủ đổi tên miền (google.com) thành địa chỉ IP. 100.100.100.100 là DNS của Tailscale; 1.1.1.1 và 8.8.8.8 là của Cloudflare và Google. DNS chậm hoặc lỗi thì web mở chậm dù mạng vẫn tốt.' },
+  publicip: { title: 'Public IP', vi: 'IP mà Internet nhìn thấy', info: true,
+    what: 'Địa chỉ mà các website nhìn thấy, do nhà mạng cấp cho router. Mọi thiết bị trong nhà dùng chung một IP công khai. Nút Tra cứu hỏi api.ipify.org: request duy nhất Dev Tools gửi ra ngoài, chỉ khi bạn bấm.' },
+};
+
+function levelOf(key, s) {
+  const m = M[key]; if (m.info) return 'info';
+  const v = m.get(s); if (v == null) return null;
+  if (m.level) return m.level(v);
+  return m.dir === 'up' ? (v >= m.bad ? 'bad' : v >= m.warn ? 'warn' : 'ok')
+                        : (v <= m.bad ? 'bad' : v <= m.warn ? 'warn' : 'ok');
+}
+const worst = (s, keys) => keys.map(k => [k, levelOf(k, s)]).filter(([, l]) => l && l !== 'info')
+  .reduce((a, b) => RANK[b[1]] > RANK[a[1]] ? b : a, [keys[0], 'ok']);
+
+function meter(el, parts) {
+  el.replaceChildren(...parts.map(([share, color, name]) => { const i = document.createElement('i');
+    i.style.width = Math.max(0, Math.min(share, 1)) * 100 + '%'; i.style.background = color; if (name) i.title = name; return i }));
+}
+function pill(el, level, key, text) {
+  el.className = 'pill lv-' + level; el.textContent = text ?? LV[level]; el.dataset.m = key;
+}
+// Area sparklines, newest sample at the right edge. series: [[values, color], …]; max: fixed (100) or auto.
+function spark(svg, series, max) {
+  const [, , W, H] = svg.getAttribute('viewBox').split(' ').map(Number);
+  const top = max ?? Math.max(1, ...series.flatMap(([v]) => v)) * 1.15;
+  svg.innerHTML = `<line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" style="stroke:var(--rule);stroke-width:1;vector-effect:non-scaling-stroke"/>` +
+    series.map(([v, color]) => {
+      if (v.length < 2) return '';
+      const cap = Math.max(v.length, 60), step = W / (cap - 1), x0 = W - step * (v.length - 1);
+      const pts = v.map((y, i) => `${(x0 + step * i).toFixed(2)},${(H - (H - 1) * Math.min(y / top, 1)).toFixed(2)}`);
+      return `<path d="M${x0.toFixed(2)},${H}L${pts.join('L')}L${W},${H}Z" style="fill:${color};opacity:.13"/>` +
+             `<path d="M${pts.join('L')}" style="fill:none;stroke:${color};stroke-width:1.6;vector-effect:non-scaling-stroke;stroke-linejoin:round"/>`;
+    }).join('');
+}
+const wifiIcon = (bars, color) => `<svg viewBox="0 0 22 16" aria-hidden="true">${[0, 1, 2, 3].map(i =>
+  `<rect x="${i * 5.5}" y="${12 - i * 4}" width="3.5" height="${4 + i * 4}" rx="1" style="fill:${i < bars ? color : 'var(--line)'}"/>`).join('')}</svg>`;
+const qm = '<span class="qm" aria-hidden="true">?</span>';
+const kvRow = (label, val, key) => `<div><button class="lb mx" data-m="${key}">${esc(label)}${qm}</button><button type="button" class="cpv" data-copy="${esc(val)}" aria-label="Sao chép ${esc(label)}: ${esc(val)}"><span class="val">${esc(val)}</span><span class="hint">Sao chép</span></button></div>`;
+const tile = (key, s, label, valueHTML, sub) => {
+  const l = levelOf(key, s) || 'info';
+  return `<button class="tile" data-m="${key}"><small><span class="dot ${l}"></span>${label}${qm}</small><b>${valueHTML}</b><em class="${l}">${sub ?? LV[l]}</em></button>`;
+};
+
+/* ---------- explanation card ---------- */
+function zonesHTML(m, l, v) {
+  const f = m.fmt;
+  let order, ranges, widths;
+  if (m.zones) { // categorical (SMART)
+    order = ['ok', 'warn', 'bad']; ranges = order.map(k => m.zones[k]); widths = [1, 1, 1];
+  } else if (m.dir === 'up') {
+    order = ['ok', 'warn', 'bad'];
+    ranges = [`< ${f(m.warn)}`, `${f(m.warn)} – ${f(m.bad)}`, `≥ ${f(m.bad)}`];
+    widths = [m.warn - m.min, m.bad - m.warn, m.max - m.bad];
+  } else {
+    order = ['bad', 'warn', 'ok'];
+    ranges = [`≤ ${f(m.bad)}`, `${f(m.bad)} – ${f(m.warn)}`, `> ${f(m.warn)}`];
+    widths = [m.bad - m.min, m.warn - m.bad, m.max - m.warn];
+  }
+  const total = widths.reduce((a, b) => a + b, 0);
+  let markPct;
+  if (m.zones) markPct = (order.indexOf(l) + .5) / 3 * 100;
+  else markPct = (Math.min(Math.max(v, m.min), m.max) - m.min) / (m.max - m.min) * 100;
+  const bar = order.map((k, i) => `<i class="${k === l ? 'on' : ''}" style="width:${widths[i] / total * 100}%;background:${LV_COLOR[k]}"></i>`).join('');
+  const legend = order.map((k, i) => `<div class="z-${k}${k === l ? ' on' : ''}"><b><span class="dot ${k}"></span>${LV[k]}</b><span>${esc(ranges[i])}</span></div>`).join('');
+  return `<div class="zones"><div class="bar">${bar}</div><span class="mark" style="left:${markPct}%"></span></div><div class="zl">${legend}</div>`;
+}
+function tipHTML(key, s) {
+  const m = M[key], l = levelOf(key, s) || 'info', v = m.get ? m.get(s) : null;
+  let h = `<div class="tip-top"><span class="pill lv-${l}">${LV[l]}</span><button class="tip-x" aria-label="Đóng"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <h3>${esc(m.vi)}</h3>`;
+  if (v != null) h += `<div class="tip-v"><b class="${l}">${esc(m.fmt(v))}</b>${m.detail ? `<span>${esc(m.detail(s))}</span>` : ''}</div>`;
+  if (!m.info && v != null) {
+    h += zonesHTML(m, l, v);
+    h += `<section><h4>Vì sao ${LV[l].toLowerCase()}</h4><p>${esc(m.why[l])}</p></section>`;
+    h += `<section><h4>Nên làm gì</h4><p>${esc(m.todo[l])}</p></section>`;
+    h += `<section class="what"><h4>Chỉ số này là gì</h4><p>${esc(m.what)}</p></section>`;
+  } else {
+    h += `<section><h4>Chỉ số này là gì</h4><p>${esc(m.what)}</p></section>`;
+    const refs = m.refsDyn ? m.refsDyn(s) : m.refs;
+    if (refs) h += `<section><h4>Cách đọc</h4><ul>${refs.map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join('')}</ul></section>`;
+    if (m.tip) h += `<section class="what"><p>${esc(m.tip)}</p></section>`;
+  }
+  return h;
+}
+function placeTip() {
+  const t = $('#tip'), a = SYS.anchor; if (!a || !a.isConnected) return;
+  const r = a.getBoundingClientRect(), w = t.offsetWidth, hgt = t.offsetHeight, vw = innerWidth, vh = innerHeight;
+  let top = r.bottom + 8; if (top + hgt > vh - 12) top = Math.max(12, r.top - hgt - 8);
+  t.style.top = top + 'px'; t.style.left = Math.min(Math.max(12, r.left + r.width / 2 - w / 2), vw - w - 12) + 'px';
+}
+function openTip(key, anchor) {
+  if (!SYS.last || !M[key]) return;
+  SYS.open = key; SYS.anchor = anchor;
+  const t = $('#tip'); t.innerHTML = tipHTML(key, SYS.last); t.hidden = false; placeTip();
+  t.querySelector('.tip-x').onclick = closeTip;
+}
+function closeTip() { SYS.open = null; SYS.anchor = null; $('#tip').hidden = true }
+const METRIC_CARD = { cpu: 'cCpu', load: 'cCpu', pressure: 'cRam', mem: 'cRam', compressed: 'cRam', swap: 'cRam',
+  rssi: 'cNet', snr: 'cNet', link: 'cNet', traffic: 'cNet', disk: 'cDisk', smart: 'cDisk', diskio: 'cDisk',
+  batt: 'cBat', bhealth: 'cBat', btemp: 'cBat' };
+function showCard(id) {
+  closeTip();
+  SYS.card = SYS.card === id ? null : id;
+  if (SYS.card) $('#sys').dataset.card = SYS.card; else delete $('#sys').dataset.card;
+  document.querySelectorAll('#xr .xp').forEach(g => g.classList.toggle('sel', PART_CARD[g.dataset.part] === SYS.card));
+  if (SYS.card) requestAnimationFrame(() => $('#' + SYS.card).scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+}
+// Hover a part or its callout: both light up together (and the swap path with RAM), everything else dims.
+function xrHover(card) {
+  const svg = $('#xr'); svg.classList.toggle('hov', !!card);
+  svg.querySelectorAll('.xp').forEach(g => g.classList.toggle('hl', !!card && PART_CARD[g.dataset.part] === card));
+}
+$('#xr').addEventListener('pointerover', e => { const p = e.target.closest('[data-part]'); xrHover(p ? PART_CARD[p.dataset.part] : null) });
+$('#xr').addEventListener('pointerleave', () => xrHover(null));
+$('#sys').addEventListener('click', e => {
+  if (e.target.closest('#tip') || e.target.closest('#pubBtn')) return;
+  if (e.target.closest('[data-close]')) return showCard(null);
+  const part = e.target.closest('#xr [data-part]');
+  if (part) { e.preventDefault(); return PART_CARD[part.dataset.part] ? showCard(PART_CARD[part.dataset.part]) : undefined }
+  if (e.target.closest('#sysAll')) { e.preventDefault(); return showCard(METRIC_CARD[$('#sysAll').dataset.m] || 'cCpu') }
+  const el = e.target.closest('[data-m]');
+  if (!el) return closeTip();
+  e.preventDefault();
+  SYS.open === el.dataset.m && SYS.anchor === el ? closeTip() : openTip(el.dataset.m, el);
+});
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (SYS.open) closeTip(); else if (SYS.card) showCard(null) });
+$('#content').addEventListener('scroll', () => SYS.open && placeTip(), { passive: true });
+
+
+/* ---------- X-ray MacBook: the inside of the machine, drawn and animated from the live numbers ----------
+   Layout follows a 14" MacBook Pro bottom case: fans left and right, logic board between them with the
+   M1-family package (CPU die + unified RAM), SSD NAND below it, Wi-Fi chip wired to the antennas in the
+   hinge, six battery cells along the bottom. Every motion maps to a reading:
+   core tiles = per-core load · package pulse = total CPU · RAM dies = memory used · blocks RAM→SSD = swap ·
+   SSD bar + R/W LEDs = disk used / read-write rate · arcs = Wi-Fi bars · dots on the two air paths =
+   download (router → Mac) and upload (Mac → router) · cells = battery charge, sweep while charging.
+   Clicking a part shows its detail card under the drawing. Fans are drawn but not animated: there is no fan reading. */
+const XR = { built: false, S: null, raf: 0, last: 0, t: 0, off: { ssd: 0, rf: 0 }, pk: [], sw: [] };
+const XNS = 'http://www.w3.org/2000/svg';
+const xel = (tag, attrs = {}, parent) => { const e = document.createElementNS(XNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e };
+const XC = l => l === 'bad' ? 'var(--x-bad)' : l === 'warn' ? 'var(--x-warn)' : 'var(--x-ok)';
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const machineKindOf = s => s.machine?.kind || (s.battery ? 'laptop' : 'mini');
+const KIND_NAME = { laptop: 'MacBook', mini: 'Mac mini', studio: 'Mac Studio', imac: 'iMac', pro: 'Mac Pro' };
+const PART_CARD = { cpu: 'cCpu', ram: 'cRam', swap: 'cRam', ssd: 'cDisk', net: 'cNet', bat: 'cBat' };
+
+function xrBuild(s) {
+  const svg = $('#xr'); svg.replaceChildren();
+  const defs = xel('defs', {}, svg);
+  const lg = (id, stops, x2 = 0, y2 = 1) => { const g = xel('linearGradient', { id, x1: 0, y1: 0, x2, y2 }, defs);
+    stops.forEach(([o, c, op = 1]) => xel('stop', { offset: o, 'stop-color': c, 'stop-opacity': op }, g)) };
+  lg('xAlu', [[0, 'var(--alu1)'], [1, 'var(--alu2)']]);
+  lg('xPcb', [[0, '#173a2d'], [1, '#0f2a20']]);
+  lg('xDie', [[0, '#3b4048'], [1, '#262a30']]);
+  lg('xCell', [[0, '#2c3038'], [1, '#22252b']], 1, 0);
+  lg('xSheen', [[0, '#fff', 0], [.5, '#fff', .35], [1, '#fff', 0]], 1, 0);
+  const mk = (id, color) => { const m = xel('marker', { id, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
+    xel('path', { d: 'M1 1L9 5L1 9', fill: 'none', stroke: color, 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, m) };
+  mk('xArDown', 'var(--x-ok)'); mk('xArUp', 'var(--x-up)');
+
+  // ---- background: faint grid fading out at the edges, a soft glow behind the machine, a few circuit traces ----
+  const pat = xel('pattern', { id: 'xGrid', width: 20, height: 20, patternUnits: 'userSpaceOnUse' }, defs);
+  xel('path', { d: 'M20 0H0V20', fill: 'none', stroke: 'var(--line)', 'stroke-width': .6 }, pat);
+  xel('circle', { cx: 0, cy: 0, r: 1.1, fill: 'var(--line)' }, pat);
+  const rg = (id, stops) => { const g = xel('radialGradient', { id, cx: .5, cy: .5, r: .5 }, defs);
+    stops.forEach(([o, c, op]) => xel('stop', { offset: o, 'stop-color': c, 'stop-opacity': op }, g)) };
+  rg('xFade', [[0, '#fff', 1], [.65, '#fff', .55], [1, '#fff', 0]]);
+  rg('xGlow', [[0, 'var(--x-acc)', .08], [.6, 'var(--x-acc)', .025], [1, 'var(--x-acc)', 0]]);
+  const fm = xel('mask', { id: 'xFadeM' }, defs);
+  xel('rect', { x: 0, y: 0, width: 760, height: 412, fill: 'url(#xFade)' }, fm);
+  const bg = xel('g', { 'pointer-events': 'none' }, svg);
+  xel('rect', { x: 0, y: 0, width: 760, height: 412, fill: 'url(#xGrid)', mask: 'url(#xFadeM)', opacity: .4 }, bg);
+  xel('ellipse', { cx: 380, cy: 236, rx: 300, ry: 210, fill: 'url(#xGlow)' }, bg);
+  const ct = xel('g', { fill: 'none', stroke: 'var(--x-acc)', 'stroke-width': 1, opacity: .1 }, bg);
+  [['M14 40 H80 L100 60 H150', 150, 60], ['M14 96 H56 L72 80 H130', 130, 80], ['M40 120 V112 L52 100 H96', 96, 100],
+   ['M18 262 H70 L84 276 H140', 140, 276], ['M40 296 H110 L120 286', 120, 286], ['M746 376 H700 L684 392 H620', 620, 392],
+   ['M600 124 H650 L664 110 H740', 740, 110], ['M610 236 H700 L712 226 H746', 746, 226]]
+    .forEach(([d, x, y], i) => {
+      xel('path', { d }, ct);
+      xel('circle', { cx: x, cy: y, r: 2.4, fill: 'var(--x-acc)', stroke: 'none', class: 'xbg-dot', style: `animation-delay:${(i * .7) % 3.2}s` }, ct);
+    });
+
+  // ---- the machine, scaled into the middle; readings sit in callouts on both sides ----
+  // case by form factor: laptop (hinge + battery), iMac (screen + chin), box desktops (ports on the back edge)
+  const kind = XR.kind = machineKindOf(s), box = kind === 'mini' || kind === 'studio' || kind === 'pro';
+  const inner = xel('g', { transform: 'translate(186 70) scale(1.26) translate(-140 -70)' }, svg);
+  xel('rect', { x: 140, y: 70, width: 308, height: 262, rx: box ? 44 : kind === 'imac' ? 14 : 26, fill: 'url(#xAlu)', stroke: 'var(--alu-edge)', 'stroke-width': .9 }, inner);
+  if (kind === 'imac') xel('rect', { x: 150, y: 80, width: 288, height: 202, rx: 6, fill: '#16191d', stroke: '#0c0e10' }, inner); // screen; chin below
+  else xel('rect', { x: 150, y: 82, width: 288, height: 240, rx: box ? 34 : 18, fill: '#16191d', stroke: '#0c0e10' }, inner);
+
+  // logic board
+  xel('path', { d: 'M190 96 H398 Q408 96 408 106 V262 Q408 272 398 272 H190 Q180 272 180 262 V106 Q180 96 190 96Z', fill: 'url(#xPcb)', stroke: '#2a5444', 'stroke-width': 1.2 }, inner);
+  const tr = xel('g', { stroke: '#2b5d49', 'stroke-width': 1, fill: 'none', opacity: .8 }, inner);
+  ['M190 120 H226', 'M190 140 H226', 'M352 118 H398', 'M352 136 H380 V104', 'M196 250 H226', 'M372 250 H400', 'M200 106 V128', 'M388 230 V262'].forEach(d => xel('path', { d }, tr));
+  for (let i = 0; i < 14; i++) xel('rect', { x: 192 + (i % 7) * 4.2, y: 228 + Math.floor(i / 7) * 6, width: 2.4, height: 3.4, rx: .6, fill: '#c9a24a', opacity: .55 }, inner); // caps
+
+  // animated traces: package → SSD (disk I/O), Wi-Fi chip → antenna (network)
+  XR.trSsd = xel('path', { d: 'M294 214 V226', stroke: 'var(--x-acc)', 'stroke-width': 2.4, 'stroke-dasharray': '3 4', fill: 'none' }, inner);
+  XR.trRf = xel('path', { d: 'M372 104 V90 H318', stroke: 'var(--x-acc)', 'stroke-width': 2, 'stroke-dasharray': '3 4', fill: 'none' }, inner);
+
+  // hinge + antenna
+  if (kind === 'laptop') xel('rect', { x: 178, y: 73, width: 232, height: 8, rx: 4, fill: '#0e1013', stroke: '#2b2f35', 'stroke-width': .8 }, inner); // hinge: inside the straight top edge
+  if (box) { // rear I/O: power, Ethernet, HDMI, USB-A, USB-C (either side of the antenna window)
+    const port = (x, w, h = 6, rx = 2) => xel('rect', { x, y: 76 - h / 2 + 1, width: w, height: h, rx, fill: '#0e1013', stroke: '#3a4048', 'stroke-width': .8 }, inner);
+    xel('circle', { cx: 192, cy: 77, r: 4, fill: '#0e1013', stroke: '#3a4048', 'stroke-width': .8 }, inner);
+    port(206, 16, 9, 1.5); port(230, 18, 6, 1.5); port(254, 12, 5, 1);
+    port(330, 12, 5, 2.5); port(348, 12, 5, 2.5); port(366, 12, 5, 2.5); port(390, 12, 5, 1);
+  }
+  const wifi = xel('g', { 'data-part': 'net', class: 'xp' }, inner);
+  XR.ant = xel('rect', { x: 270, y: 72, width: 48, height: 10, rx: 3, fill: '#2a2f36', 'stroke-width': 1.2 }, wifi);
+  XR.arcs = [12, 20, 28].map(r => xel('path', { d: `M${294 - r * .74} ${66 - r * .28}a${r} ${r} 0 0 1 ${r * 1.48} 0`, fill: 'none', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, wifi));
+  const wchip = xel('rect', { x: 358, y: 104, width: 30, height: 22, rx: 3, fill: 'url(#xDie)', stroke: '#4a515b' }, wifi);
+  xel('text', { x: 373, y: 119, class: 'xt tiny', 'text-anchor': 'middle' }, wifi).textContent = 'Wi-Fi';
+
+  // M-series package: CPU die + two unified-memory dies
+  const pkg = xel('g', {}, inner);
+  XR.glow = xel('rect', { x: 224, y: 104, width: 140, height: 108, rx: 14, opacity: 0 }, pkg);
+  xel('rect', { x: 228, y: 108, width: 132, height: 100, rx: 9, fill: '#24282e', stroke: '#454c56', 'stroke-width': 1.2 }, pkg);
+  const cpu = xel('g', { 'data-part': 'cpu', class: 'xp' }, pkg);
+  XR.die = xel('rect', { x: 236, y: 116, width: 78, height: 84, rx: 5, fill: 'url(#xDie)', 'stroke-width': 1.6 }, cpu);
+  const n = Math.max(1, s.cores || (s.coreLoads || []).length || 8), cols = n > 8 ? 4 : Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
+  const cw = (66 - (cols - 1) * 3) / cols, ch = (60 - (rows - 1) * 3) / rows;
+  XR.cores = Array.from({ length: n }, (_, i) => xel('rect', { x: 242 + (i % cols) * (cw + 3), y: 122 + Math.floor(i / cols) * (ch + 3), width: cw, height: ch, rx: 2 }, cpu));
+  XR.chipT = xel('text', { x: 275, y: 194, class: 'xt in tiny', 'text-anchor': 'middle' }, cpu);
+  const ram = xel('g', { 'data-part': 'ram', class: 'xp' }, pkg); XR.ramG = ram;
+  XR.ramDies = [0].map(j => xel('rect', { x: 320, y: 116, width: 32, height: 84, rx: 4, fill: 'url(#xDie)', 'stroke-width': 1.6 }, ram));
+  // RAM: 4 stacked cells lit from the bottom up by % used, labelled "RAM"
+  xel('text', { x: 336, y: 128, class: 'xt tag', 'text-anchor': 'middle' }, ram).textContent = 'RAM';
+  XR.ramCells = [0, 1, 2, 3].map(i => {
+    const y = 181 - i * 17;
+    xel('rect', { x: 325, y, width: 22, height: 14, rx: 2, fill: '#1c1f24', stroke: '#3a4048', 'stroke-width': .8 }, ram);
+    return xel('rect', { x: 325, y, width: 22, height: 14, rx: 2 }, ram);
+  });
+
+  // SSD NAND
+  const ssd = xel('g', { 'data-part': 'ssd', class: 'xp' }, inner);
+  // SSD as an M.2 stick: its own blue PCB, gold edge fingers with a key notch on the left, screw notch on the right,
+  // a small controller + two NAND packages, capacity bar along the bottom
+  XR.nand = [xel('path', { d: 'M240 226 H358 V237 A5 5 0 0 0 358 247 V258 H240 V245 H237 V239 H240 Z', fill: '#1b2b40', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, ssd)];
+  for (let i = 0; i < 6; i++) if (i !== 2) xel('rect', { x: 236, y: 228.2 + i * 4.8, width: 10, height: 3.4, rx: .8, fill: '#e0b552' }, ssd);
+  xel('rect', { x: 251, y: 233, width: 14, height: 14, rx: 1.5, fill: '#2a2f36', stroke: '#4a515b', 'stroke-width': .7 }, ssd); // controller
+  xel('circle', { cx: 254, cy: 236, r: .9, fill: '#6b7280' }, ssd);
+  [270, 311].forEach(x => xel('rect', { x, y: 230, width: 38, height: 20, rx: 1.5, fill: '#101317', stroke: '#2e343c', 'stroke-width': .7 }, ssd)); // NAND
+  xel('text', { x: 289, y: 244, class: 'xt tag', 'text-anchor': 'middle' }, ssd).textContent = 'SSD';
+  xel('text', { x: 330, y: 244, class: 'xt tiny', 'text-anchor': 'middle', style: 'font-family:var(--mono);font-size:8px' }, ssd).textContent = 'NAND';
+  xel('rect', { x: 251, y: 252.5, width: 98, height: 3, rx: 1.5, fill: '#0e1520' }, ssd);
+  XR.ssdFill = xel('rect', { x: 251, y: 252.5, width: 0, height: 3, rx: 1.5 }, ssd);
+  XR.ledR = xel('circle', { cx: 227, cy: 236, r: 2.6, fill: '#7fb0f0' }, ssd);
+  XR.ledW = xel('circle', { cx: 227, cy: 248, r: 2.6, fill: 'var(--x-acc)' }, ssd);
+
+  // swap: RAM dies → SSD
+  const sw = xel('g', { 'data-part': 'swap', class: 'xp' }, inner);
+  XR.swapPath = xel('path', { d: 'M352 186 C392 196 388 238 358 244', fill: 'none', 'stroke-width': 1.4, 'stroke-dasharray': '3 4' }, sw);
+  XR.swLayer = xel('g', {}, sw);
+
+
+  // desktops: name plate + power LED where a laptop has its battery
+  if (kind !== 'laptop') {
+    const mac = xel('g', { 'data-part': 'mac', class: 'xp' }, inner);
+    const y = kind === 'imac' ? 298 : 284;
+    if (kind !== 'imac') xel('rect', { x: 172, y, width: 244, height: 26, rx: 6, fill: '#1a1d21', stroke: '#2b3036' }, mac);
+    xel('text', { x: 294, y: y + 17, class: 'xt tag', 'text-anchor': 'middle', style: kind === 'imac' ? 'fill:#5d636d' : '' }, mac).textContent = (KIND_NAME[kind] || 'Mac').toUpperCase();
+    XR.led = xel('circle', { cx: 400, cy: y + 13, r: 2.6, fill: 'var(--x-ok)' }, mac);
+  } else XR.led = null;
+
+  // battery: one slim pack under the board, filled to the charge level
+  const bat = xel('g', { 'data-part': 'bat', class: 'xp' }, inner);
+  if (kind !== 'laptop') bat.style.display = 'none';
+  // drawn as a battery icon: body + terminal nub, 10 cells lit by charge, bolt while charging
+  XR.batBody = xel('rect', { x: 180, y: 284, width: 220, height: 26, rx: 6, fill: '#15181c', 'stroke-width': 1.6 }, bat);
+  XR.batNub = xel('rect', { x: 401.5, y: 291, width: 6, height: 12, rx: 2 }, bat);
+  XR.batFill = xel('g', {}, bat);
+  XR.batCells = Array.from({ length: 10 }, (_, i) => {
+    xel('rect', { x: 185 + i * 21.2, y: 288.5, width: 18.2, height: 17, rx: 2.5, fill: '#22262c' }, bat);
+    return xel('rect', { x: 185 + i * 21.2, y: 288.5, width: 0, height: 17, rx: 2.5 }, XR.batFill);
+  });
+  bat.appendChild(XR.batFill);
+  XR.bolt = xel('path', { d: 'M293 288 l-8 11 h6 l-2.5 8 l9 -12 h-6 z', fill: '#f3f5f8', stroke: '#15181c', 'stroke-width': 1.2, 'stroke-linejoin': 'round', opacity: 0 }, bat);
+
+  // ---- callouts: one aligned label per part, joined to it by a leader line ----
+  // Left column: CPU, battery. Right column: Wi-Fi, RAM, SSD (the side each part sits on inside the case).
+  const co = (part, x, y, ax, ay, side) => {
+    const g = xel('g', { 'data-part': part, class: 'xp co' }, svg), W = 170, H = 96, mid = y + H / 2;
+    const ex = side === 'l' ? x + W : x, kx = ax + (side === 'l' ? -14 : 14);
+    const line = xel('path', { d: `M${ex} ${mid} H${kx} L${ax} ${ay}`, fill: 'none', 'stroke-width': 1.2, class: 'lead' }, g);
+    const dot = xel('circle', { cx: ax, cy: ay, r: 3.2 }, g);
+    const box = xel('rect', { x, y, width: W, height: H, rx: 11, fill: 'var(--surface)', 'stroke-width': 1.2 }, g);
+    const bar = xel('rect', { x: x + 1, y: y + 13, width: 3, height: H - 26, rx: 1.5 }, g);
+    // corner brackets (top-right, bottom-right) for a HUD look
+    const br = xel('path', { d: `M${x + W - 16} ${y - 3} H${x + W + 3} V${y + 16} M${x + W + 3} ${y + H - 16} V${y + H + 3} H${x + W - 16}`,
+      fill: 'none', 'stroke-width': 1.4, 'stroke-linecap': 'round', opacity: .7 }, g);
+    const viz = xel('g', { transform: `translate(${x + 12} ${y + 82})` }, g);
+    const st = xel('circle', { cx: x + 15, cy: y + 18, r: 4 }, g);
+    const ti = xel('text', { x: x + 25, y: y + 22, class: 'xt ctitle' }, g);
+    const lv = xel('text', { x: x + W - 10, y: y + 22, class: 'xt clv', 'text-anchor': 'end' }, g);
+    const big = xel('text', { x: x + 12, y: y + 47, class: 'xt cbig' }, g);
+    const sub = xel('text', { x: x + 12, y: y + 62, class: 'xt csub' }, g);
+    const sub2 = xel('text', { x: x + 12, y: y + 76, class: 'xt csub' }, g);
+    if (part === 'net') { line.remove(); dot.remove() }
+    return { g, line, dot, box, bar, br, viz, st, ti, lv, big, sub, sub2, vw: W - 24 };
+  };
+  XR.co = {
+    cpu: co('cpu', 4, 139, 307, 181, 'l'),
+    bat: co('bat', 4, 314, 226, 356, 'l'),
+    mac: co('mac', 4, 314, 226, kind === 'imac' ? 374 : 356, 'l'),
+    net: co('net', 586, 8, 0, 0, 'r'),
+    ram: co('ram', 586, 139, 453, 181, 'r'),
+    ssd: co('ssd', 586, 246, 461, 288, 'r'),
+  };
+  // two air paths between the antenna and the Wi-Fi callout: download in (top), upload out (bottom)
+  const netG = XR.co.net.g;
+  XR.pDown = xel('path', { d: 'M586 42 C540 38 470 54 420 70', fill: 'none', stroke: 'var(--x-ok)', 'stroke-opacity': .45, 'stroke-width': 1.4, 'stroke-dasharray': '2 5', 'marker-end': 'url(#xArDown)' }, netG);
+  XR.pUp = xel('path', { d: 'M420 84 C482 86 540 74 584 64', fill: 'none', stroke: 'var(--x-up)', 'stroke-opacity': .45, 'stroke-width': 1.4, 'stroke-dasharray': '2 5', 'marker-end': 'url(#xArUp)' }, netG);
+  netG.insertBefore(XR.pUp, netG.firstChild); netG.insertBefore(XR.pDown, netG.firstChild);
+  XR.pkLayer = xel('g', {}, netG); netG.insertBefore(XR.pkLayer, XR.co.net.box);
+  XR.built = true;
+}
+
+/* [[text|colour]] in a callout line: a key value painted in its own colour (level or direction). */
+const HL = (text, colour) => `[[${text}|${colour}]]`;
+/* Callout sub line: numbers (with their unit) in bright mono, the "·" separators dimmed, words stay muted. */
+const NUM_RE = /(?<![A-Za-z\d,.])(\d[\d.,]*(?:\s?(?:%|[KMGT]?B\/s|[KMGT]?B|dBm|°C|h\d*|d))?)/g;
+function richSub(el, str) {
+  el.replaceChildren();
+  String(str || '').split(/(\s·\s)/).forEach(part => {
+    if (part === ' · ') { xel('tspan', { class: 'cdot' }, el).textContent = ' · '; return }
+    part.split(/\[\[(.+?)\|(.+?)\]\]/).forEach((t, j, arr) => {
+      if (j % 3 === 2) return; // colour slot, used with the text before it
+      if (j % 3 === 1) { xel('tspan', { class: 'cv', style: `fill:${arr[j + 1]}` }, el).textContent = t; return }
+      t.split(NUM_RE).forEach((u, i) => { if (u) xel('tspan', i % 2 ? { class: 'cv' } : {}, el).textContent = u });
+    });
+  });
+}
+/* Mini chart strip at the bottom of a callout: sparkline(s) for history, a segmented meter for a percentage. */
+function drawViz(c, v, col) {
+  const g = c.viz, w = c.vw, h = 8; g.replaceChildren();
+  if (!v) return;
+  if (v.meter != null) {
+    const n = 24, gap = 2, cw = (w - (n - 1) * gap) / n, on = Math.round(Math.min(Math.max(v.meter, 0), 100) / 100 * n);
+    for (let i = 0; i < n; i++) xel('rect', { x: i * (cw + gap), y: 2, width: cw, height: h - 3, rx: 1, fill: i < on ? col : 'var(--line)', opacity: i < on ? .35 + .65 * (i + 1) / n : .7 }, g);
+    return;
+  }
+  const series = (v.spark || []).filter(a => a.length > 1);
+  if (!series.length) { xel('path', { d: `M0 ${h} H${w}`, stroke: 'var(--line)', 'stroke-dasharray': '2 3' }, g); return }
+  const max = v.max || Math.max(1, ...series.flat());
+  series.forEach((a, k) => {
+    const pts = a.slice(-40), step = w / (pts.length - 1), cl = (v.colors || [])[k] || col;
+    const d = pts.map((y, i) => `${i ? 'L' : 'M'}${(i * step).toFixed(1)} ${(h - Math.min(y / max, 1) * h).toFixed(1)}`).join('');
+    if (k === 0) xel('path', { d: `${d}L${w} ${h}L0 ${h}Z`, fill: cl, opacity: .14 }, g);
+    xel('path', { d, fill: 'none', stroke: cl, 'stroke-width': 1.3, 'stroke-linejoin': 'round', opacity: .9 }, g);
+  });
+}
+
+function xrUpdate(s) {
+  if (!XR.built || XR.cores.length !== Math.max(1, s.cores || 0) || XR.kind !== machineKindOf(s)) xrBuild(s);
+  XR.S = s;
+  const set = (e, a) => { for (const k in a) e.setAttribute(k, a[k]) };
+  // CPU
+  const cl = levelOf('cpu', s) || 'ok', cc = XC(cl);
+  set(XR.die, { stroke: cc }); set(XR.glow, { fill: cc });
+  XR.cores.forEach(r => r.setAttribute('fill', cc));
+  XR.chipT.textContent = s.chip || '';
+  // RAM (status = macOS memory pressure)
+  const rk = s.pressure ? 'pressure' : 'swap', rl = levelOf(rk, s) || 'ok', rc = XC(rl);
+  XR.ramDies.forEach(d => d.setAttribute('stroke', rc));
+  const rp = Math.min(s.ram.percent, 100) / 25;
+  XR.ramCells.forEach((c, i) => {
+    const f = Math.max(0, Math.min(1, rp - i));
+    set(c, { y: 181 - i * 17 + 14 * (1 - f), height: 14 * f, fill: rc, opacity: .75 });
+  });
+  // swap
+  const swl = levelOf('swap', s) || 'ok', swOn = s.swap && s.swap.used > 1073741824;
+  set(XR.swapPath, { stroke: swOn ? XC(swl) : '#3a4048' });
+  // SSD
+  const d = s.disk;
+  if (d) {
+    const dl = levelOf('disk', s) || 'ok', sl = levelOf('smart', s), dc = XC(sl === 'bad' ? 'bad' : dl);
+    XR.nand.forEach(r => r.setAttribute('stroke', dc));
+    set(XR.ssdFill, { width: 98 * Math.min(d.percent, 100) / 100, fill: dc, opacity: .75 });
+  }
+  // network
+  const n = s.net, w = n?.wifi;
+  const wl = !n ? 'ok' : n.kind === 'Offline' ? 'bad' : w ? worst(s, ['rssi', 'snr', 'link'])[1] : 'ok', wc = XC(wl);
+  XR.arcs.forEach(a => a.setAttribute('stroke', wc)); XR.ant.setAttribute('stroke', wc);
+  XR.arcN = !w ? 0 : Math.min(3, w.bars);
+  const dash = n?.kind === 'Ethernet' ? 'none' : '2 5';
+  XR.pDown.setAttribute('stroke-dasharray', dash); XR.pUp.setAttribute('stroke-dasharray', dash);
+  // battery
+  const b = s.battery;
+  const bc = XC(b ? (levelOf('batt', s) || 'ok') : 'ok'), bp = b ? Math.min(b.percent, 100) / 10 : 0;
+  XR.batCells.forEach((c, i) => set(c, { width: 18.2 * Math.max(0, Math.min(1, bp - i)), fill: bc }));
+  set(XR.batBody, { stroke: bc }); set(XR.batNub, { fill: bc });
+  XR.bolt.setAttribute('opacity', b?.charging ? 1 : 0);
+  // callouts
+  const setCo = (c, l, title, big, sub, sub2 = '', viz = null) => {
+    const col = XC(l === 'info' ? 'ok' : l);
+    c.ti.textContent = title; c.big.textContent = big; richSub(c.sub, sub); richSub(c.sub2, sub2);
+    drawViz(c, viz, col); c.br.setAttribute('stroke', col);
+    c.lv.textContent = LV[l] || ''; c.lv.setAttribute('fill', col);
+    for (const e of [c.st, c.bar, c.dot]) e && e.setAttribute('fill', col);
+    c.line && c.line.setAttribute('stroke', col);
+    c.box.setAttribute('stroke', l === 'ok' ? 'var(--line)' : col);
+    c.big.setAttribute('fill', col);
+  };
+  const lc = k => XC(levelOf(k, s) || 'ok');
+  setCo(XR.co.cpu, worst(s, ['cpu', 'load'])[1], 'CPU', pct(s.cpu.total),
+    `${s.chip || ''}${s.chip ? ' · ' : ''}${s.cores} nhân` + (s.load ? ` · hàng chờ ${HL(nVi(s.load[0] / s.cores, 2), lc('load'))}` : ''),
+    `ứng dụng ${HL(pct(s.cpu.user), 'var(--x-acc)')} · macOS ${HL(pct(s.cpu.system), 'var(--x-up)')}`, { spark: [s.cpu.history || []], max: 100 });
+  setCo(XR.co.ram, rl, 'RAM', pct(s.ram.percent),
+    `đã dùng ${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}`,
+    `nén ${HL(fmtG(s.ram.parts[2]), lc('compressed'))}` + (swOn ? ` · swap ${HL(fmtG(s.swap.used), lc('swap'))}` : ''), { meter: s.ram.percent });
+  if (d) setCo(XR.co.ssd, worst(s, ['disk', 'smart'])[1], 'SSD', `${fmtB(d.free)} trống`,
+    `đã dùng ${HL(pct(d.percent), lc('disk'))}` + (d.smart ? ` · SMART ${HL(d.smart === 'Verified' ? 'tốt' : d.smart, lc('smart'))}` : ''),
+    `đọc ${HL(fmtR(d.read), 'var(--x-up)')} · ghi ${HL(fmtR(d.write), 'var(--x-acc)')}`, { meter: d.percent });
+  setCo(XR.co.net, wl, n?.kind === 'Ethernet' ? 'Ethernet' : 'Wi-Fi',
+    !n ? '–' : n.kind === 'Offline' ? 'Mất mạng' : w ? `${w.rssi} dBm` : n.kind === 'Ethernet' ? 'Cắm dây' : n.kind,
+    n ? `↓ ${HL(fmtR(n.rx), 'var(--x-ok)')}  ↑ ${HL(fmtR(n.tx), 'var(--x-up)')}` : '',
+    n ? (n.addrs.find(a => a.label === 'Wi-Fi' || a.label === 'Ethernet') || n.addrs[0] || {}).ip ? `IP ${(n.addrs.find(a => a.label === 'Wi-Fi' || a.label === 'Ethernet') || n.addrs[0]).ip}` : '' : '',
+    n ? { spark: [n.rxHist || [], n.txHist || []], colors: ['var(--x-ok)', 'var(--x-up)'] } : null);
+  if (b) setCo(XR.co.bat, worst(s, ['batt', 'bhealth', 'btemp'])[1], 'Pin', `${b.percent}%`,
+    M.batt.detail(s).replace(/^(đang sạc|đã đầy|đầy)/, m => HL(m, 'var(--x-ok)')),
+    (b.health != null ? `độ chai còn ${HL(Math.round(b.health) + '%', lc('bhealth'))}` : '') + (b.cycles != null ? ` · ${b.cycles} lần sạc` : ''), { meter: b.percent });
+  XR.co.bat.g.style.display = b && XR.kind === 'laptop' ? '' : 'none';
+  // desktops: the free slot shows which Mac this is
+  XR.co.mac.g.style.display = XR.kind === 'laptop' ? 'none' : '';
+  if (XR.kind !== 'laptop') {
+    const mn = s.machine?.name || KIND_NAME[XR.kind] || 'Mac';
+    setCo(XR.co.mac, 'ok', mn.replace(/\s*\(.*$/, ''), s.uptime ? 'bật ' + upFor(s.uptime) : s.os,
+      mn.match(/\((.*)\)/)?.[1] || s.machine?.model || '',
+      [s.os, s.battery ? `pin ${s.battery.percent}%` : 'không dùng pin'].filter(Boolean).join(' · '));
+    XR.co.mac.lv.textContent = '';
+  }
+
+  // selection outline follows the open card
+  document.querySelectorAll('#xr .xp').forEach(g => g.classList.toggle('sel', PART_CARD[g.dataset.part] === SYS.card));
+  xrLoop();
+}
+const Signal_vi = q => ({ Excellent: 'rất tốt', Good: 'tốt', Fair: 'tạm', Weak: 'yếu', Poor: 'kém' })[q] || q;
+
+/* One animation loop for everything; it stops while the System tab is hidden or the panel is closed. */
+const xrVisible = () => XR.built && document.body.dataset.tab === 'sys' && !document.hidden;
+function xrLoop() { if (!XR.raf && xrVisible()) { XR.last = performance.now(); XR.raf = requestAnimationFrame(xrFrame) } }
+document.addEventListener('visibilitychange', xrLoop);
+const rateSpeed = (bps, lo = 200) => bps < lo ? 0 : Math.min(1, Math.log10(bps / lo) / 4); // 0…1 from ~200 B/s to ~2 MB/s
+
+function xrFrame(now) {
+  XR.raf = 0;
+  if (!xrVisible()) return;
+  const s = XR.S, dt = Math.min(.1, (now - XR.last) / 1000); XR.last = now;
+  const still = reduceMotion.matches; if (!still) XR.t += dt;
+  const t = XR.t, cpu = s.cpu.total;
+
+  // package pulse (faster, brighter with load) + per-core tiles
+  const period = 2.6 - cpu / 50, ph = (t % period) / period;
+  XR.glow.setAttribute('opacity', still ? .12 : ((.12 + cpu / 350) * (1 - ph)).toFixed(3));
+  XR.glow.setAttribute('transform', `translate(294 158) scale(${(1 + ph * .12).toFixed(3)}) translate(-294 -158)`);
+  const loads = s.coreLoads && s.coreLoads.length === XR.cores.length ? s.coreLoads : XR.cores.map(() => cpu);
+  XR.cores.forEach((r, i) => r.setAttribute('opacity', (.14 + .82 * loads[i] / 100 + (still ? 0 : .05 * Math.sin(t * 6 + i))).toFixed(3)));
+
+  // board traces
+  const io = s.disk ? s.disk.read + s.disk.write : 0, n = s.net, nb = n ? n.rx + n.tx : 0;
+  XR.off.ssd -= dt * (3 + 60 * rateSpeed(io, 50000)); XR.off.rf -= dt * (3 + 50 * rateSpeed(nb));
+  XR.trSsd.setAttribute('stroke-dashoffset', XR.off.ssd.toFixed(1)); XR.trRf.setAttribute('stroke-dashoffset', XR.off.rf.toFixed(1));
+
+  // SSD LEDs
+  const blink = (led, bps) => { const sp = rateSpeed(bps, 20000); led.setAttribute('opacity', sp === 0 ? .18 : still ? .9 : (Math.sin(t * (4 + sp * 30)) > 0 ? 1 : .3)) };
+  if (s.disk) { blink(XR.ledR, s.disk.read); blink(XR.ledW, s.disk.write) }
+
+  // Wi-Fi arcs ripple outward
+  XR.arcs.forEach((a, i) => { const on = i < XR.arcN, p = (((t / 1.8) - i * .22) % 1 + 1) % 1;
+    a.setAttribute('opacity', !on ? .12 : still ? .9 : (.35 + .65 * (1 - p)).toFixed(2)) });
+
+  // packets: download dots ride the upper path into the antenna, upload dots the lower path out of it
+  const live = n && n.kind !== 'Offline';
+  const want = bps => live ? (bps < 200 ? 1 : 1 + Math.round(rateSpeed(bps) * 4)) : 0;
+  const sync = (kind, count, color, r) => {
+    const list = XR.pk.filter(p => p.kind === kind);
+    while (list.length < count) { const c = xel('circle', { r, fill: color }, XR.pkLayer); const p = { kind, c, u: Math.random() }; XR.pk.push(p); list.push(p) }
+    while (list.length > count) { const p = list.pop(); p.c.remove(); XR.pk.splice(XR.pk.indexOf(p), 1) }
+  };
+  sync('rx', want(n?.rx), 'var(--x-ok)', 3.4); sync('tx', want(n?.tx), 'var(--x-up)', 3);
+  const Ld = XR.pDown.getTotalLength(), Lu = XR.pUp.getTotalLength();
+  XR.pk.forEach(p => {
+    const bps = p.kind === 'rx' ? n.rx : n.tx, v = .12 + rateSpeed(bps) * .9;
+    if (!still) p.u = (p.u + dt * v) % 1;
+    const pt = p.kind === 'rx' ? XR.pDown.getPointAtLength(p.u * Ld) : XR.pUp.getPointAtLength(p.u * Lu);
+    p.c.setAttribute('cx', pt.x.toFixed(1)); p.c.setAttribute('cy', pt.y.toFixed(1));
+    p.c.setAttribute('opacity', (Math.sin(p.u * Math.PI) * .9 + .1).toFixed(2));
+  });
+
+  // swap blocks RAM → SSD
+  const swOn = s.swap && s.swap.used > 1073741824, SL = XR.swapPath.getTotalLength(), swC = XC(levelOf('swap', s) || 'ok');
+  while (XR.sw.length < (swOn ? 3 : 0)) XR.sw.push({ r: xel('rect', { width: 7, height: 7, rx: 1.5 }, XR.swLayer), u: XR.sw.length / 3 });
+  while (XR.sw.length > (swOn ? 3 : 0)) XR.sw.pop().r.remove();
+  XR.sw.forEach(b => { if (!still) b.u = (b.u + dt / 2.2) % 1; const pt = XR.swapPath.getPointAtLength(b.u * SL);
+    b.r.setAttribute('x', (pt.x - 3.5).toFixed(1)); b.r.setAttribute('y', (pt.y - 3.5).toFixed(1)); b.r.setAttribute('fill', swC);
+    b.r.setAttribute('opacity', (Math.sin(b.u * Math.PI) * .85 + .15).toFixed(2)) });
+
+  // battery: gentle breathing while charging
+  XR.batFill.setAttribute('opacity', s.battery?.charging && !still ? (.62 + .2 * Math.sin(t * 2.4)).toFixed(2) : .75);
+
+  XR.raf = requestAnimationFrame(xrFrame);
+}
+
+/* ---------- render ---------- */
+/* The public IP is only fetched on request and kept in memory. It is dropped when the network it was read on
+   changes (interface kind, router or any local address: new Wi-Fi, VPN up/down, cable) or after 15 minutes,
+   so a stale address is never shown. */
+const PUBLIC_IP_TTL = 15 * 60 * 1000;
+const netSig = n => !n ? '' : [n.kind, n.router || '', (n.addrs || []).map(a => a.iface + '=' + a.ip).sort().join(',')].join('|');
+function expirePublicIP(s) {
+  const sig = netSig(s.net);
+  if (SYS.publicIP && (sig !== SYS.publicSig || Date.now() - SYS.publicAt > PUBLIC_IP_TTL)) SYS.publicIP = null;
+  SYS.netSigNow = sig;
+}
+
+window.setStats = s => {
+  SYS.last = s; expirePublicIP(s);
+  $('#mini').hidden = false; $('#navSys').hidden = false;
+  $('#sysHost').textContent = [s.host, s.machine?.name && !s.machine.name.startsWith(s.host) ? s.machine.name : '', s.os, `${s.cores} nhân`, Math.round(s.ram.total / 1073741824) + ' GB RAM', s.uptime && 'đã chạy ' + upFor(s.uptime)].filter(Boolean).join(' · ');
+
+  // CPU
+  const cpu = $('#cCpu'), [cpuK, cpuL] = worst(s, ['cpu', 'load']), cl = levelOf('cpu', s);
+  cpu.dataset.lv = cpuL; pill(cpu.querySelector('[data-pill]'), cpuL, cpuK);
+  const cb = cpu.querySelector('[data-big]'); cb.textContent = pct(s.cpu.total); cb.className = 'big mx ' + cl;
+  spark(cpu.querySelector('.spark'), [[s.cpu.history, LV_COLOR[cl] === LV_COLOR.ok ? 'var(--acc)' : LV_COLOR[cl]]], 100);
+  meter(cpu.querySelector('.meter'), [[s.cpu.user / 100, 'var(--k)', 'Ứng dụng'], [s.cpu.system / 100, 'var(--sys)', 'macOS']]);
+  cpu.querySelector('.legend').innerHTML = `<span><i style="background:var(--k)"></i>Ứng dụng<b>${pct(s.cpu.user)}</b></span><span><i style="background:var(--sys)"></i>macOS<b>${pct(s.cpu.system)}</b></span>`;
+  const ll = levelOf('load', s), ld = cpu.querySelector('[data-load]');
+  ld.hidden = !s.load;
+  if (s.load) ld.innerHTML = `<span class="dot ${ll}" title="${LV[ll]}"></span>Hàng chờ ${s.load.map(v => nVi(v, 2)).join(' · ')} <span style="opacity:.8">(${nVi(s.load[0] / s.cores, 2)} / nhân)</span>${qm}`;
+
+  // Memory
+  const ram = $('#cRam'), [ramK, ramL] = s.pressure ? ['pressure', levelOf('pressure', s)] : worst(s, ['compressed', 'swap']), cpL = levelOf('compressed', s), swL = levelOf('swap', s);
+  const names = ['Ứng dụng', 'Khoá cứng', 'Nén', 'Cache'], cols = ['var(--k)', 'var(--wired)', 'var(--m)', 'var(--s)'];
+  ram.dataset.lv = ramL; pill(ram.querySelector('[data-pill]'), ramL, ramK);
+  ram.querySelector('[data-big]').textContent = pct(s.ram.percent);
+  ram.querySelector('[data-note]').innerHTML = `Đã dùng ${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}` +
+    (s.pressure ? ` · <button class="mx" data-m="pressure"><span class="dot ${ramL}" title="${LV[ramL]}"></span>Áp lực: ${M.pressure.fmt(s.pressure)}${qm}</button>` : '');
+  meter(ram.querySelector('.meter'), s.ram.segments.map((v, i) => [v, cols[i], names[i]]));
+  ram.querySelector('.legend').innerHTML = names.map((n, i) => i === 2
+    ? `<button class="mx" data-m="compressed"><i style="background:${cols[i]}"></i>${n}<span class="dot ${cpL}" title="${LV[cpL]}"></span><b>${fmtG(s.ram.parts[i])}</b></button>`
+    : `<span><i style="background:${cols[i]}"></i>${n}<b>${fmtG(s.ram.parts[i])}</b></span>`).join('') +
+    (s.swap ? `<button class="mx" data-m="swap"><i style="background:var(--faint)"></i>Swap<span class="dot ${swL}" title="${LV[swL]}"></span><b>${fmtG(s.swap.used)}</b></button>` : '');
+
+  // Network
+  const n = s.net, net = $('#cNet');
+  if (n) {
+    const keys = n.wifi ? ['rssi', 'snr', 'link'] : [];
+    let [netK, netL] = keys.length ? worst(s, keys) : ['traffic', 'ok'];
+    if (n.kind === 'Offline') { netK = 'traffic'; netL = 'bad' }
+    net.dataset.lv = netL; pill(net.querySelector('[data-pill]'), netL, netK);
+    net.querySelector('[data-kind]').textContent = n.kind === 'Offline' ? 'Mất mạng' : `· ${n.kind}`;
+    net.querySelector('[data-rx]').textContent = fmtR(n.rx); net.querySelector('[data-tx]').textContent = fmtR(n.tx);
+    spark(net.querySelector('.spark'), [[n.rxHist, 'var(--acc)'], [n.txHist, 'var(--m)']]);
+    const w = n.wifi, rl = levelOf('rssi', s);
+    net.querySelector('[data-tiles]').innerHTML = w
+      ? tile('rssi', s, 'Cường độ sóng', `${wifiIcon(w.bars, LV_COLOR[rl])}${w.rssi} dBm`) +
+        tile('snr', s, 'Sóng / nhiễu', `${w.rssi - w.noise} dB`) +
+        tile('link', s, 'Tốc độ kết nối', `${Math.round(w.tx)} Mbps`, `${w.band} · kênh ${w.channel}`)
+      : '';
+    net.querySelector('[data-tiles]').hidden = !w;
+    const pub = SYS.publicIP ? kvRow('IP công khai', SYS.publicIP, 'publicip')
+      : `<div><button class="lb mx" data-m="publicip">IP công khai${qm}</button><button class="btn sm" id="pubBtn"${SYS.publicBusy ? ' disabled' : ''}><svg class="i"><use href="#i-search"/></svg>${SYS.publicBusy ? 'Đang tra…' : 'Tra cứu'}</button><span class="hint"></span></div>`;
+    const keyOf = a => a.label === 'Tailscale' ? 'tailscale' : a.label === 'Wi-Fi' || a.label === 'Ethernet' ? 'ip' : 'vpn';
+    net.querySelector('[data-kv]').innerHTML =
+      n.addrs.map(a => kvRow(a.label === 'Wi-Fi' || a.label === 'Ethernet' ? `IP (${a.label})` : a.label, a.ip, keyOf(a))).join('') +
+      (n.router ? kvRow('Router', n.router, 'router') : '') +
+      (n.dns.length ? kvRow('DNS', n.dns.join(', '), 'dns') : '') + pub;
+    const b = $('#pubBtn'); if (b) b.onclick = e => { e.stopPropagation(); SYS.publicBusy = true; b.disabled = true; b.lastChild.textContent = 'Đang tra…';
+      window.webkit?.messageHandlers?.sys?.postMessage('publicIP') };
+  }
+
+  // Disk
+  const d = s.disk, disk = $('#cDisk');
+  if (d) {
+    const [dk, dL] = worst(s, ['disk', 'smart']), du = levelOf('disk', s);
+    disk.dataset.lv = dL; pill(disk.querySelector('[data-pill]'), dL, dk);
+    disk.querySelector('[data-name]').textContent = d.name;
+    const db = disk.querySelector('[data-big]'); db.textContent = pct(d.percent); db.className = 'big mx ' + du;
+    disk.querySelector('[data-note]').textContent = `Còn trống ${fmtB(d.free)} / ${fmtB(d.total)}`;
+    meter(disk.querySelector('.meter'), [[d.percent / 100, du === 'ok' ? 'var(--acc)' : LV_COLOR[du], `Đã dùng ${fmtB(d.total - d.free)}`]]);
+    disk.querySelector('[data-tiles]').innerHTML =
+      tile('disk', s, 'Còn trống', fmtB(d.free)) +
+      (d.smart ? tile('smart', s, 'Sức khoẻ SMART', esc(SMART_VI[d.smart] || d.smart)) : '');
+    disk.querySelector('[data-rd]').textContent = fmtR(d.read); disk.querySelector('[data-wr]').textContent = fmtR(d.write);
+    spark(disk.querySelector('.spark'), [[d.readHist, 'var(--k)'], [d.writeHist, 'var(--sys)']]);
+  }
+
+  // Battery
+  const b = s.battery, bat = $('#cBat');
+  if (b) {
+    const [bk, bL] = worst(s, ['batt', 'bhealth', 'btemp']), bl = levelOf('batt', s);
+    bat.dataset.lv = bL; pill(bat.querySelector('[data-pill]'), bL, bk);
+    const bb = bat.querySelector('[data-big]'); bb.textContent = b.percent + '%'; bb.className = 'big mx ' + bl;
+    bat.querySelector('[data-note]').textContent = M.batt.detail(s);
+    meter(bat.querySelector('.meter'), [[b.percent / 100, bl === 'ok' ? 'var(--acc)' : LV_COLOR[bl]]]);
+    bat.querySelector('[data-tiles]').innerHTML =
+      (b.health != null ? tile('bhealth', s, 'Độ bền', Math.round(b.health) + '%') : '') +
+      (b.cycles != null ? `<button class="tile" data-m="bhealth"><small><span class="dot info"></span>Số lần sạc${qm}</small><b>${b.cycles}</b><em class="info" style="color:var(--mute)">lần sạc</em></button>` : '') +
+      (b.temp != null ? tile('btemp', s, 'Nhiệt độ', nVi(b.temp, 1) + ' °C') : '');
+  }
+
+  // Overall status in the header: counts of metrics needing attention.
+  const keys = ['cpu', 'load', s.pressure ? 'pressure' : 'swap', 'rssi', 'snr', 'link', 'disk', 'smart', 'batt', 'bhealth', 'btemp'];
+  const lv = keys.map(k => [k, levelOf(k, s)]).filter(([, l]) => l);
+  const bads = lv.filter(([, l]) => l === 'bad'), warns = lv.filter(([, l]) => l === 'warn');
+  const all = $('#sysAll'); all.hidden = false;
+  if (bads.length) pill(all, 'bad', bads[0][0], `${bads.length} mục nguy hiểm`);
+  else if (warns.length) pill(all, 'warn', warns[0][0], `${warns.length} mục cần chú ý`);
+  else pill(all, 'ok', 'cpu', 'Mọi chỉ số bình thường');
+
+  // Sidebar summary (same 3 colours)
+  const mini = (id, key, p, label) => { const l0 = levelOf(key, s), l = !l0 || l0 === 'info' ? 'ok' : l0, v = $('#' + id);
+    v.textContent = label ?? pct(p); v.className = 'mini-v ' + l;
+    meter($('#' + id + 'Bar'), [[p / 100, l === 'ok' ? 'var(--acc)' : LV_COLOR[l]]]) };
+  mini('miniCpu', 'cpu', s.cpu.total); mini('miniRam', s.pressure ? 'pressure' : 'swap', s.ram.percent);
+  if (d) mini('miniDisk', 'disk', d.percent, fmtB(d.free) + ' trống'); else $('#miniDisk').textContent = '–';
+  const nl = n?.wifi ? worst(s, ['rssi', 'snr', 'link'])[1] : n?.kind === 'Offline' ? 'bad' : 'ok';
+  $('#miniNet').innerHTML = n ? `<span class="dot ${nl}"></span>↓ ${esc(fmtR(n.rx))}  ↑ ${esc(fmtR(n.tx))}` : '–';
+
+  xrUpdate(s);
+
+  // Keep an open explanation live.
+  if (SYS.open) {
+    const anchor = SYS.anchor?.isConnected ? SYS.anchor : document.querySelector(`#sys [data-m="${SYS.open}"]`);
+    if (anchor) openTip(SYS.open, anchor); else closeTip();
+  }
+};
+window.setPublicIP = ip => { SYS.publicBusy = false; SYS.publicIP = ip || null; SYS.publicAt = Date.now(); SYS.publicSig = SYS.netSigNow; if (!ip) toast('Không kết nối được dịch vụ tra IP. Thử lại sau.'); if (SYS.last) setStats(SYS.last) };
+$('#mini').onclick = () => { location.hash = '#system'; setTab('sys') };
+
+/* ================= custom dropdown (custom-dropdown) =================
+   Each <select class="sel|zsel"> is wrapped: the select stays in the DOM, hidden, and keeps .value and change events
+   so every existing handler works; a combobox button + listbox draw it. The time-zone select, rendered later inside
+   result rows, is wrapped as it appears. */
+let ddOpen = null;
+const fold = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
+function ddEnhance(sel) {
+  if (sel.closest('.dd')) return;
+  const wrap = document.createElement('span'); wrap.className = 'dd' + (sel.classList.contains('zsel') ? ' sm' : '');
+  sel.before(wrap); wrap.appendChild(sel);
+  const id = 'dd' + Math.random().toString(36).slice(2, 8);
+  const lab = sel.getAttribute('aria-label') || sel.closest('label')?.firstChild?.textContent.trim() || '';
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'dd-btn';
+  btn.setAttribute('role', 'combobox'); btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', id);
+  btn.innerHTML = '<span></span><svg class="i"><use href="#i-expand"/></svg>';
+  wrap.appendChild(btn);
+  sel._ddPaint = () => { const o = sel.selectedOptions[0]; btn.firstChild.textContent = o ? o.textContent : ''; btn.setAttribute('aria-label', (lab ? lab + ': ' : '') + btn.firstChild.textContent) };
+  sel._ddPaint();
+  btn.onclick = () => ddOpen?.btn === btn ? ddClose(true) : ddShow(sel, btn, id);
+  btn.onkeydown = e => {
+    if (ddOpen?.btn === btn) return ddKey(e);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); ddShow(sel, btn, id) }
+  };
+}
+function ddShow(sel, btn, id) {
+  ddClose();
+  const ul = document.createElement('ul');
+  ul.className = 'dd-list'; ul.id = id; ul.setAttribute('role', 'listbox'); ul.setAttribute('aria-label', btn.getAttribute('aria-label') || '');
+  [...sel.options].forEach((o, i) => {
+    const li = document.createElement('li');
+    li.id = `${id}-${i}`; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', o.selected);
+    li.innerHTML = '<svg class="i"><use href="#i-check"/></svg>'; li.append(o.textContent);
+    li.onmousedown = e => e.preventDefault(); li.onclick = () => ddPick(i); li.onmousemove = () => ddAct(i);
+    ul.appendChild(li);
+  });
+  document.body.appendChild(ul);
+  const r = btn.getBoundingClientRect(); ul.style.minWidth = r.width + 'px';
+  let top = r.bottom + 4; const h = ul.offsetHeight; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 4);
+  ul.style.top = top + 'px'; ul.style.left = Math.max(8, Math.min(r.left, innerWidth - ul.offsetWidth - 8)) + 'px';
+  ddOpen = { sel, btn, ul, act: 0, typed: '', tt: 0 };
+  btn.setAttribute('aria-expanded', 'true'); ddAct(Math.max(0, sel.selectedIndex));
+}
+function ddAct(i) {
+  const d = ddOpen; if (!d) return;
+  d.act = Math.max(0, Math.min(i, d.sel.options.length - 1));
+  [...d.ul.children].forEach((li, k) => li.classList.toggle('act', k === d.act));
+  const li = d.ul.children[d.act]; d.btn.setAttribute('aria-activedescendant', li.id); li.scrollIntoView({ block: 'nearest' });
+}
+function ddPick(i) {
+  const { sel } = ddOpen; ddClose(true);
+  if (sel.selectedIndex !== i) { sel.selectedIndex = i; sel._ddPaint(); sel.dispatchEvent(new Event('change', { bubbles: true })) }
+}
+function ddClose(focus) {
+  if (!ddOpen) return;
+  const d = ddOpen; ddOpen = null; d.ul.remove();
+  d.btn.setAttribute('aria-expanded', 'false'); d.btn.removeAttribute('aria-activedescendant');
+  if (focus) d.btn.focus();
+}
+function ddKey(e) {
+  const d = ddOpen, n = d.sel.options.length;
+  switch (e.key) {
+    case 'ArrowDown': ddAct(d.act + 1); break;
+    case 'ArrowUp': ddAct(d.act - 1); break;
+    case 'Home': ddAct(0); break;
+    case 'End': ddAct(n - 1); break;
+    case 'Enter': case ' ': ddPick(d.act); break;
+    case 'Escape': ddClose(true); break;
+    case 'Tab': ddClose(); return;
+    default:
+      if (e.key.length !== 1 || e.metaKey || e.ctrlKey) return;
+      clearTimeout(d.tt); d.typed += fold(e.key); d.tt = setTimeout(() => { if (ddOpen) ddOpen.typed = '' }, 700);
+      { const k = [...d.sel.options].findIndex(o => fold(o.textContent).startsWith(d.typed)); if (k >= 0) ddAct(k) }
+  }
+  e.preventDefault();
+}
+document.addEventListener('mousedown', e => { if (ddOpen && !e.target.closest('.dd-list') && !ddOpen.btn.contains(e.target)) ddClose() });
+$('#content').addEventListener('scroll', () => ddClose(), { passive: true });
+document.querySelectorAll('select.sel, select.zsel').forEach(ddEnhance);
+new MutationObserver(ms => { for (const m of ms) for (const nd of m.addedNodes) if (nd.nodeType === 1 && nd.querySelector?.('select.zsel')) nd.querySelectorAll('select.zsel').forEach(ddEnhance) })
+  .observe($('#content'), { childList: true, subtree: true });
+
+/* init */
+const prefilled = !LS.get('dt.t', ''); tIn.value = LS.get('dt.t', '') || Math.floor(Date.now() / 1000);
+$('#bIn').value = LS.get('dt.batch', '');
+jin.value = LS.get('dt.json', LS.get('dt.input', '').trim().startsWith('{') ? LS.get('dt.input', '') : '');
+fillNow(D);
+const now = new Date(); S[0].value = now.getFullYear(); S[1].value = pad(now.getMonth() + 1); S[2].value = pad(now.getDate());
+tick(true); t2d(); if (prefilled) LS.set('dt.t', ''); d2t(); se(); batch(); jvalidate();
+b64(); urlc(); genUuid(); genOid(); genSec();
+J.tab = J.tab === 'viewer' ? 'viewer' : 'text';
+$('#json').dataset.jt = J.tab;
+document.querySelectorAll('.jtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.jt === J.tab));
+document.querySelectorAll('.dd > select').forEach(x => x._ddPaint());
+{ const t = tabFromHash() || LS.get('dt.tab', 'ts'); setTab(t === 'sys' && !window.webkit?.messageHandlers?.sys ? 'ts' : t) }
+</script>
+</body>
+</html>
