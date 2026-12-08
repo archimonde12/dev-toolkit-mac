@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Khảo sát giao diện: đề xuất sửa để duyệt</title>
+<!--
+  MẪU TRANG KHẢO SÁT (quy tắc consult-before-changing). Cách dùng:
+  1. Chép file này vào dự án, vd. design-review/2026-12-01-settings.html (ảnh chụp để cạnh, vd. design-review/shots/).
+  2. Chỉ sửa khối <script id="report" type="application/json"> bên dưới. Không sửa phần còn lại.
+  3. Mỗi mục: id (F1, F2…), where (trang · vùng), file (đường dẫn:dòng), rule (id quy tắc), rule_text (câu quy tắc),
+     strength ("must" | "should" | "bug"), basis ("rule" | "design-md" | "opinion"; mục ý kiến tối đa 5),
+     problem (đang sai gì, lời thường), proposal (sẽ sửa thế nào), effort ("nhỏ" | "vừa" | "lớn"),
+     before / after: { "img": "shots/f1-before.png" } hoặc { "html": "<button>…</button>", "css": "…" } hoặc { "text": "…" }.
+     Ngoài items: "not_checked": ["Trang Bảo mật: cần đăng nhập", …] — phần chưa kiểm được và vì sao (để [] nếu kiểm đủ).
+     "coverage": BẮT BUỘC, một dòng cho MỌI quy tắc [cố định] và [bắt buộc] trong RULES.md (kể cả quy tắc tưởng không liên quan):
+       { "rule": "entry-form-in-dialog", "status": "pass" | "fail" | "unchecked" | "n/a", "items": ["F3"], "note": "…" }
+       pass = đã đối chiếu, không lệch; fail = có lệch, "items" trỏ tới mục tương ứng (mọi fail phải có mục);
+       unchecked = chưa kiểm được, "note" nói vì sao; n/a = phạm vi không có thứ quy tắc nói tới, "note" nói vì sao.
+       Bảng này để lộ ra chỗ chưa kiểm, không để lặng lẽ bỏ sót một quy tắc bắt buộc.
+  4. Mở bằng trình duyệt. Người dùng chọn Duyệt / Bỏ / Cần bàn, ghi chú, rồi bấm "Chép kết quả" và dán lại cho Claude.
+  Chữ trong trang theo đúng quy tắc của skill: một ngôn ngữ, màu mang nghĩa (cam = chờ, đỏ chỉ cho lỗi), không dùng màu làm dấu hiệu duy nhất.
+-->
+<style>
+  :root { --ink: #111; --ink-2: #5c5c5c; --line: #d9d9d9; --wash: #f4f4f4; --warn: #8f5300; --warn-soft: #fdeccd; --good: #1b7a3a; --good-soft: #e3f3e8; --bad: #b3261e; --r: 10px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: #fff; font: 400 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 120px; }
+  h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+  .lead { margin: 6px 0 0; color: var(--ink-2); max-width: 75ch; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink-2); }
+  .meta b { color: var(--ink); }
+  .how { margin: 20px 0 0; padding: 12px 16px; background: var(--wash); border-radius: var(--r); font-size: 14px; }
+  .how ol { margin: 4px 0 0; padding-left: 20px; }
+  .filters { display: flex; gap: 8px; margin: 24px 0 12px; flex-wrap: wrap; }
+  .filters button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .item { border: 1px solid var(--line); border-radius: var(--r); margin: 0 0 20px; overflow: hidden; }
+  .item.d-approve { border-color: var(--good); }
+  .item.d-discuss { border-color: var(--warn); }
+  .ihead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 14px 16px 10px; }
+  .ihead h2 { margin: 0; font-size: 17px; }
+  .fid { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .badge { font-size: 12px; font-weight: 600; border-radius: 4px; padding: 1px 7px; border: 1px solid var(--line); }
+  .badge.must { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .badge.bug { color: var(--bad); border-color: var(--bad); }
+  .badge.basis { font-weight: 500; color: var(--ink-2); }
+  .badge.basis.opinion { border-style: dashed; }
+  .where { font-size: 13px; color: var(--ink-2); }
+  .where code { font-size: 12px; background: var(--wash); padding: 1px 5px; border-radius: 4px; }
+  .rule { margin: 0 16px; padding: 8px 12px; border-left: 3px solid var(--ink); font-size: 14px; }
+  .rule code { font-size: 12px; color: var(--ink-2); }
+  .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 14px 16px; }
+  .side h3 { margin: 0 0 6px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .side.now h3 { color: var(--ink-2); }
+  .side p { margin: 8px 0 0; font-size: 14px; }
+  .vis { border: 1px solid var(--line); border-radius: 8px; background: var(--wash); min-height: 120px; display: grid; place-items: center; overflow: hidden; }
+  .vis img { display: block; max-width: 100%; height: auto; }
+  .vis iframe { width: 100%; height: 180px; border: 0; background: #fff; }
+  .vis .txt { padding: 16px; font-size: 14px; color: var(--ink-2); white-space: pre-line; }
+  .decide { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-top: 1px solid var(--line); background: #fafafa; }
+  .seg { display: inline-flex; border: 1px solid var(--ink); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-left: 1px solid var(--ink); background: #fff; padding: 6px 14px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .seg button:first-child { border-left: 0; }
+  .seg button[aria-checked="true"].approve { background: var(--good-soft); color: var(--good); font-weight: 700; }
+  .seg button[aria-checked="true"].skip { background: var(--ink); color: #fff; font-weight: 700; }
+  .seg button[aria-checked="true"].discuss { background: var(--warn-soft); color: var(--warn); font-weight: 700; }
+  .effort { font-size: 13px; color: var(--ink-2); }
+  .note { flex: 1 1 260px; min-height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; resize: vertical; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--ink); }
+  .bar .in { max-width: 1180px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+  .count { font-size: 14px; }
+  .count .pend { color: var(--warn); background: var(--warn-soft); border-radius: 999px; padding: 2px 9px; font-weight: 700; }
+  .copy { margin-left: auto; border: 0; background: var(--ink); color: #fff; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; }
+  .copied { font-size: 13px; color: var(--good); }
+  .cov { margin: 28px 0 0; }
+  .cov h2 { margin: 0 0 4px; font-size: 18px; }
+  .cov .sum { margin: 0 0 10px; font-size: 14px; color: var(--ink-2); }
+  .cov table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .cov th, .cov td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  .cov th { font-size: 13px; color: var(--ink-2); font-weight: 600; }
+  .cov code { font-size: 12px; }
+  .st { white-space: nowrap; font-weight: 600; }
+  .st.pass { color: var(--good); }
+  .st.fail { color: var(--bad); }
+  .st.unchecked { color: var(--warn); }
+  .st.na { color: var(--ink-2); font-weight: 500; }
+  @media (max-width: 760px) { .cmp { grid-template-columns: 1fr; } .copy { margin-left: 0; } }
+</style>
+</head>
+<body>
+<!-- ===== DỮ LIỆU: Claude chỉ sửa khối này ===== -->
+<script id="report" type="application/json">
+{
+  "id": "devtools-popover-motion-2026-12-08",
+  "title": "Chuyển động trong popover Dev Tools",
+  "site": "Dev Tools (menu bar, macOS)",
+  "scope": "Mọi kiểu chuyển: mở/đóng panel, đổi nhóm trên rail, đổi trang, tab con, chế độ JSON, dropdown, bong bóng và thẻ ở Máy, tab AI (NOW), toast. Hướng chuyển động: SaaS · precise · 0 hiệu ứng biểu cảm · không nảy · dịch chuyển ≤ 8 px · vào 150–200 ms, ra 100 ms.",
+  "date": "08/12/2026",
+  "not_checked": [
+    "Mở/đóng popover (NSPopover) và tab AI (web view NOW) là phần native: chỉ đọc code Swift, chưa quay lại màn hình app thật",
+    "Đo animation trong trình duyệt của Claude ở 880×600 với file index.html; không có cầu nối app nên tab Máy, Clip, AI chỉ ép bằng setTab, sơ đồ Máy chưa có số liệu",
+    "Đổi bề rộng cột (F1) bằng transition grid/width cần thử trong WKWebView thật",
+    "lint-ui báo 7 lỗi ngoài phạm vi chuyển động (select ẩn sau .dd, bộ chuyển dán…), chưa soát; lint-motion không đọc được file HTML nên không dùng làm chứng cứ",
+    "Không kiểm 390 px: panel cố định 880×600"
+  ],
+  "coverage": [
+    {
+      "rule": "attention-is-warm",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "contrast-aa",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "green-means-done",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "home-link-distinct",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "not-color-alone",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "red-means-danger",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "control-placement",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "custom-dropdown",
+      "status": "unchecked",
+      "note": "lint-ui báo <select> gốc ở 6 chỗ (dòng 700–1477); có vẻ là select ẩn sau .dd, ngoài phạm vi chuyển động"
+    },
+    {
+      "rule": "focus-return",
+      "status": "unchecked",
+      "note": "Đọc thấy ddClose(focus) trả focus; chưa bấm thử trong app thật"
+    },
+    {
+      "rule": "gesture-has-alternative",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "keyboard-reachable",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "touch-target-size",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "visible-focus",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "icon-use",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "real-brand-logos",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "clear-breadcrumb",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "current-item",
+      "status": "fail",
+      "items": [
+        "F10"
+      ]
+    },
+    {
+      "rule": "headings-in-order",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "key-control-prominent",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "sidebar-app-nav",
+      "status": "pass",
+      "note": "Rail icon hẹp bên trái, hợp với panel 880 px"
+    },
+    {
+      "rule": "example-placeholder",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "one-ui-language",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "aligned-form-grid",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "char-limit-counter",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "form-errors",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "form-submit",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "input-types",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "paste-and-autofill",
+      "status": "unchecked",
+      "note": "lint-ui báo chặn dán ở dòng 2333; có vẻ là bộ chuyển dán sang đúng công cụ, ngoài phạm vi chuyển động"
+    },
+    {
+      "rule": "required-mark-warm",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "confirm-changes",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "delete-on-item",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "unsaved-changes-guard",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "list-tools",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "analytics-order",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "entry-form-in-dialog",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "home-says-what-next",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "separate-staff-login",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "tab-own-content",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "clear-page-regions",
+      "status": "fail",
+      "items": [
+        "F1"
+      ],
+      "note": "Khu vực rõ; chỉ lệch phần hiệu ứng sidebar-collapse đi kèm"
+    },
+    {
+      "rule": "content-earns-space",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "equal-height-cards",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "reflow-320",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "same-content-same-look",
+      "status": "fail",
+      "items": [
+        "F2",
+        "F3"
+      ]
+    },
+    {
+      "rule": "allow-zoom",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "alt-text-for-meaning",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "illustration-beside-text",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "illustration-plays-once",
+      "status": "fail",
+      "items": [
+        "F9"
+      ]
+    },
+    {
+      "rule": "no-fake-numbers",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "page-banner-always",
+      "status": "unchecked",
+      "note": "ngoài phạm vi chuyển động, chưa soát"
+    },
+    {
+      "rule": "brand-before-build",
+      "status": "n/a",
+      "note": "Đã có logo, bảng màu"
+    },
+    {
+      "rule": "consult-before-changing",
+      "status": "pass",
+      "note": "Chế độ tư vấn: chưa sửa code"
+    },
+    {
+      "rule": "mock-options-on-reject",
+      "status": "n/a",
+      "note": "Chưa có góp ý chê"
+    },
+    {
+      "rule": "remove-exactly-what-asked",
+      "status": "n/a",
+      "note": "Không có yêu cầu bỏ"
+    },
+    {
+      "rule": "report-feedback-to-library",
+      "status": "n/a",
+      "note": "Chưa có lời sửa quy tắc"
+    }
+  ],
+  "items": [
+    {
+      "id": "F1",
+      "where": "Rail trái · đổi nhóm Dev ↔ AI / Máy / Clip",
+      "file": "devtools/index.html:57",
+      "rule": "clear-page-regions",
+      "rule_text": "Trang chia khu vực rõ: logo, menu (chia nhóm, thu gọn được), đầu trang, nội dung; kèm hiệu ứng sidebar-collapse.",
+      "strength": "should",
+      "basis": "opinion",
+      "effort": "vừa",
+      "problem": "Cột “Lập trình” (148 px) bật/tắt bằng display trong 1 frame. Đo được: mép trái nội dung nhảy từ 204 px về 56 px ngay lập tức khi sang Máy, và nhảy ngược khi quay lại Dev. Mắt mất chỗ đang nhìn, trông như cả cửa sổ bị vẽ lại.",
+      "proposal": "Cột phụ luôn nằm trong lưới, đổi bề rộng 148 ↔ 0 px trong 200 ms (ease standard), chữ trong cột mờ đi 100 ms trước khi co. Nội dung trang mới hiện dần theo F2. Hiệu ứng sidebar-collapse (● cho SaaS). Cần thử trong WKWebView thật vì đây là đổi layout, không phải transform.",
+      "before": {
+        "html": "<div class='w'><div class='r'><i><\/i><i><\/i><i><\/i><\/div><div class='s'><b><\/b><b><\/b><b><\/b><b><\/b><\/div><div class='c'><div><\/div><div><\/div><div><\/div><div><\/div><\/div><span class='h'>Rê chuột vào khung: chuyển từ nhóm Dev sang Máy<\/span><\/div>",
+        "css": "body{margin:0;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.h{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:11px;color:#565F6B}\n.w{position:relative;height:180px;display:grid;grid-template-columns:28px auto 1fr;cursor:pointer}\n.r{background:#1C1F24}.r i{display:block;width:16px;height:16px;margin:8px 6px;border-radius:4px;background:#FFFFFF1F}\n.s{background:#fff;border-right:1px solid #DADDE2;width:80px;padding:8px 6px;overflow:hidden;white-space:nowrap}\n.s b{display:block;height:10px;margin:0 0 6px;border-radius:3px;background:#ECEEF1}\n.c{padding:10px}.c div{height:14px;margin:0 0 8px;border-radius:4px;background:#fff;box-shadow:0 0 0 1px #DADDE2}\n.c div:first-child{width:60%;height:20px}\n.w:hover .s{display:none}"
+      },
+      "after": {
+        "html": "<div class='w'><div class='r'><i><\/i><i><\/i><i><\/i><\/div><div class='s'><b><\/b><b><\/b><b><\/b><b><\/b><\/div><div class='c'><div><\/div><div><\/div><div><\/div><div><\/div><\/div><span class='h'>Rê chuột vào khung: chuyển từ nhóm Dev sang Máy<\/span><\/div>",
+        "css": "body{margin:0;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.h{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:11px;color:#565F6B}\n.w{position:relative;height:180px;display:grid;grid-template-columns:28px auto 1fr;cursor:pointer}\n.r{background:#1C1F24}.r i{display:block;width:16px;height:16px;margin:8px 6px;border-radius:4px;background:#FFFFFF1F}\n.s{background:#fff;border-right:1px solid #DADDE2;width:80px;padding:8px 6px;overflow:hidden;white-space:nowrap}\n.s b{display:block;height:10px;margin:0 0 6px;border-radius:3px;background:#ECEEF1}\n.c{padding:10px}.c div{height:14px;margin:0 0 8px;border-radius:4px;background:#fff;box-shadow:0 0 0 1px #DADDE2}\n.c div:first-child{width:60%;height:20px}\n.s{transition:width .2s cubic-bezier(.2,0,0,1),padding .2s cubic-bezier(.2,0,0,1)}\n.s b{transition:opacity .1s}\n.w:hover .s{width:0;padding:8px 0}.w:hover .s b{opacity:0}\n.w:hover .c{animation:in .18s cubic-bezier(.05,.7,.1,1)}@keyframes in{from{opacity:0}}"
+      }
+    },
+    {
+      "id": "F2",
+      "where": "Mọi trang · đổi Thời gian / JSON / Mã hoá / Tạo mã / Máy / Clip",
+      "file": "devtools/index.html:341",
+      "rule": "same-content-same-look",
+      "rule_text": "Nội dung cùng loại cùng một cách trên mọi trang; đổi một trang thì đổi hết.",
+      "strength": "must",
+      "basis": "rule",
+      "effort": "nhỏ",
+      "problem": "Đổi trang không có một nhịp chung. Đo được: Thời gian → JSON không có chuyển động nào; JSON → Tạo mã chỉ các thẻ mờ dần 160 ms (vì cardFade chạy lại khi trang hiện) còn tiêu đề, số lớn hiện ngay; sang Máy, Clip thì không gì cả. Cùng một thao tác mà mỗi trang một kiểu, và các trang có bố cục giống nhau dễ không nhận ra đã đổi.",
+      "proposal": "Một nhịp duy nhất cho mọi lần đổi trang: cả .view đang hiện mờ dần 0 → 1 trong 180 ms (ease enter), không trượt (các trang ngang hàng, không có trước/sau). Thẻ không tự fade lại khi đổi trang, cardFade chỉ dùng khi đổi tab con. Không có pha “mờ ra” để người dùng bàn phím không phải chờ. Hiệu ứng page-crossfade.",
+      "before": {
+        "html": "<div class='w'><div class='pg'><div class='hd'><\/div><div class='cd'><\/div><\/div><span class='h'>Rê chuột: đổi Thời gian → JSON. Số lớn nhảy ngay, chỉ thẻ mờ dần<\/span><\/div>",
+        "css": "body{margin:0;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.h{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:11px;color:#565F6B}\n.w{position:relative;height:180px;padding:10px 12px;cursor:pointer}\n.hd{font:600 20px ui-monospace,Menlo;margin:0 0 8px}.hd:after{content:'1796723029'}\n.w:hover .hd:after{content:'{ \"a\": 1 }'}\n.cd{height:80px;border-radius:8px;background:#fff;box-shadow:0 0 0 1px #DADDE2}\n.w:hover .cd{animation:in .16s ease-out}@keyframes in{from{opacity:0}}"
+      },
+      "after": {
+        "html": "<div class='w'><div class='pg'><div class='hd'><\/div><div class='cd'><\/div><\/div><span class='h'>Rê chuột: đổi Thời gian → JSON. Cả trang hiện dần một nhịp<\/span><\/div>",
+        "css": "body{margin:0;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.h{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:11px;color:#565F6B}\n.w{position:relative;height:180px;padding:10px 12px;cursor:pointer}\n.hd{font:600 20px ui-monospace,Menlo;margin:0 0 8px}.hd:after{content:'1796723029'}\n.w:hover .hd:after{content:'{ \"a\": 1 }'}\n.cd{height:80px;border-radius:8px;background:#fff;box-shadow:0 0 0 1px #DADDE2}\n.w:hover .pg{animation:in .18s cubic-bezier(.05,.7,.1,1)}@keyframes in{from{opacity:0}}"
+      }
+    },
+    {
+      "id": "F3",
+      "where": "JSON · Dạng cây / Văn bản / So sánh; các nút .seg",
+      "file": "devtools/index.html:497",
+      "rule": "same-content-same-look",
+      "rule_text": "Nội dung cùng loại cùng một cách trên mọi trang; đổi một trang thì đổi hết.",
+      "strength": "must",
+      "basis": "rule",
+      "effort": "nhỏ",
+      "problem": "Tab con ở Mã hoá, Tạo mã, Thời gian có nền trắng trượt sang mục mới (220 ms) và thẻ mờ dần. Nhóm Dạng cây / Văn bản / So sánh trông y hệt nhưng nền trắng nhảy ngay, nội dung đổi trong 1 frame (đo được: không có animation nào). Hai điều khiển giống nhau phản hồi khác nhau.",
+      "proposal": "Cho .jtabs dùng chung lớp .ind trượt như .subtabs (cùng 220 ms, cùng easing), vùng nội dung theo chế độ mờ dần 160 ms như cardFade. Nhóm nút .seg (bật/tắt nhỏ) cũng dùng nền trượt nếu có từ 3 lựa chọn trở lên.",
+      "before": {
+        "html": "<div class='w'><div class='t'><i class='ind'><\/i><span>Dạng cây<\/span><span>Văn bản<\/span><span>So sánh<\/span><\/div><div class='b'><\/div><span class='h'>Rê chuột: chọn “Văn bản” trong JSON<\/span><\/div>",
+        "css": "body{margin:0;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.h{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:11px;color:#565F6B}\n.w{position:relative;height:180px;padding:24px 16px;cursor:pointer}\n.t{position:relative;display:inline-flex;gap:2px;padding:3px;border-radius:8px;background:#1A1D2112}\n.t span{position:relative;z-index:1;padding:3px 14px;border-radius:6px;color:#565F6B}\n.ind{position:absolute;top:3px;left:3px;width:74px;height:24px;border-radius:6px;background:#fff;box-shadow:0 1px 2px #0000002e}\n.w:hover .ind{left:79px;width:62px}\n.b{margin-top:14px;height:60px;border-radius:8px;background:#fff;box-shadow:0 0 0 1px #DADDE2}\n"
+      },
+      "after": {
+        "html": "<div class='w'><div class='t'><i class='ind'><\/i><span>Dạng cây<\/span><span>Văn bản<\/span><span>So sánh<\/span><\/div><div class='b'><\/div><span class='h'>Rê chuột: chọn “Văn bản” trong JSON<\/span><\/div>",
+        "css": "body{margin:0;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.h{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:11px;color:#565F6B}\n.w{position:relative;height:180px;padding:24px 16px;cursor:pointer}\n.t{position:relative;display:inline-flex;gap:2px;padding:3px;border-radius:8px;background:#1A1D2112}\n.t span{position:relative;z-index:1;padding:3px 14px;border-radius:6px;color:#565F6B}\n.ind{position:absolute;top:3px;left:3px;width:74px;height:24px;border-radius:6px;background:#fff;box-shadow:0 1px 2px #0000002e}\n.w:hover .ind{left:79px;width:62px}\n.b{margin-top:14px;height:60px;border-radius:8px;background:#fff;box-shadow:0 0 0 1px #DADDE2}\n.ind{transition:left .22s cubic-bezier(.2,0,0,1),width .22s cubic-bezier(.2,0,0,1)}.w:hover .b{animation:in .16s cubic-bezier(.05,.7,.1,1)}@keyframes in{from{opacity:0}}"
+      }
+    },
+    {
+      "id": "F4",
+      "where": "Dropdown tự vẽ, bong bóng chi tiết ở Máy, thẻ chi tiết ở Máy",
+      "file": "devtools/index.html:333",
+      "rule": "popover-origin-scale",
+      "rule_text": "Hiệu ứng popover-origin-scale: nở ra từ nút mở, ra nhanh hơn vào.",
+      "strength": "should",
+      "basis": "opinion",
+      "effort": "vừa",
+      "problem": "Lúc mở có hiệu ứng (dropdown nở 140 ms, bong bóng trượt 140 ms, thẻ Máy trồi 180 ms) nhưng lúc đóng biến mất trong 1 frame (hidden / remove / display:none). Mở mềm rồi tắt cụt làm cảm giác giật, nhất là khi bấm từ phần này sang phần khác trên sơ đồ Máy: thẻ cũ biến, thẻ mới trồi.",
+      "proposal": "Thêm pha ra ngắn: mờ + thu về .97 trong 100 ms (ease exit), xong mới ẩn hẳn. Thẻ Máy khi đổi phần: thẻ cũ mờ 100 ms, thẻ mới vào như cũ. Focus vẫn trả về nút mở ngay khi bắt đầu đóng, không chờ animation.",
+      "before": {
+        "html": "<div class='w'><span class='btn'>Giờ địa phương ▾<\/span><div class='l'><div>Giờ địa phương<\/div><div>UTC<\/div><div>Tokyo<\/div><\/div><span class='h'>Rê vào để mở, rời ra để đóng: để ý lúc đóng<\/span><\/div>",
+        "css": "body{margin:0;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.h{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:11px;color:#565F6B}\n.w{position:relative;height:180px;padding:16px;cursor:pointer}\n.btn{display:inline-block;padding:5px 10px;border:1px solid #DADDE2;border-radius:8px;background:#fff}\n.l{position:absolute;top:46px;left:16px;width:150px;padding:4px;border-radius:10px;background:#fff;border:1px solid #DADDE2;\nbox-shadow:0 12px 32px -8px #0000004d;transform-origin:top left;opacity:0;transform:scale(.97);visibility:hidden}\n.l div{padding:5px 8px;border-radius:6px}.l div:first-child{background:#F3F5F7}\n.w:hover .l{opacity:1;transform:none;visibility:visible}\n.w:hover .l{transition:opacity .14s cubic-bezier(.2,0,0,1),transform .14s cubic-bezier(.2,0,0,1)}"
+      },
+      "after": {
+        "html": "<div class='w'><span class='btn'>Giờ địa phương ▾<\/span><div class='l'><div>Giờ địa phương<\/div><div>UTC<\/div><div>Tokyo<\/div><\/div><span class='h'>Rê vào để mở, rời ra để đóng: để ý lúc đóng<\/span><\/div>",
+        "css": "body{margin:0;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.h{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:11px;color:#565F6B}\n.w{position:relative;height:180px;padding:16px;cursor:pointer}\n.btn{display:inline-block;padding:5px 10px;border:1px solid #DADDE2;border-radius:8px;background:#fff}\n.l{position:absolute;top:46px;left:16px;width:150px;padding:4px;border-radius:10px;background:#fff;border:1px solid #DADDE2;\nbox-shadow:0 12px 32px -8px #0000004d;transform-origin:top left;opacity:0;transform:scale(.97);visibility:hidden}\n.l div{padding:5px 8px;border-radius:6px}.l div:first-child{background:#F3F5F7}\n.w:hover .l{opacity:1;transform:none;visibility:visible}\n.l{transition:opacity .1s cubic-bezier(.3,0,.8,.15),transform .1s cubic-bezier(.3,0,.8,.15),visibility 0s .1s}.w:hover .l{transition:opacity .14s cubic-bezier(.2,0,0,1),transform .14s cubic-bezier(.2,0,0,1),visibility 0s}"
+      }
+    },
+    {
+      "id": "F5",
+      "where": "Toàn bộ CSS chuyển động",
+      "file": "devtools/index.html:64",
+      "rule": "motion-tokens",
+      "rule_text": "Mọi duration, easing lấy từ một bộ token; vào dùng ease enter, ra dùng ease exit và nhanh hơn vào.",
+      "strength": "should",
+      "basis": "opinion",
+      "effort": "nhỏ",
+      "problem": "Có 9 thời lượng khác nhau (.1, .12, .14, .15, .16, .18, .2, .22, .4 s) và 4 kiểu easing (ease, ease-out, ease-in-out, cubic-bezier(.2,0,0,1)), đôi khi trong cùng một thao tác: bấm tab con thì nền trượt 220 ms bezier, chữ đổi màu 200 ms ease, thẻ mờ 160 ms ease-out. Ba nhịp lệch nhau nên không đọc thành một chuyển động.",
+      "proposal": "Khai biến trong :root: --dur-xs .1s (bấm, hover), --dur-sm .15s (tooltip, đổi màu), --dur-md .2s (dropdown, tab, thẻ, trang); --ease-std cubic-bezier(.2,0,0,1), --ease-in cubic-bezier(.05,.7,.1,1), --ease-out cubic-bezier(.3,0,.8,.15). Thay mọi số lẻ bằng biến. Các chuyển động trong một thao tác dùng cùng thời lượng. Thanh .meter đổi từ animate width sang transform: scaleX (đỡ vẽ lại layout mỗi giây).",
+      "before": {
+        "text": ".nav a .15s · bong bóng .12s · tipIn .14s ease-out · .btn .1s bezier · ddIn .14s · tab .22s bezier + chữ .2s ease · cardFade .16s · cardIn .18s · toast .18s ease · meter width .4s ease"
+      },
+      "after": {
+        "text": "--dur-xs 100ms: nút bấm, hover\n--dur-sm 150ms: bong bóng tên, đổi màu\n--dur-md 200ms: dropdown, tab, thẻ, đổi trang\nVào: --ease-in · Ra: --ease-out (nhanh hơn vào) · Đổi tại chỗ: --ease-std"
+      }
+    },
+    {
+      "id": "F6",
+      "where": "Máy · sơ đồ; rail · bong bóng tên; Máy · cuộn tới thẻ",
+      "file": "devtools/index.html:3054",
+      "rule": "reduced-motion",
+      "rule_text": "Reduced motion là bắt buộc: chuyển động do tương tác và chuyển động tự chạy phải tắt được (foundations/04, WCAG 2.3.3).",
+      "strength": "bug",
+      "basis": "rule",
+      "effort": "nhỏ",
+      "problem": "Bật Giảm chuyển động trong macOS vẫn còn ba chỗ chạy: (1) vạch đường mạch SSD và Wi-Fi trên sơ đồ vẫn chạy vì XR.off trừ theo dt, không xét still (dòng 3054); (2) scrollIntoView({behavior:'smooth'}) khi mở thẻ (dòng 2697) không xét cài đặt; (3) luật tắt ở dòng 581 dùng * nên không áp vào ::after, bong bóng tên trên rail vẫn trượt.",
+      "proposal": "(1) Chỉ trừ XR.off khi !still. (2) behavior: reduceMotion.matches ? 'auto' : 'smooth'. (3) Thêm *::before, *::after vào luật ở dòng 581.",
+      "before": {
+        "text": "Giảm chuyển động = bật\n• đường mạch vẫn chạy\n• cuộn tới thẻ vẫn trượt\n• bong bóng tên vẫn trượt 4 px"
+      },
+      "after": {
+        "text": "Giảm chuyển động = bật\n• đường mạch đứng yên, độ sáng vẫn theo tải\n• cuộn tới thẻ ngay\n• bong bóng tên hiện ngay"
+      }
+    },
+    {
+      "id": "F7",
+      "where": "Tab AI (NOW) · mở và rời tab",
+      "file": "devtools/macos/DevTools.swift:213",
+      "rule": "loading-feedback",
+      "rule_text": "Bấm là phản hồi ngay; tải quá 300 ms mới hiện trạng thái chờ, giữ ≥ 300 ms.",
+      "strength": "should",
+      "basis": "rule",
+      "effort": "vừa",
+      "problem": "Mỗi lần vào tab AI: chữ “Đang mở NOW…” hiện ngay (index.html:1401), rồi web view NOW được bỏ ẩn ngay khi mới bắt đầu tải (isHidden = false trước khi trang xong). View này không vẽ nền, nên chữ chờ lộ qua rồi cả bảng NOW đập vào trong 1 frame. Rời tab thì view biến mất tức thì. Hai lần nhảy cho một thao tác.",
+      "proposal": "Swift: giữ view NOW alphaValue = 0 tới khi chính nó báo didFinish, rồi tăng lên 1 trong 0,18 s bằng NSAnimationContext (bỏ animation khi NSWorkspace.shared.accessibilityDisplayShouldReduceMotion). Trang: chỉ hiện “Đang mở NOW…” nếu sau 300 ms view vẫn chưa lên. Rời tab: mờ ra 0,1 s rồi mới ẩn.",
+      "before": {
+        "html": "<div class='w'><div class='m'>Đang mở NOW…<\/div><div class='n'><div><\/div><div><\/div><div><\/div><div><\/div><\/div><span class='h' style='z-index:2'>Rê chuột: bấm tab AI<\/span><\/div>",
+        "css": "body{margin:0;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.h{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:11px;color:#565F6B}\n.w{position:relative;height:180px;cursor:pointer}\n.m{position:absolute;inset:0;display:grid;place-items:center;color:#565F6B}\n.n{position:absolute;inset:0;padding:12px;background:#fff;opacity:0}\n.n div{height:16px;margin:0 0 8px;border-radius:4px;background:#ECEEF1}.n div:first-child{width:50%;height:22px;background:#0B7A8330}\n.w:hover .n{animation:show 1.2s steps(1,end) forwards}@keyframes show{0%{opacity:0}40%,100%{opacity:1}}"
+      },
+      "after": {
+        "html": "<div class='w'><div class='m'>Đang mở NOW…<\/div><div class='n'><div><\/div><div><\/div><div><\/div><div><\/div><\/div><span class='h' style='z-index:2'>Rê chuột: bấm tab AI<\/span><\/div>",
+        "css": "body{margin:0;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.h{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:11px;color:#565F6B}\n.w{position:relative;height:180px;cursor:pointer}\n.m{position:absolute;inset:0;display:grid;place-items:center;color:#565F6B}\n.n{position:absolute;inset:0;padding:12px;background:#fff;opacity:0}\n.n div{height:16px;margin:0 0 8px;border-radius:4px;background:#ECEEF1}.n div:first-child{width:50%;height:22px;background:#0B7A8330}\n.w:hover .n{animation:show 1.2s forwards}@keyframes show{0%,40%{opacity:0}55%,100%{opacity:1}}.m{opacity:0}.w:hover .m{animation:wait 1.2s forwards}@keyframes wait{0%,100%{opacity:0}}"
+      }
+    },
+    {
+      "id": "F8",
+      "where": "Popover · mở / đóng từ icon menu bar",
+      "file": "devtools/macos/DevTools.swift:167",
+      "rule": "popover-origin-scale",
+      "rule_text": "Hiệu ứng popover-origin-scale: popover nở ra từ thứ mở nó, cho biết nó đến từ đâu.",
+      "strength": "should",
+      "basis": "opinion",
+      "effort": "nhỏ",
+      "problem": "popover.animates = false nên panel 880×600 bật ra và tắt cụt. Các app menu bar của macOS mặc định có nhịp mờ ngắn từ icon, nên panel này trông khác hệ thống. Chưa rõ tắt có chủ ý không (commit không ghi lý do); có thể để tránh web view nháy trắng lúc mở.",
+      "proposal": "Thử bật lại popover.animates = true (macOS tự lo hướng, thời lượng và Giảm chuyển động). Nếu web view nháy trắng hay trễ khi mở thì giữ tắt và ghi một dòng comment lý do. Mục này cần bàn trước khi làm.",
+      "before": {
+        "text": "Bấm icon → panel hiện đủ trong 1 frame\nBấm ra ngoài → panel mất trong 1 frame"
+      },
+      "after": {
+        "text": "Bấm icon → panel mờ hiện từ icon (nhịp chuẩn của macOS)\nBấm ra ngoài → mờ tắt nhanh hơn lúc mở"
+      }
+    },
+    {
+      "id": "F9",
+      "where": "Máy · chấm nền của sơ đồ",
+      "file": "devtools/index.html:269",
+      "rule": "illustration-plays-once",
+      "rule_text": "Animation minh hoạ chạy một lần, dừng ở khung cuối, chỉ giữ chuyển động nghỉ rất nhẹ.",
+      "strength": "must",
+      "basis": "rule",
+      "effort": "nhỏ",
+      "problem": "Các chấm trang trí nền sơ đồ (xBgDot) nhấp nháy mãi, chu kỳ 3,2 s, không mang số liệu gì. Phần còn lại của sơ đồ (đèn SSD, gói tin, sóng Wi-Fi) chạy theo số liệu thật nên được phép chạy liên tục; chỉ chấm nền là trang trí.",
+      "proposal": "Chấm nền đứng yên ở độ mờ .35, hoặc chạy một chu kỳ khi mở tab rồi dừng.",
+      "before": {
+        "text": "Chấm nền: nhấp nháy 0,2 ↔ 0,6 mãi mãi, lệch pha nhau"
+      },
+      "after": {
+        "text": "Chấm nền: hiện một lần rồi đứng yên ở 0,35\nĐèn, gói tin, sóng Wi-Fi: giữ nguyên vì là số liệu sống"
+      }
+    },
+    {
+      "id": "F10",
+      "where": "Cột Lập trình · mục đang chọn",
+      "file": "devtools/index.html:62",
+      "rule": "current-item",
+      "rule_text": "Mỗi trang đánh dấu đúng một mục menu đang ở, bằng màu trung tính (nền, chữ đậm hơn), không tô màu nhấn.",
+      "strength": "must",
+      "basis": "rule",
+      "effort": "nhỏ",
+      "problem": "Mục đang chọn ở cột Lập trình tô màu nhấn xanh (--acc, nền --acc-soft), trong khi rail bên cạnh và tab con đánh dấu bằng nền trung tính. Khi chuyển trang, mắt thấy hai kiểu “đang ở đây” khác nhau, và màu nhấn vốn dành cho thứ bấm được.",
+      "proposal": "Đổi sang nền trung tính (--chip hoặc --hover) + chữ đậm 600 màu --ink, icon --ink; giống cách rail và .subtabs đang làm.",
+      "before": {
+        "html": "<a>Thời gian<\/a><a class='on'>JSON<\/a><a>Mã hoá<\/a>",
+        "css": "body{margin:0;padding:14px;font:13px -apple-system;background:#fff}a{display:block;padding:7px 10px;border-radius:8px;color:#1A1D21}.on{background:#0B7A8318;color:#0B7A83;font-weight:600}"
+      },
+      "after": {
+        "html": "<a>Thời gian<\/a><a class='on'>JSON<\/a><a>Mã hoá<\/a>",
+        "css": "body{margin:0;padding:14px;font:13px -apple-system;background:#fff}a{display:block;padding:7px 10px;border-radius:8px;color:#1A1D21}.on{background:#ECEEF1;font-weight:600}"
+      }
+    }
+  ]
+}
+</script>
+<!-- ===== HẾT DỮ LIỆU ===== -->
+
+<div class="wrap">
+  <h1 id="title"></h1>
+  <p class="lead">Mỗi mục là một điểm chưa ổn của giao diện hiện tại, kèm đề xuất sửa đặt bên cạnh. Chưa có gì bị sửa: Claude chỉ sửa các mục bạn duyệt.</p>
+  <ul class="meta" id="meta"></ul>
+  <div class="how">
+    <b>Cách duyệt</b>
+    <ol>
+      <li>Xem từng mục: bên trái là hiện tại, bên phải là đề xuất.</li>
+      <li>Chọn <b>✓ Duyệt</b>, <b>✕ Bỏ</b> hoặc <b>? Cần bàn</b>; ghi chú nếu muốn sửa khác đi.</li>
+      <li>Bấm <b>Chép kết quả</b> ở thanh dưới, dán vào cuộc trò chuyện với Claude.</li>
+    </ol>
+  </div>
+  <div class="filters" role="group" aria-label="Lọc mục">
+    <button type="button" data-f="all" aria-pressed="true">Tất cả</button>
+    <button type="button" data-f="open" aria-pressed="false">Chưa quyết</button>
+    <button type="button" data-f="must" aria-pressed="false">Bắt buộc và lỗi</button>
+  </div>
+  <div id="items"></div>
+</div>
+
+<div class="bar" role="region" aria-label="Kết quả duyệt">
+  <div class="in">
+    <span class="count" id="count" role="status"></span>
+    <span class="copied" id="copied" role="status"></span>
+    <button type="button" class="copy" id="copy">Chép kết quả</button>
+  </div>
+</div>
+
+<script>
+const R = JSON.parse(document.getElementById("report").textContent);
+const KEY = "consult:" + R.id;
+const STRENGTH = { must: "Bắt buộc", should: "Nên", bug: "Lỗi" };
+const BASIS = { rule: "Theo quy tắc", "design-md": "Theo DESIGN.md", opinion: "Ý kiến của Claude" };
+const CHOICES = [["approve", "✓", "Duyệt"], ["skip", "✕", "Bỏ"], ["discuss", "?", "Cần bàn"]];
+const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+const state = Object.fromEntries(R.items.map((it) => [it.id, saved[it.id] || { d: "", note: "" }]));
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+let filter = "all";
+
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function vis(v, label) {
+  if (!v) return `<div class="vis"><div class="txt">Không có</div></div>`;
+  // lint-ui-allow image-dimensions ảnh chụp do Claude điền, không biết trước kích thước; khung .vis đã giữ chỗ (min-height)
+  if (v.img) return `<div class="vis"><img src="${esc(v.img)}" alt="${esc(label)}"></div>`;
+  if (v.html) {
+    const doc = `<!doctype html><meta charset="utf-8"><style>${v.css || ""}</style>${v.html}`;
+    return `<div class="vis"><iframe sandbox title="${esc(label)}" srcdoc="${esc(doc)}"></iframe></div>`;
+  }
+  return `<div class="vis"><div class="txt">${esc(v.text)}</div></div>`;
+}
+
+document.getElementById("title").textContent = "Khảo sát: " + R.title;
+document.title = "Khảo sát: " + R.title;
+document.getElementById("meta").innerHTML =
+  `<li>Trang: <b>${esc(R.site)}</b></li><li>Phạm vi: <b>${esc(R.scope)}</b></li><li>Ngày: <b>${esc(R.date)}</b></li><li><b>${R.items.length}</b> mục</li>`;
+
+function render() {
+  const box = document.getElementById("items");
+  box.innerHTML = R.items.filter((it) =>
+    filter === "all" || (filter === "open" && !state[it.id].d) || (filter === "must" && it.strength !== "should")
+  ).map((it) => {
+    const s = state[it.id];
+    return `<article class="item ${s.d ? "d-" + s.d : ""}" aria-labelledby="h-${esc(it.id)}">
+      <div class="ihead">
+        <h2 id="h-${esc(it.id)}"><span class="fid">${esc(it.id)}</span> · ${esc(it.where)}</h2>
+        <span class="badge ${esc(it.strength)}">${STRENGTH[it.strength] || esc(it.strength)}</span>
+        ${it.basis ? `<span class="badge basis ${esc(it.basis)}">${BASIS[it.basis] || esc(it.basis)}</span>` : ""}
+        <span class="where"><code>${esc(it.file)}</code></span>
+      </div>
+      <p class="rule">${esc(it.rule_text)} <code>${esc(it.rule)}</code></p>
+      <div class="cmp">
+        <div class="side now"><h3>Hiện tại</h3>${vis(it.before, it.id + " hiện tại")}<p>${esc(it.problem)}</p></div>
+        <div class="side"><h3>Đề xuất</h3>${vis(it.after, it.id + " đề xuất")}<p>${esc(it.proposal)}</p></div>
+      </div>
+      <div class="decide">
+        <div class="seg" role="radiogroup" aria-label="Quyết định cho ${esc(it.id)}">
+          ${CHOICES.map(([k, g, t]) => `<button type="button" role="radio" class="${k}" data-id="${esc(it.id)}" data-d="${k}" aria-checked="${s.d === k}" tabindex="${s.d === k || (!s.d && k === "approve") ? 0 : -1}"><span aria-hidden="true">${g}</span>${t}</button>`).join("")}
+        </div>
+        <span class="effort">Công sửa: ${esc(it.effort)}</span>
+        <textarea class="note" data-id="${esc(it.id)}" rows="1" placeholder="VD: giữ font cũ, chỉ đổi màu" aria-label="Ghi chú cho ${esc(it.id)}">${esc(s.note)}</textarea>
+      </div>
+    </article>`;
+  }).join("") || `<p>Không còn mục nào khớp bộ lọc.</p>`;
+  const cov = R.coverage || [];
+  const ST = { pass: ["✓", "Đạt"], fail: ["✕", "Vi phạm"], unchecked: ["◷", "Chưa kiểm"], "n/a": ["–", "Không áp dụng"] };
+  if (cov.length) {
+    const nOf = (k) => cov.filter((c) => c.status === k).length;
+    box.insertAdjacentHTML("beforeend", `<section class="cov" aria-labelledby="cov-h"><h2 id="cov-h">Quy tắc bắt buộc đã đối chiếu (${cov.length})</h2>
+      <p class="sum">✓ ${nOf("pass")} đạt · ✕ ${nOf("fail")} vi phạm · ◷ ${nOf("unchecked")} chưa kiểm · – ${nOf("n/a")} không áp dụng</p>
+      <table><thead><tr><th scope="col">Quy tắc</th><th scope="col">Kết quả</th><th scope="col">Ghi chú</th></tr></thead><tbody>
+      ${cov.map((c) => { const [g, t] = ST[c.status] || ["?", esc(c.status)]; return `<tr><td><code>${esc(c.rule)}</code></td>
+        <td><span class="st ${c.status === "n/a" ? "na" : esc(c.status)}"><span aria-hidden="true">${g}</span> ${t}${(c.items || []).length ? " · " + c.items.map(esc).join(", ") : ""}</span></td>
+        <td>${esc(c.note || "")}</td></tr>`; }).join("")}
+      </tbody></table></section>`);
+  } else box.insertAdjacentHTML("beforeend", `<section class="how" aria-labelledby="cov-h"><b id="cov-h">Chưa có bảng đối chiếu quy tắc bắt buộc</b><p style="margin:4px 0 0">Báo cáo này chưa cho biết quy tắc bắt buộc nào đã được kiểm. Nhờ Claude điền "coverage" trước khi duyệt.</p></section>`);
+  const nc = R.not_checked || [];
+  if (nc.length) box.insertAdjacentHTML("beforeend", `<section class="how" aria-labelledby="nc-h"><b id="nc-h">Chưa kiểm được</b><ul>${nc.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>`);
+  count();
+}
+
+function count() {
+  const n = (d) => R.items.filter((it) => state[it.id].d === d).length;
+  const open = R.items.length - n("approve") - n("skip") - n("discuss");
+  document.getElementById("count").innerHTML =
+    `${open ? `<span class="pend">◷ ${open} chưa quyết</span> · ` : ""}✓ ${n("approve")} duyệt · ✕ ${n("skip")} bỏ · ? ${n("discuss")} cần bàn`;
+}
+
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-d]");
+  if (b) { const s = state[b.dataset.id]; s.d = s.d === b.dataset.d ? "" : b.dataset.d; save(); render(); document.querySelector(`[data-id="${CSS.escape(b.dataset.id)}"][data-d="${b.dataset.d}"]`)?.focus(); return; }
+  const f = ev.target.closest("[data-f]");
+  if (f) { filter = f.dataset.f; document.querySelectorAll("[data-f]").forEach((x) => x.setAttribute("aria-pressed", x === f)); render(); }
+});
+document.addEventListener("keydown", (ev) => {
+  const b = ev.target.closest?.("[role=radio]");
+  if (!b || !["ArrowRight", "ArrowLeft"].includes(ev.key)) return;
+  ev.preventDefault();
+  const all = [...b.parentElement.children];
+  const n = all[(all.indexOf(b) + (ev.key === "ArrowRight" ? 1 : -1) + all.length) % all.length];
+  n.click();
+});
+document.addEventListener("input", (ev) => {
+  const t = ev.target.closest("textarea[data-id]");
+  if (t) { state[t.dataset.id].note = t.value; save(); }
+});
+document.getElementById("copy").addEventListener("click", async () => {
+  const pick = (d) => R.items.filter((it) => state[it.id].d === d);
+  const line = (it) => it.id + (state[it.id].note ? ` (${state[it.id].note})` : "");
+  const open = R.items.filter((it) => !state[it.id].d);
+  const text = [
+    `Kết quả khảo sát: ${R.title} (${R.id})`,
+    `Duyệt: ${pick("approve").map(line).join("; ") || "không"}`,
+    `Bỏ: ${pick("skip").map(line).join("; ") || "không"}`,
+    `Cần bàn: ${pick("discuss").map(line).join("; ") || "không"}`,
+    open.length ? `Chưa quyết: ${open.map((it) => it.id).join(", ")}` : "",
+  ].filter(Boolean).join("\n");
+  const msg = document.getElementById("copied");
+  try { await navigator.clipboard.writeText(text); msg.textContent = "Đã chép. Dán vào cuộc trò chuyện với Claude."; }
+  catch { msg.textContent = ""; prompt("Chép đoạn này:", text); }
+});
+render();
+</script>
+</body>
+</html>

@@ -164,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         popover.contentSize = web.frame.size
         popover.behavior = .transient
         popover.delegate = self
-        popover.animates = false
+        popover.animates = true   // popover-origin-scale: the system fade out of the menu bar icon, honours Reduce Motion
 
         item = NSStatusBar.system.statusItem(withLength: StatusImage.width(showStats: showStats) + 6)
         if let b = item.button {
@@ -173,6 +173,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             b.action = #selector(clicked(_:))
             b.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
+        // --selftest / --probe-now run as a second copy next to the real app: no second icon in the menu bar.
+        if selfTest || CommandLine.arguments.contains("--probe-now") { item.isVisible = false }
         registerHotKey()
         clipController.start()
         // The Clip tab repaints itself when a new clip arrives; picking a clip closes the panel and hands focus back for the paste.
@@ -210,20 +212,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(false)")
     }
 
+    /// Bumped on every open and close of the NOW view, so a fade that ends late never undoes a newer open or close.
+    var nowGen = 0
+    /// The page's 'open' reply, held until the NOW page has loaded and starts fading in.
+    var nowOpenDone: ((Bool) -> Void)?
+
+    /// The view comes up transparent and fades in once its page has loaded (revealNowView), so the panel never
+    /// shows it half drawn and then snaps.
     func openNowView(_ done: @escaping (Bool) -> Void) {
+        let asked = nowGen
         NowClient.ping { [weak self] up in
-            guard let self, up else { return done(false) }
+            guard let self, up, asked == self.nowGen else { return done(false) }   // closed while pinging
             let v = self.nowWeb ?? self.makeNowWeb()
-            v.load(URLRequest(url: URL(string: "\(NowClient.base)/popover.html")!))
+            self.nowGen += 1
+            let gen = self.nowGen
+            self.nowOpenDone?(false)
+            self.nowOpenDone = done
+            v.alphaValue = 0
             v.isHidden = false
-            done(true)
+            v.load(URLRequest(url: URL(string: "\(NowClient.base)/popover.html")!))
+            // A page that never reports back is shown anyway after 4 s.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+                guard let self, gen == self.nowGen else { return }
+                self.revealNowView()
+            }
         }
     }
 
+    func revealNowView() {
+        guard let v = nowWeb, !v.isHidden, let done = nowOpenDone else { return }
+        nowOpenDone = nil
+        fade(v, to: 1, duration: 0.2) {}
+        done(true)
+    }
+
     func closeNowView() {
+        nowGen += 1   // also cancels an open still pinging or loading
+        nowOpenDone?(false); nowOpenDone = nil
         guard let v = nowWeb, !v.isHidden else { return }
-        v.isHidden = true
-        v.load(URLRequest(url: URL(string: "about:blank")!))
+        let gen = nowGen
+        fade(v, to: 0, duration: 0.1) { [weak self] in
+            guard let self, gen == self.nowGen else { return }
+            v.isHidden = true
+            v.load(URLRequest(url: URL(string: "about:blank")!))
+        }
+    }
+
+    /// Same motion tokens as index.html: enter 0.2 s decelerating, exit 0.1 s accelerating; none with Reduce Motion.
+    func fade(_ v: NSView, to alpha: CGFloat, duration: TimeInterval, then: @escaping () -> Void) {
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        NSAnimationContext.runAnimationGroup({ c in
+            c.duration = still ? 0 : duration
+            c.timingFunction = alpha > 0 ? CAMediaTimingFunction(controlPoints: 0.05, 0.7, 0.1, 1)
+                                         : CAMediaTimingFunction(controlPoints: 0.3, 0, 0.8, 0.15)
+            v.animator().alphaValue = alpha
+        }, completionHandler: then)
     }
 
     func makeNowWeb() -> WKWebView {
@@ -582,6 +625,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
     // `DevTools --selftest`: load the page, round-trip the clipboard bridge, print the result and quit.
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        if w === nowWeb { if w.url?.scheme != "about" { revealNowView() }; return }
         guard w === web else { return }
         loaded = true
         if let t = pendingTab { pendingTab = nil; switchTab(t) }
@@ -622,6 +666,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             }
         }
     }
+    /// A NOW page that fails to load still comes up, showing WebKit's error, rather than leaving the tab blank.
+    func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { if w === nowWeb { revealNowView() } }
+    func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { if w === nowWeb { revealNowView() } }
     /// `DevTools --probe-now [file.png]`: open the NOW tab off-screen, print what the page shows after 5 s,
     /// save a snapshot of the web view, then quit. The panel cannot be captured from a terminal, this can.
     func probeNow(_ w: WKWebView, png: String?) {
