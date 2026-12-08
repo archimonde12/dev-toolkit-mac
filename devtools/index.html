@@ -34,7 +34,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:13.5px/1.5 var(--sans);-webkit-font-smoothing:antialiased;
-  display:grid;grid-template-columns:56px minmax(0,1fr);overflow:hidden}
+  display:grid;grid-template-columns:56px auto minmax(0,1fr);overflow:hidden}
 button,select,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 [hidden]{display:none!important}
@@ -47,11 +47,24 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 .logo{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--acc);color:#fff;font:700 11px var(--mono);letter-spacing:-.05em;margin-bottom:10px}
 @media (prefers-color-scheme:dark){.logo{background:#0B7A83}}
 .nav{display:flex;flex-direction:column;gap:4px}
+/* rail sections: small label above each icon, hairline between sections */
+.ng{display:flex;flex-direction:column;align-items:center;gap:3px}
+.ng[hidden]{display:none}
+.ng+.ng{margin-top:6px;padding-top:9px;border-top:1px solid #FFFFFF24;width:40px}
+.ng-l{font:600 9.5px var(--sans);letter-spacing:.04em;color:var(--rail-ink);line-height:1}
+/* second column: the tools of the Dev group (AI and Máy have one page each, so they get no column) */
+.subnav{display:none;flex-direction:column;gap:2px;width:148px;padding:14px 8px;background:var(--surface);border-right:1px solid var(--line);min-height:0;overflow:auto}
+body[data-grp=dev] .subnav{display:flex}
+.subnav-h{font:600 10.5px var(--sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mute);padding:0 8px 8px}
+.subnav a{display:flex;align-items:center;gap:9px;height:34px;padding:0 10px;border-radius:8px;color:var(--ink);text-decoration:none;font:500 13px var(--sans)}
+.subnav a svg{width:16px;height:16px;flex:none;color:var(--mute)}
+.subnav a:hover{background:var(--chip)}
+.subnav a[aria-current=page]{background:var(--acc-soft, var(--chip));color:var(--acc);font-weight:600}
+.subnav a[aria-current=page] svg{color:var(--acc)}
 .nav a{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;color:var(--rail-ink);text-decoration:none;transition:background .15s,color .15s}
 .nav a svg{width:18px;height:18px}
 .nav a:hover{background:var(--rail-hover);color:#fff}
 .nav a[aria-current=page]{background:var(--rail-on);color:#fff}
-.nav a[aria-current=page]::before{content:"";position:absolute;left:-8px;top:10px;bottom:10px;width:3px;border-radius:2px;background:#fff}
 .nav a:focus-visible{outline-color:#fff}
 /* name bubble on hover / focus */
 .nav a::after{content:attr(aria-label);position:absolute;left:calc(100% + 10px);top:50%;transform:translate(-4px,-50%);padding:4px 9px;border-radius:7px;
@@ -89,6 +102,51 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 @media (prefers-color-scheme:dark){:root{--ok:#5CC487;--warn:#E8A94A;--bad:#FF7A6E;--ok-bg:#5CC4871C;--warn-bg:#E8A94A21;--bad-bg:#FF7A6E1F}}
 #sys{padding:18px 22px 40px}
 body[data-tab=sys] #sys{display:block}
+/* ---------- Clip (clipboard stack, history from the app, RAM only) ----------
+   Two panes that fit the 600 px panel: a compact list (only it scrolls) and the chosen clip in full. */
+body[data-tab=clip] #clip{display:flex}
+#clip{height:100%;flex-direction:column;gap:10px;padding:16px 20px 14px;box-sizing:border-box}
+.clip-head{display:flex;align-items:center;gap:8px}.clip-head .sp{flex:1}
+.clip-head h1{display:flex;align-items:center;gap:8px;margin:0;font-size:18px;font-weight:650;letter-spacing:-.015em}
+.clip-head h1 .i{width:17px;height:17px;color:var(--mute)}
+#clipN{font:600 11.5px var(--mono);color:var(--mute);padding:1px 7px;border-radius:99px;background:var(--rule)}
+#clipWarn:empty{display:none}
+.clip-warn{display:flex;align-items:center;gap:8px;margin-bottom:6px;padding:7px 12px;border-radius:9px;background:var(--warn-bg);font-size:12.5px}
+.clip-warn::before{content:"";width:12px;height:12px;flex:none;background:var(--img-warn) center/contain no-repeat}
+#clipClear.confirm{border-color:var(--err);color:var(--err)}
+.clip-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(240px,300px) minmax(0,1fr);gap:12px}
+.clip-side{min-height:0;display:flex;flex-direction:column;gap:8px}
+.clip-q{width:100%;box-sizing:border-box}
+.clip-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;list-style:none;margin:0;padding:4px;border-radius:11px;background:var(--surface);border:1px solid var(--line)}
+.clip-row{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:16px 22px minmax(0,1fr);gap:8px;align-items:center;padding:6px 8px;border-radius:7px;cursor:pointer}
+.clip-row:hover{background:var(--hover)}
+.clip-row[aria-selected=true]{background:var(--acc-soft)}
+.clip-row:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.clip-row .no{font:600 11px var(--mono);color:var(--faint);text-align:right}
+.clip-row .kd{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:var(--rule);color:var(--mute)}
+.clip-row .kd .i,.clip-pv .kd .i{width:13px;height:13px}
+.kd .sw{width:12px;height:12px;border-radius:3px;box-shadow:inset 0 0 0 1px #0002}
+.clip-row .tx{min-width:0;display:flex;flex-direction:column}
+.clip-row .t1{font:12.5px/1.4 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clip-row .t2{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clip-empty{padding:28px 12px;text-align:center;color:var(--mute);font-size:12.5px}
+.clip-pv{min-height:0;display:flex;flex-direction:column;border-radius:11px;background:var(--surface);border:1px solid var(--line);overflow:hidden}
+.clip-pv-h{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--rule);font-size:12px;color:var(--mute)}
+.clip-pv-h .kd{display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 6px;border-radius:99px;background:var(--rule);color:var(--ink);font-weight:600}
+.clip-pv-h .sp{flex:1}
+.clip-pv pre{flex:1;min-height:0;margin:0;padding:12px 14px;overflow:auto;overscroll-behavior:contain;font:12.5px/1.55 var(--mono);white-space:pre-wrap;word-break:break-word;tab-size:4}
+.clip-pv-a{display:flex;align-items:center;gap:6px;padding:9px 12px;border-top:1px solid var(--rule)}
+.clip-pv-a .sp{flex:1}
+.clip-pv-a kbd,.clip-foot kbd{font:600 10.5px var(--mono);padding:0 4px;border-radius:4px;border:1px solid var(--line);color:var(--mute)}
+.clip-pv-a .keys{font-size:11.5px;color:var(--mute);white-space:nowrap}
+.clip-pv{container-type:inline-size}
+@container (max-width:440px){.clip-pv-a .keys{display:none}}
+.clip-pv-empty{flex:1;display:grid;place-items:center;padding:20px;text-align:center;color:var(--mute);font-size:12.5px}
+.clip-foot{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--mute)}
+.clip-foot .chk{display:flex;align-items:center;gap:6px;color:var(--ink);cursor:pointer}
+.clip-foot .grp{display:flex;align-items:center;gap:6px}
+.clip-foot .sep{width:1px;height:16px;background:var(--line)}
+.clip-foot .help{flex-basis:100%;margin:0}
 .sys-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;color:var(--mute);font-size:12.5px}
 .sys-head h1{margin:0;font-size:18px;font-weight:650;letter-spacing:-.015em;color:var(--ink);display:flex;align-items:center;gap:8px}
 .sys-head h1 .i{width:17px;height:17px;color:var(--mute)}
@@ -283,6 +341,13 @@ kbd{font:12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;b
 .view{display:none}
 body[data-tab=ts] #ts,body[data-tab=enc] #enc,body[data-tab=gen] #gen{display:block}
 body[data-tab=json] #json{display:flex}
+/* NOW tab: the app lays its own web view (now/public/popover.html, served by now/server.js) over this area.
+   An iframe cannot show it: WebKit leaves an http frame inside this file:// page blank. The page here only
+   carries the states shown before that view is up: loading, and server down. */
+body[data-tab=now] #now{display:block;height:100%}
+.now-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:var(--mute)}
+.now-state p{margin:0;max-width:44ch}
+.now-acts{display:flex;gap:8px}
 
 /* ---------- page header, sub-tabs, cards ---------- */
 .phead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 20px 0}
@@ -355,6 +420,44 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .zrow .cpv{all:unset;box-sizing:border-box;grid-column:2 / 4;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;cursor:pointer;border-radius:6px;padding:2px 4px;margin:-2px -4px}
 .zrow .cpv:focus-visible{outline:2px solid var(--acc)}
 .cards > .tool:not(.solo) .row{grid-template-columns:104px minmax(0,1fr) auto;gap:10px}
+.ports{margin-top:14px}
+.ports .card-h{font-size:13px;flex-wrap:wrap}
+.ports .card-h .btn{margin-left:auto}
+.ports-sum{display:flex;gap:6px;flex-wrap:wrap}
+.pv{display:inline-flex;align-items:center;gap:5px;font:600 11.5px var(--sans);padding:1px 8px 1px 6px;border-radius:99px;white-space:nowrap;border:1px solid transparent}
+.pv b{font:700 11px var(--mono);width:12px;text-align:center}
+.pv.keep{background:var(--hover);color:var(--mute);border-color:var(--rule)}
+.pv.review{background:transparent;color:var(--warn);border-color:color-mix(in srgb,var(--warn) 55%,transparent)}
+.pv.close{background:var(--warn-bg);color:var(--warn)}
+.ports-list{list-style:none;margin:0;padding:0;border:1px solid var(--rule);border-radius:var(--r);overflow:hidden;background:var(--surface)}
+.ports-list>li+li{border-top:1px solid var(--rule)}
+.pr{display:grid;grid-template-columns:70px minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:6px 10px 6px 8px}
+.pr .port{font:600 13px var(--mono)}
+.pr-main{all:unset;box-sizing:border-box;min-width:0;cursor:pointer;display:flex;flex-direction:column;padding:2px 4px;border-radius:6px}
+.pr-main:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.pr-main:hover .nm{text-decoration:underline;text-decoration-color:var(--line)}
+.pr-main .nm{font-weight:600;display:flex;align-items:center;gap:6px;min-width:0}
+.pr-main .nm .chev{width:10px;color:var(--faint);transition:transform .15s}
+.pr-main[aria-expanded=true] .chev{transform:rotate(90deg)}
+.pr-main .sub{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr .act{min-width:62px;text-align:right}
+.pr .act .btn.confirm{color:var(--warn);border-color:var(--warn)}
+.pr-d{padding:2px 14px 12px 88px;font-size:12.5px}
+.pr-d dl{display:grid;grid-template-columns:118px minmax(0,1fr);gap:5px 12px;margin:0}
+.pr-d dt{color:var(--mute)}
+.pr-d dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.pr-d ul{margin:0;padding-left:16px}
+.pr-d code{font:12px var(--mono);background:var(--field);padding:1px 5px;border-radius:4px}
+.pr-d .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.ports .none{margin:0 0 8px;color:var(--mute);font-size:13px}
+#portsAll{margin-top:8px}
+@media (prefers-reduced-motion:reduce){.pr-main .nm .chev{transition:none}}
+.rx-pat{display:flex;align-items:center;gap:6px;font:15px var(--mono);color:var(--mute)}
+.rx-pat .inp{flex:1;min-width:0}
+.rx-flags{display:inline-flex;gap:8px;margin-left:6px;font:12.5px var(--mono)}
+.rx-hl{font:12.5px/1.6 var(--mono);white-space:pre-wrap;word-break:break-all;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--field);max-height:180px;overflow:auto}
+.rx-hl mark{background:color-mix(in srgb,var(--acc) 22%,transparent);color:inherit;border-radius:2px;box-shadow:0 -1px 0 var(--acc) inset}
+.rx-hl mark.alt{background:color-mix(in srgb,var(--k) 22%,transparent);box-shadow:0 -1px 0 var(--k) inset}
 .tbl{border:1px solid var(--rule);border-radius:var(--r);overflow:auto;background:var(--field)}
 .tbl table{width:100%;border-collapse:collapse;font:13px var(--mono)}
 .tbl th{text-align:left;font:500 12px var(--sans);color:var(--mute);padding:7px 12px;white-space:nowrap;background:var(--surface)}
@@ -403,6 +506,28 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 #jin{flex:1;min-height:0;border:0;resize:none;padding:12px 14px;font:12.5px/1.6 var(--mono);background:transparent;tab-size:2}
 #jin:focus{outline:none}
 #json[data-jt=text] .vonly,#json[data-jt=viewer] .tonly{display:none!important}
+#json:not([data-jt=diff]) .donly,#json[data-jt=diff] .tonly,#json[data-jt=diff] .vonly{display:none!important}
+.diff{flex:1;min-height:0;display:flex;flex-direction:column}
+.diff-in{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--rule);flex:0 0 42%;min-height:0}
+.diff-in label{display:flex;flex-direction:column;min-height:0;background:var(--surface)}
+.diff-in span{padding:7px 14px 0;font:600 12px var(--sans);color:var(--mute)}
+.diff-in textarea{flex:1;min-height:0;border:0;resize:none;padding:6px 14px 10px;font:12.5px/1.55 var(--mono);background:transparent;color:inherit;tab-size:2}
+/* focus: ring drawn inside the whole pane (an outside outline is clipped by the neighbour pane and the result area) */
+.diff-in textarea:focus{outline:none}
+.diff-in label:focus-within{box-shadow:inset 0 0 0 2px var(--acc)}
+.diff-in label:focus-within span{color:var(--acc)}
+.diff-out{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--rule);padding:10px 14px}
+.diff-sum{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12.5px;color:var(--mute)}
+.diff-out table{width:100%;border-collapse:collapse;font:12.5px var(--mono)}
+.diff-out td{padding:3px 8px;vertical-align:top;border-top:1px solid var(--rule);word-break:break-all}
+.diff-out td.k{white-space:nowrap;width:1%;font-weight:600}
+.diff-out .add{color:var(--ok)}.diff-out .del{color:var(--err)}.diff-out .chg{color:var(--warn)}
+.diff-out td.v{white-space:pre-wrap}
+.diff-out .old{color:var(--mute);text-decoration:line-through}
+.dl{font:12.5px/1.55 var(--mono);white-space:pre-wrap;word-break:break-all;padding:0 6px;border-radius:3px}
+.dl.add{background:color-mix(in srgb,var(--ok) 12%,transparent)}.dl.del{background:color-mix(in srgb,var(--err) 10%,transparent)}
+.dl.same{color:var(--mute)}
+.dl.gap{color:var(--faint);font-family:var(--sans);font-size:12px;padding:2px 6px}
 
 .viewer{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);position:relative}
 #tree{overflow:auto;border-right:1px solid var(--line);font:12.5px var(--mono);padding:6px 0}
@@ -443,8 +568,8 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 @media (max-width:600px){
   body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
   .rail{flex-direction:row;padding:6px 10px;gap:4px;overflow-x:auto}
-  .logo{margin:0 6px 0 0}.nav{flex-direction:row}.rail .sp,.mini{display:none}
-  .nav a::after,.nav a[aria-current=page]::before{display:none}
+  .logo{margin:0 6px 0 0}.nav,.ng{flex-direction:row}.ng-l{display:none}.ng+.ng{margin:0;padding:0 0 0 4px;border-top:0;border-left:1px solid #FFFFFF24;width:auto}body[data-grp=dev] .subnav{display:none}.rail .sp,.mini{display:none}
+  .nav a::after{display:none}
   .cards{grid-template-columns:1fr;padding:12px 12px 20px}.ring{display:none}
   #json{padding:0 12px 12px}
 }
@@ -491,16 +616,26 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <symbol id="i-tree" viewBox="0 0 16 16"><rect x="1.75" y="2" width="5" height="3.5" rx="1"/><rect x="9.25" y="6.25" width="5" height="3.5" rx="1"/><rect x="9.25" y="11" width="5" height="3.5" rx="1"/><path d="M4.25 5.5v7.25h5M4.25 8h5"/></symbol>
   <symbol id="i-text" viewBox="0 0 16 16"><path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h11M2.5 12.5h7"/></symbol>
   <symbol id="i-unlock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.8-1"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 16 16"><path d="M1.5 8.5h3l2-5 3 9 2-4h3"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v2.5H11"/></symbol>
+  <symbol id="i-tron" viewBox="0 0 16 16"><path d="M2 2.5 14 5 8 14.25 2 2.5ZM2 2.5l6.5 5L14 5M8.5 7.5 8 14.25"/></symbol>
+  <symbol id="i-regex" viewBox="0 0 16 16"><path d="M10.5 2v6M8 3.5l5 3M8 6.5l5-3"/><rect x="2.5" y="10" width="3.5" height="3.5" rx=".75"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 16 16"><rect x="3" y="2.75" width="10" height="11.5" rx="1.75"/><path d="M6 2.75V2.5c0-.55.45-1 1-1h2c.55 0 1 .45 1 1v.25M5.75 7h4.5M5.75 9.75h3"/></symbol>
+  <symbol id="i-term" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M4.5 6.25l2 1.75-2 1.75M8.25 10h3.25"/></symbol>
+  <symbol id="i-apps" viewBox="0 0 16 16"><rect x="2.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="2.25" y="9.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="9.25" width="4.5" height="4.5" rx="1"/></symbol>
   <symbol id="i-chip" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.75v2.25M9.5 1.75v2.25M6.5 12v2.25M9.5 12v2.25M1.75 6.5H4M1.75 9.5H4M12 6.5h2.25M12 9.5h2.25"/></symbol>
 </svg>
 <nav class="rail" aria-label="Công cụ">
   <span class="logo" aria-hidden="true">{ }</span>
   <div class="nav">
-    <a href="#timestamp" data-tab="ts" aria-label="Thời gian"><svg class="i"><use href="#i-clock"/></svg></a>
-    <a href="#json" data-tab="json" aria-label="JSON"><svg class="i"><use href="#i-json"/></svg></a>
-    <a href="#encode" data-tab="enc" aria-label="Mã hoá"><svg class="i"><use href="#i-code"/></svg></a>
-    <a href="#generate" data-tab="gen" aria-label="Tạo mã"><svg class="i"><use href="#i-spark"/></svg></a>
-    <a href="#system" data-tab="sys" id="navSys" aria-label="Hệ thống" hidden><svg class="i"><use href="#i-gauge"/></svg></a>
+    <div class="ng"><span class="ng-l" aria-hidden="true">Dev</span>
+      <a href="#dev" data-grp="dev" aria-label="Công cụ lập trình"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg></a></div>
+    <div class="ng" id="ngAi" hidden><span class="ng-l" aria-hidden="true">AI</span>
+      <a href="#now" data-grp="ai" id="navNow" aria-label="AI: dự án và phiên Claude"><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg></a></div>
+    <div class="ng" id="ngSys" hidden><span class="ng-l" aria-hidden="true">Máy</span>
+      <a href="#system" data-grp="sys" id="navSys" aria-label="Máy: hệ thống"><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg></a></div>
+    <div class="ng" id="ngClip" hidden><span class="ng-l" aria-hidden="true">Clip</span>
+      <a href="#clip" data-grp="clip" aria-label="Clipboard: các mục đã chép"><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg></a></div>
   </div>
   <span class="sp"></span>
   <button class="mini" id="mini" hidden aria-label="Mở tab Hệ thống">
@@ -508,6 +643,13 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <span class="mini-i">RAM<span class="mini-v" id="miniRam"></span><span class="meter" id="miniRamBar"></span></span>
     <span class="mini-x"><span id="miniDisk"></span><span id="miniDiskBar"></span><span id="miniNet"></span></span>
   </button>
+</nav>
+<nav class="subnav" id="subnav" aria-label="Công cụ lập trình">
+  <span class="subnav-h">Lập trình</span>
+  <a href="#timestamp" data-tab="ts"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Thời gian</a>
+  <a href="#json" data-tab="json"><svg class="i" aria-hidden="true"><use href="#i-json"/></svg>JSON</a>
+  <a href="#encode" data-tab="enc"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Mã hoá</a>
+  <a href="#generate" data-tab="gen"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Tạo mã</a>
 </nav>
 <div class="content" id="content">
 
@@ -621,6 +763,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div class="jtabs" role="tablist" aria-label="Chế độ xem">
       <button role="tab" data-jt="viewer"><svg class="i" aria-hidden="true"><use href="#i-tree"/></svg>Dạng cây</button>
       <button role="tab" data-jt="text"><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>Văn bản</button>
+      <button role="tab" data-jt="diff"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg>So sánh</button>
     </div>
   </div>
   <div class="jpanel">
@@ -656,6 +799,13 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <div id="tree" tabindex="0" aria-label="Cây JSON"></div>
       <div class="props"><table><thead><tr><th>Tên</th><th>Giá trị</th></tr></thead><tbody id="props"></tbody></table></div>
       <div class="vmsg" id="vmsg" hidden></div>
+    </div>
+    <div class="diff donly">
+      <div class="diff-in">
+        <label><span>Bản cũ</span><textarea id="jdA" spellcheck="false" autocomplete="off" placeholder='VD: {"id": 42, "tags": ["a"]}'></textarea></label>
+        <label><span>Bản mới</span><textarea id="jdB" spellcheck="false" autocomplete="off" placeholder='VD: {"id": 42, "tags": ["a", "b"]}'></textarea></label>
+      </div>
+      <div class="diff-out" id="jdOut" aria-live="polite"></div>
     </div>
     <div class="pathbar vonly">
       <span id="path">.</span>
@@ -708,10 +858,77 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <input class="inp" id="qsIn" style="width:100%" spellcheck="false" autocomplete="off" aria-label="URL hoặc query string" placeholder="VD: https://api.example.com/v1/items?id=42&amp;tag=a%2Cb">
     <div class="result" id="qsOut"></div>
   </section>
+
+  <section class="tool" data-group="tron" data-glabel="TRON" data-gicon="i-tron">
+    <h2><span class="chip"><svg class="i"><use href="#i-tron"/></svg></span>Địa chỉ TRON</h2>
+    <label class="lab" for="trAddr">Địa chỉ dạng base58, hex 41… hoặc 0x…</label>
+    <input class="inp" id="trAddr" style="width:100%" spellcheck="false" autocomplete="off" placeholder="VD: TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7">
+    <div class="result" id="trAddrOut"></div>
+  </section>
+
+  <section class="tool" data-group="tron">
+    <h2><span class="chip"><svg class="i"><use href="#i-swap"/></svg></span>Đổi SUN và TRX</h2>
+    <div class="line">
+      <div class="seg" id="trUnit" role="group" aria-label="Đơn vị của số nhập"><button data-v="trx">Nhập TRX</button><button data-v="sun">Nhập SUN</button></div>
+    </div>
+    <label class="lab" for="trAmt">Số lượng</label>
+    <input class="inp" id="trAmt" style="width:100%" spellcheck="false" autocomplete="off" inputmode="decimal">
+    <p class="help">1 TRX = 1.000.000 SUN. Dấu chấm là phần thập phân; dấu phẩy, dấu cách và gạch dưới được bỏ qua.</p>
+    <div class="result" id="trAmtOut"></div>
+  </section>
+
+  <section class="tool" data-group="regex" data-glabel="Regex" data-gicon="i-regex">
+    <h2><span class="chip"><svg class="i"><use href="#i-regex"/></svg></span>Thử biểu thức chính quy</h2>
+    <label class="lab" for="rxPat">Biểu thức</label>
+    <div class="rx-pat"><span aria-hidden="true">/</span><input class="inp" id="rxPat" spellcheck="false" autocomplete="off" placeholder="VD: (?&lt;user&gt;[\w.]+)@(\w+)\.com"><span aria-hidden="true">/</span>
+      <span class="rx-flags" role="group" aria-label="Cờ">
+        <label class="tog" title="Không phân biệt hoa thường"><input type="checkbox" id="rxI"> i</label>
+        <label class="tog" title="^ và $ khớp đầu và cuối từng dòng"><input type="checkbox" id="rxM"> m</label>
+        <label class="tog" title="Dấu chấm khớp cả xuống dòng"><input type="checkbox" id="rxS"> s</label>
+      </span></div>
+    <label class="lab" for="rxText">Văn bản để thử</label>
+    <textarea class="inp area" id="rxText" spellcheck="false" autocomplete="off" placeholder="VD: an@gmail.com, binh@yahoo.com"></textarea>
+    <label class="lab" for="rxRep">Thay bằng (không bắt buộc)</label>
+    <input class="inp" id="rxRep" style="width:100%" spellcheck="false" autocomplete="off" placeholder="VD: $<user> ở $2">
+    <div class="result" id="rxOut"></div>
+  </section>
   </div>
 </main>
 
 <!-- ================= SYSTEM ================= -->
+<main id="now" class="view">
+  <div class="now-state" id="nowState" role="status">
+    <p id="nowMsg">Đang mở NOW…</p>
+    <div class="now-acts" id="nowActs" hidden>
+      <button type="button" class="btn" id="nowRetry"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Thử lại</button>
+      <button type="button" class="btn" id="nowRestart">Khởi động lại server</button>
+    </div>
+  </div>
+</main>
+
+<main id="clip" class="view page">
+  <div class="clip-head"><h1><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>Clipboard</h1><span id="clipN" title="Số mục đang giữ / tối đa"></span>
+    <span class="sp"></span>
+    <button class="btn sm" id="clipPause" type="button"></button>
+    <button class="btn sm" id="clipClear" type="button"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Xoá hết</button></div>
+  <div id="clipWarn"></div>
+  <div class="clip-body">
+    <div class="clip-side">
+      <input class="inp clip-q" id="clipQ" type="search" placeholder="VD: https, @gmail.com" aria-label="Lọc các mục đã chép" autocomplete="off" spellcheck="false">
+      <ol class="clip-list" id="clipList" role="listbox" aria-label="Các mục đã chép, mới nhất trước"></ol>
+    </div>
+    <section class="clip-pv" id="clipPv" aria-label="Nội dung mục đang chọn"></section>
+  </div>
+  <section class="clip-foot" aria-label="Cài đặt clipboard">
+    <label class="chk"><input type="checkbox" id="clipAuto">Tự dán khi chọn</label>
+    <label class="chk"><input type="checkbox" id="clipLock">Xoá khi khoá máy</label>
+    <span class="sep" aria-hidden="true"></span>
+    <span class="grp">Dịch (<kbd id="clipTrKey"></kbd>) bằng
+      <span class="seg" id="clipEng" role="group" aria-label="Nguồn dịch"><button type="button" data-v="apple">Apple, offline</button><button type="button" data-v="haiku">Claude Haiku</button></span>
+      <button class="btn sm" id="clipKey" type="button"></button></span>
+    <p class="help" id="clipHelp"></p>
+  </section>
+</main>
 <main id="sys" class="view page">
   <div class="sys-head"><h1><svg class="i"><use href="#i-gauge"/></svg>Hệ thống</h1><span id="sysHost"></span><button class="pill" id="sysAll" hidden></button></div>
   <section class="xray" aria-label="Máy Mac của bạn, vẽ từ số đo trực tiếp">
@@ -760,6 +977,12 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <div class="tiles" data-tiles></div>
     </section>
   </div>
+  <section class="card ports" id="ports" aria-label="Cổng đang mở" hidden>
+    <div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Cổng đang mở<span class="ports-sum" id="portsN"></span>
+      <button type="button" class="btn sm" id="portsRefresh"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Làm mới</button></div>
+    <div id="portsOut"></div>
+    <p class="help" id="portsMsg" role="status"></p>
+  </section>
   <div class="tip" id="tip" role="dialog" aria-live="polite" hidden></div>
 </main>
 
@@ -909,13 +1132,302 @@ function parseTs(raw) {
 /* ================= tabs ================= */
 function setTab(t) {
   document.body.dataset.tab = t;
-  document.querySelectorAll('.nav a').forEach(a => a.dataset.tab === t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  const grp = TAB_GRP[t] || 'dev';
+  document.body.dataset.grp = grp;
+  const mark = (a, on) => on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  document.querySelectorAll('.nav a').forEach(a => mark(a, a.dataset.grp === grp));
+  document.querySelectorAll('.subnav a').forEach(a => mark(a, a.dataset.tab === t));
   LS.set('dt.tab', t);
+  if (grp === 'dev') LS.set('dt.devtab', t);
   if (t === 'json' && J.tab === 'viewer') buildViewer();
   $('#content').scrollTop = 0;
   placeInds();
   if (typeof xrLoop === 'function') xrLoop();
+  t === 'now' ? nowWake() : nowSleep();
+  if (t === 'sys') portsLoad();
+  if (t === 'clip') clipFresh();
 }
+
+/* ================= Clip (clipboard stack) =================
+   The history lives in the app's RAM. The page asks for it only while the Clip tab is open and keeps no copy
+   in storage. Clicking a row shows it in full on the right; ↩, double-click, the main button or 1–9 close the panel
+   and paste it into the app you were typing in (copy it only, without Accessibility). "Xoá hết" turns into
+   "Xoá thật?" for 4 s. */
+const clipBridge = () => window.webkit?.messageHandlers?.cliphist;
+let clipState = null, clipArmed = false, clipArmTimer = 0, clipSel = 0, clipSelText = null;  // selection follows the text: the stack shifts when a clip arrives
+const CLIP_ICON = { link: 'i-link', email: 'i-id', number: 'i-hash', code: 'i-code', paragraph: 'i-list', text: 'i-file', color: 'i-file' };
+const clipLines = t => t.split('\n').length;
+const clipWords = t => (t.trim().match(/\S+/g) || []).length;
+function clipKindMark(c) {
+  if (c.k === 'color' && CSS.supports('color', c.text.trim())) return `<span class="sw" style="background:${esc(c.text.trim())}"></span>`;
+  return `<svg class="i" aria-hidden="true"><use href="#${CLIP_ICON[c.k] || 'i-file'}"/></svg>`;
+}
+function clipFirstLine(t) { const l = t.split('\n').find(x => x.trim()) ?? ''; return l.trim().replace(/\s+/g, ' ').slice(0, 160) || '(khoảng trắng)' }
+async function clipLoad() {
+  if (!clipBridge() || document.body.dataset.tab !== 'clip') return;
+  try { clipState = await clipBridge().postMessage('state') } catch { return }
+  clipPaint();
+}
+/* Opening the tab or the panel starts on the newest clip. */
+function clipFresh() { clipSelText = null; $('#clipQ').value = ''; clipLoad() }
+async function clipSend(m) { try { clipState = await clipBridge().postMessage(m) } catch {} clipPaint() }
+/* Rows the filter lets through, each with its index in the stack (n = 1 is the newest). */
+function clipShown() {
+  const q = $('#clipQ').value.trim().toLowerCase();
+  return clipState.items.map((c, i) => ({ ...c, i, n: i + 1 })).filter(c => !q || c.text.toLowerCase().includes(q));
+}
+function clipPaint() {
+  const st = clipState; if (!st) return;
+  const items = clipShown();
+  const at = clipSelText == null ? -1 : st.items.findIndex(c => c.text === clipSelText);
+  clipSel = at >= 0 && items.some(c => c.i === at) ? at : (items[0]?.i ?? 0);
+  clipSelText = st.items[clipSel]?.text ?? null;
+  $('#clipN').textContent = `${st.items.length}/${st.capacity}`;
+  $('#clipPause').textContent = st.paused ? 'Tiếp tục ghi' : 'Tạm dừng ghi';
+  $('#clipPause').classList.toggle('pri', st.paused);
+  $('#clipClear').disabled = !st.items.length;
+  const warn = [];
+  if (st.paused) warn.push('Đang tạm dừng: những gì bạn chép lúc này không được ghi.');
+  if (st.hotKeyMissing) warn.push(`${esc(st.shortcut)} đang bị app khác chiếm, chỉ chọn được ở đây.`);
+  if (st.clipboardDenied) warn.push('macOS đang chặn đọc clipboard: Cài đặt › Quyền riêng tư &amp; Bảo mật.');
+  if (st.autoPaste && st.needsAccessibility) warn.push('Cần quyền Trợ năng để tự dán và dịch chữ đang bôi đen. <button class="btn sm" type="button" data-clip="grant">Cấp quyền</button>');
+  $('#clipWarn').innerHTML = warn.map(w => `<div class="clip-warn">${w}</div>`).join('');
+  const paste = st.autoPaste && !st.needsAccessibility;
+  $('#clipList').innerHTML = items.length ? items.map(c => `<li role="presentation"><button class="clip-row" type="button" role="option" id="clipR${c.i}" data-i="${c.i}" aria-selected="${c.i === clipSel}" tabindex="${c.i === clipSel ? 0 : -1}">
+      <span class="no">${c.n <= 9 ? c.n : ''}</span><span class="kd" title="${esc(c.kind)}">${clipKindMark(c)}</span>
+      <span class="tx"><span class="t1">${esc(clipFirstLine(c.text))}</span><span class="t2">${esc(c.sub)}</span></span></button></li>`).join('')
+    : `<li class="clip-empty" role="presentation">${st.items.length ? 'Không mục nào khớp bộ lọc.' : `Chưa có mục nào.<br>Chép gì đó (⌘C) ở bất kỳ app nào rồi quay lại đây.`}</li>`;
+  const c = st.items[clipSel] && items.length ? { ...st.items[clipSel], n: clipSel + 1 } : null;
+  $('#clipPv').innerHTML = c ? `<div class="clip-pv-h"><span class="kd">${clipKindMark(c)}${esc(c.kind)}</span>
+      <span>${c.text.length.toLocaleString('vi-VN')} ký tự · ${clipWords(c.text).toLocaleString('vi-VN')} từ${clipLines(c.text) > 1 ? ` · ${clipLines(c.text)} dòng` : ''}</span><span class="sp"></span><span>${c.n === 1 ? 'Mới nhất' : `Thứ ${c.n} từ trên`}</span></div>
+    <pre tabindex="0" aria-label="Toàn văn">${esc(c.text.length > 20000 ? c.text.slice(0, 20000) + '\n…' : c.text)}</pre>
+    <div class="clip-pv-a"><button class="btn sm pri" type="button" data-act="pick"><svg class="i" aria-hidden="true"><use href="#i-paste"/></svg>${paste ? 'Dán vào app đang gõ' : 'Chép lại'}</button>
+      ${paste ? '<button class="btn sm" type="button" data-act="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Chỉ chép</button>' : ''}
+      <span class="sp"></span><span class="keys"><kbd>↑</kbd><kbd>↓</kbd> chọn · <kbd>↩</kbd> ${paste ? 'dán' : 'chép'}</span>
+      <button class="btn sm" type="button" data-act="del" aria-label="Xoá mục này khỏi lịch sử"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Xoá</button></div>`
+    : `<div class="clip-pv-empty">${st.items.length ? 'Chọn một mục bên trái để xem toàn văn.' : `Giữ ${esc(st.shortcut)} ở bất kỳ app nào để mở nhanh danh sách này,<br>bấm ${esc(st.translateShortcut)} khi đang bôi đen chữ tiếng Anh để dịch.`}</div>`;
+  $('#clipAuto').checked = st.autoPaste;
+  $('#clipLock').checked = st.clearOnLock;
+  $('#clipTrKey').textContent = st.translateShortcut;
+  $('#clipEng').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st.engine)));
+  $('#clipKey').textContent = st.haikuKeyReady ? 'Đổi API key' : 'Nhập API key';
+  $('#clipKey').hidden = st.engine !== 'haiku';
+  $('#clipHelp').innerHTML = (st.engine === 'haiku' ? 'Claude Haiku dịch kèm giải thích từ khó, nhưng <b>chữ bôi đen được gửi lên Anthropic</b>' + (st.haikuKeyReady ? '.' : ', và cần API key.') : 'Apple dịch ngay trên máy, chữ không rời máy.')
+    + ' Lịch sử chỉ nằm trong RAM: thoát Dev Tools là mất.';
+}
+function clipMove(d) {
+  const items = clipShown(); if (!items.length) return;
+  const k = Math.max(0, Math.min(items.length - 1, items.findIndex(c => c.i === clipSel) + d));
+  clipSelText = items[k].text; clipPaint();
+  const r = $('#clipR' + clipSel); r?.focus(); r?.scrollIntoView({ block: 'nearest' });
+}
+const clipText = i => clipState?.items[+i]?.text;
+$('#clipList').addEventListener('click', e => {
+  const b = e.target.closest('.clip-row'); if (!b) return;
+  clipSelText = clipText(b.dataset.i); clipPaint(); $('#clipR' + clipSel)?.focus();
+});
+$('#clipList').addEventListener('dblclick', e => { const b = e.target.closest('.clip-row'); if (b) clipSend({ pick: clipText(b.dataset.i) }) });
+$('#clipPv').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const t = clipText(clipSel); if (t == null) return;
+  if (b.dataset.act === 'pick') clipSend({ pick: t });
+  else if (b.dataset.act === 'copy') { clipSend({ copy: t }); toast('Đã chép') }
+  else if (b.dataset.act === 'del') clipSend({ remove: t });
+});
+$('#clipWarn').addEventListener('click', e => { if (e.target.closest('[data-clip=grant]')) clipSend({ grant: true }) });
+$('#clipQ').oninput = clipPaint;
+$('#clipQ').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); clipMove(0) }
+  else if (e.key === 'Enter' && clipText(clipSel) != null) { e.preventDefault(); clipSend({ pick: clipText(clipSel) }) }
+});
+$('#clipPause').onclick = () => clipSend({ pause: true });
+$('#clipAuto').onchange = () => clipSend({ autoPaste: true });
+$('#clipLock').onchange = () => clipSend({ clearOnLock: true });
+$('#clipEng').onclick = e => { const b = e.target.closest('button'); if (b) clipSend({ engine: b.dataset.v }) };
+$('#clipKey').onclick = () => clipSend({ enterKey: true });
+$('#clipClear').onclick = () => {
+  const b = $('#clipClear');
+  if (!clipArmed) {
+    clipArmed = true; b.classList.add('confirm'); b.lastChild.textContent = 'Xoá thật?';
+    clipArmTimer = setTimeout(() => { clipArmed = false; b.classList.remove('confirm'); b.lastChild.textContent = 'Xoá hết' }, 4000);
+    return;
+  }
+  clearTimeout(clipArmTimer); clipArmed = false; b.classList.remove('confirm'); b.lastChild.textContent = 'Xoá hết';
+  clipSend({ clear: true });
+};
+/* ↑↓ choose, ↩ pastes the chosen clip, 1–9 paste straight away, Delete removes, / jumps to the filter. */
+document.addEventListener('keydown', e => {
+  if (document.body.dataset.tab !== 'clip' || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !document.activeElement?.closest('#clipPv')) { e.preventDefault(); clipMove(e.key === 'ArrowDown' ? 1 : -1) }
+  else if (e.key === 'Enter' && document.activeElement?.closest('#clipList') && clipText(clipSel) != null) { e.preventDefault(); clipSend({ pick: clipText(clipSel) }) }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && document.activeElement?.closest('#clipList') && clipText(clipSel) != null) { e.preventDefault(); clipSend({ remove: clipText(clipSel) }) }
+  else if (e.key === '/') { e.preventDefault(); $('#clipQ').focus() }
+  else if (/^[1-9]$/.test(e.key) && clipState?.items[+e.key - 1]) { e.preventDefault(); clipSend({ pick: clipState.items[+e.key - 1].text }) }
+});
+
+/* ================= Ports (System tab) =================
+   The app lists listening TCP ports with lsof, adds who started each process, how long it has run, its live
+   connections, its git repo, and an advice (Giữ / Xem lại / Nên đóng) with the reasons and what stopping would do
+   (rules in Tools/PortAdvice.swift). A row opens to show all of that; opening it also asks the server what it
+   answers on "/". "Dừng" turns into "Dừng thật?" for 4 s and stops the process (SIGTERM) only on that second click;
+   if the process ignores that, the button offers "Buộc dừng" (SIGKILL), again with a second click. The list
+   refreshes every 5 s while the System tab is on screen in an open panel. */
+const portsBridge = () => window.webkit?.messageHandlers?.ports;
+let portsRows = [], portsArm = null, portsArmTimer = 0, portsAll = false;
+const portsStuck = new Set();   // pids that ignored SIGTERM: their button offers SIGKILL
+const portsOpen = new Set();    // "pid:port" rows shown open
+const portsProbe = new Map();   // "pid:port" → what the server answered (asked once per row)
+const home = s => s.replace(/^\/Users\/[^/]+/, '~');
+const PV = { keep: ['✓', 'Giữ'], review: ['!', 'Xem lại'], close: ['!!', 'Nên đóng'] };
+const PV_RANK = { close: 0, review: 1, keep: 2 };
+const pvBadge = (l, count) => `<span class="pv ${l}"><b aria-hidden="true">${PV[l][0]}</b>${count ? `${count} ` : ''}${count ? PV[l][1].toLowerCase() : PV[l][1]}</span>`;
+function portsAgo(sec) {
+  if (sec == null) return '';
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+  return d ? `${d} ngày${h ? ` ${h} giờ` : ''}` : h ? `${h} giờ${m ? ` ${m} phút` : ''}` : m ? `${m} phút` : `${sec} giây`;
+}
+function portsSince(sec) {
+  const t = new Date(Date.now() - sec * 1000), p = n => String(n).padStart(2, '0');
+  return `${p(t.getHours())}:${p(t.getMinutes())} ${p(t.getDate())}/${p(t.getMonth() + 1)}`;
+}
+async function portsLoad() {
+  if (!portsBridge()) return;
+  $('#ports').hidden = false;
+  try { portsRows = await portsBridge().postMessage('list') || [] } catch { portsRows = [] }
+  portsPaint();
+}
+/* By default: dev servers plus anything the advice flags; the rest (apps, macOS) behind a toggle. */
+function portsPaint() {
+  const key = r => `${r.pid}:${r.port}`;
+  const flagged = r => r.dev || r.level !== 'keep';
+  const rows = [...portsRows].sort((a, b) => PV_RANK[a.level] - PV_RANK[b.level] || a.port - b.port);
+  const shown = portsAll ? rows : rows.filter(flagged), more = rows.length - rows.filter(flagged).length;
+  const n = l => portsRows.filter(r => r.level === l).length;
+  $('#portsN').innerHTML = [n('close') && pvBadge('close', n('close')), n('review') && pvBadge('review', n('review'))]
+    .filter(Boolean).join('') || `<span class="pv keep"><b aria-hidden="true">✓</b>Không có gì cần xem lại</span>`;
+  const toggle = more ? `<button type="button" class="btn sm" id="portsAll" aria-expanded="${portsAll}">${portsAll ? 'Ẩn cổng của app và macOS' : `Hiện thêm ${more} cổng của app và macOS`}</button>` : '';
+  if (!shown.length) return $('#portsOut').innerHTML = `<p class="none">Không có server dev nào đang chạy, không có cổng nào cần xem lại.</p>${toggle}`;
+  $('#portsOut').innerHTML = `<ul class="ports-list">${shown.map(r => {
+    const k = key(r), open = portsOpen.has(k);
+    const arm = portsArm && portsArm.pid === r.pid ? portsArm : null;
+    // launchd starts a service again at once: for those the button says what really happens.
+    const verb = r.service ? 'Khởi động lại' : 'Dừng';
+    const label = arm ? (arm.force ? 'Buộc dừng thật?' : `${verb} thật?`) : (portsStuck.has(r.pid) ? 'Buộc dừng' : verb);
+    const where = r.repo ? `${r.repo}${r.branch ? ` · ${r.branch}` : ''}` : (r.cwd && r.cwd !== '/' ? home(r.cwd) : (r.app || ''));
+    const sub = [r.local ? 'chỉ máy này' : 'mở ra mạng', where, r.dev && r.app ? `mở từ ${r.app}` : '', r.uptime != null ? `chạy ${portsAgo(r.uptime)}` : ''].filter(Boolean).join(' · ');
+    return `<li><div class="pr">
+      <span class="port">${r.port}</span>
+      <button type="button" class="pr-main" data-port-row="${k}" aria-expanded="${open}" aria-controls="pd-${r.pid}-${r.port}">
+        <span class="nm"><svg class="chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 7 5l-4 3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>${esc(r.name)}</span>
+        <span class="sub">${esc(sub)}</span></button>
+      ${pvBadge(r.level)}
+      <span class="act">${r.stoppable ? `<button type="button" class="btn sm${arm ? ' confirm' : ''}" data-port-stop="${r.pid}" data-force="${portsStuck.has(r.pid) ? 1 : 0}" aria-label="${esc(label)}: ${esc(r.name)}, cổng ${r.port}">${label}</button>` : ''}</span>
+    </div>${open ? portsDetail(r) : ''}</li>`;
+  }).join('')}</ul>${toggle}`;
+}
+function portsDetail(r) {
+  const k = `${r.pid}:${r.port}`, pr = portsProbe.get(k);
+  const http = !pr ? 'Đang hỏi…' : pr.status ? `HTTP ${pr.status}${pr.title ? ` · “${esc(pr.title)}”` : ''}${pr.server ? ` · ${esc(pr.server)}` : ''}`
+    : pr.error === 'timeout' ? 'Không trả lời trong 2 giây.' : 'Không phải web server (không trả lời HTTP).';
+  const res = [r.cpu != null ? `CPU ${String(r.cpu).replace('.', ',')}%` : '', r.rssKB ? `RAM ${(r.rssKB / 1024).toLocaleString('vi-VN', { maximumFractionDigits: 0 })} MB` : ''].filter(Boolean).join(' · ');
+  const chain = r.chain?.length ? r.chain.map(esc).join(' ← ') : '';
+  return `<div class="pr-d" id="pd-${r.pid}-${r.port}"><dl>
+    <dt>Đánh giá</dt><dd><ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul></dd>
+    <dt>Nếu dừng</dt><dd>${esc(r.ifStopped)}</dd>
+    ${r.uptime != null ? `<dt>Đã chạy</dt><dd>${portsAgo(r.uptime)}, từ ${portsSince(r.uptime)}</dd>` : ''}
+    ${chain ? `<dt>Khởi động bởi</dt><dd>${chain}</dd>` : ''}
+    ${r.service ? `<dt>Dịch vụ launchd</dt><dd><code>${esc(r.service)}</code></dd>` : ''}
+    ${r.cwd && r.cwd !== '/' ? `<dt>Thư mục</dt><dd>${esc(home(r.cwd))}${r.cwdMissing ? ' (đã bị xoá)' : ''}${r.repo ? `<br>repo ${esc(r.repo)}${r.branch ? `, nhánh ${esc(r.branch)}` : ''}` : ''}</dd>` : ''}
+    <dt>Lệnh</dt><dd><code>${esc(r.command)}</code></dd>
+    <dt>Kết nối</dt><dd>${r.connections ? `${r.connections} đang mở` : 'Không có'} · ${r.local ? 'chỉ máy này truy cập được' : 'máy khác cùng mạng truy cập được'}</dd>
+    ${res ? `<dt>Tài nguyên</dt><dd>${res}</dd>` : ''}
+    <dt>Trả lời ở “/”</dt><dd>${http}</dd>
+    <dt>PID</dt><dd>${r.pid}</dd>
+  </dl><div class="acts">
+    ${pr?.status ? `<button type="button" class="btn sm" data-port-open="${r.port}">Mở localhost:${r.port}</button>` : ''}
+    ${r.cwd && r.cwd !== '/' && !r.cwdMissing ? `<button type="button" class="btn sm" data-port-reveal="${r.pid}">Mở thư mục trong Finder</button>` : ''}
+    <button type="button" class="btn sm" data-port-copy="${esc(k)}">Chép lệnh</button>
+  </div></div>`;
+}
+$('#portsRefresh').onclick = portsLoad;
+$('#ports').addEventListener('click', async e => {
+  if (e.target.closest('#portsAll')) { portsAll = !portsAll; return portsPaint() }
+  const row = e.target.closest('[data-port-row]');
+  if (row) {
+    const k = row.dataset.portRow;
+    portsOpen.has(k) ? portsOpen.delete(k) : portsOpen.add(k);
+    portsPaint();
+    document.querySelector(`[data-port-row="${k}"]`)?.focus();
+    if (portsOpen.has(k) && !portsProbe.has(k)) {
+      const port = Number(k.split(':')[1]);
+      portsProbe.set(k, await portsBridge()?.postMessage({ probe: port }).catch(() => ({ error: 'nohttp' })) || { error: 'nohttp' });
+      portsPaint();
+    }
+    return;
+  }
+  const op = e.target.closest('[data-port-open]');
+  if (op) return portsBridge()?.postMessage({ open: Number(op.dataset.portOpen) });
+  const rv = e.target.closest('[data-port-reveal]');
+  if (rv) return portsBridge()?.postMessage({ reveal: Number(rv.dataset.portReveal) });
+  const cp = e.target.closest('[data-port-copy]');
+  if (cp) { const r = portsRows.find(x => `${x.pid}:${x.port}` === cp.dataset.portCopy); if (r) copy(r.command, 'Đã chép lệnh'); return }
+  const st = e.target.closest('[data-port-stop]');
+  if (!st) return;
+  const pid = Number(st.dataset.portStop), force = st.dataset.force === '1';
+  if (!portsArm || portsArm.pid !== pid) {
+    portsArm = { pid, force }; clearTimeout(portsArmTimer);
+    portsArmTimer = setTimeout(() => { portsArm = null; portsPaint() }, 4000);
+    return portsPaint();
+  }
+  portsArm = null; clearTimeout(portsArmTimer);
+  const r = portsRows.find(x => x.pid === pid);
+  $('#portsMsg').textContent = `Đang dừng ${r?.name ?? ''} (cổng ${r?.port ?? ''})…`;
+  const gone = await portsBridge().postMessage({ stop: pid, force });
+  if (gone && r?.service) { await portsLoad(); const back = portsRows.some(x => x.port === r.port); $('#portsMsg').textContent = back ? `Đã khởi động lại ${r.name}, cổng ${r.port} chạy lại bởi launchd.` : `Đã dừng ${r.name}; launchd chưa bật lại cổng ${r.port}.` }
+  else if (gone) { await portsLoad(); const busy = portsRows.some(x => x.port === r?.port); $('#portsMsg').textContent = busy ? `Đã dừng ${r?.name ?? ''}, nhưng cổng ${r?.port ?? ''} lại có tiến trình khác giữ.` : `Đã dừng ${r?.name ?? ''}, cổng ${r?.port ?? ''} đã trống.` }
+  else { portsStuck.add(pid); $('#portsMsg').textContent = `${r?.name ?? 'Tiến trình'} chưa chịu dừng. Có thể buộc dừng, nhưng nó sẽ không kịp lưu gì.`; portsPaint() }
+});
+setInterval(() => { if (nowPanel && document.body.dataset.tab === 'sys' && !portsArm) portsLoad() }, 5000);
+
+/* ================= NOW tab =================
+   The NOW view is a second web view the app shows over the content area ('open' → true when the server
+   answered and the view is up, false when the server is down; 'close' hides it). It is up only while this tab
+   is on screen in an open panel: the app reports the panel opening and closing (nowPanelShown). The page
+   restores the last tab at load, while the panel may still be closed, so nothing opens until the app says so. */
+const nowBridge = () => window.webkit?.messageHandlers?.now;
+let nowLive = false, nowBusy = false, nowPanel = false;
+function nowPanelShown(on) { nowPanel = on; on ? nowWake() : nowSleep(); if (on && document.body.dataset.tab === 'sys') portsLoad() }
+function nowShow(msg, actions) {
+  $('#nowState').hidden = false;
+  $('#nowMsg').textContent = msg;
+  $('#nowActs').hidden = !actions;
+}
+async function nowWake() {
+  if (!nowPanel || document.body.dataset.tab !== 'now' || nowLive || nowBusy || !nowBridge()) return;
+  nowBusy = true;
+  nowShow('Đang mở NOW…', false);
+  const up = await nowBridge().postMessage('open').catch(() => false);
+  nowBusy = false;
+  if (!nowPanel || document.body.dataset.tab !== 'now') { if (up) nowBridge().postMessage('close'); return }
+  if (!up) return nowShow('Server NOW chưa chạy nên chưa có số liệu dự án và phiên Claude.', true);
+  nowLive = true;
+}
+function nowSleep() {
+  if (!nowLive) return;
+  nowBridge()?.postMessage('close');
+  nowLive = false;
+  nowShow('Đang mở NOW…', false);
+}
+$('#nowRetry').onclick = () => nowWake();
+$('#nowRestart').onclick = async () => {
+  const b = $('#nowRestart');
+  b.disabled = true; b.textContent = 'Đang khởi động lại…';
+  nowShow('Đang khởi động lại server, mất khoảng 6 giây…', true);
+  const up = await nowBridge().postMessage('restart').catch(() => false);
+  b.disabled = false; b.textContent = 'Khởi động lại server';
+  if (up) return nowWake();
+  nowShow('Server vẫn chưa lên. Nhật ký lỗi ở ~/.now-dashboard/service.err.log.', true);
+};
 
 /* Sub-tabs: each page shows one group of tool cards at a time. Sections with the same data-group sit side by side;
    a group of one spans the full width. The chosen group is remembered per page. */
@@ -957,8 +1469,10 @@ document.querySelectorAll('main .subtabs').forEach(bar => {
   setGroup(page.id, LS.get('dt.grp.' + page.id, names[0]));
 });
 addEventListener('resize', placeInds);
-const HASH_TAB = { '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#generate': 'gen', '#system': 'sys' };
-const tabFromHash = () => HASH_TAB[location.hash] || null;
+const HASH_TAB = { '#clip': 'clip', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#generate': 'gen', '#system': 'sys', '#now': 'now' };
+const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', gen: 'dev', now: 'ai', sys: 'sys', clip: 'clip' };
+// "#dev" (the rail's first button) reopens the Dev tool used last.
+const tabFromHash = () => location.hash === '#dev' ? LS.get('dt.devtab', 'ts') : HASH_TAB[location.hash] || null;
 window.addEventListener('hashchange', () => { const t = tabFromHash(); if (t) setTab(t) });
 
 /* ================= TIMESTAMP PAGE ================= */
@@ -1177,6 +1691,71 @@ function jvalidate() {
     jstatus.innerHTML = `<span>${esc(J.err.msg)}</span>${J.err.pos != null ? '<button class="btn sm" id="goErr">Xem chỗ lỗi</button>' : ''}`;
   }
 }
+/* ---------- So sánh hai bản ----------
+   Cả hai là JSON: so theo đường dẫn khoá, không quan tâm thứ tự khoá, mảng so theo vị trí. Còn lại: so theo dòng
+   (LCS), chỉ giữ 2 dòng ngữ cảnh quanh chỗ khác. Không lưu gì xuống đĩa: hai bản có thể chứa dữ liệu thật. */
+const clip = (t, n = 160) => t.length > n ? t.slice(0, n - 1) + '…' : t;
+function jsonDiff(a, b, path = '', out = []) {
+  const same = (x, y) => ser(x, '') === ser(y, '');
+  if (isC(a) && isC(b) && Array.isArray(a) === Array.isArray(b)) {
+    const arr = Array.isArray(a), keys = arr ? [...Array(Math.max(a.length, b.length)).keys()] : [...new Set([...Object.keys(a), ...Object.keys(b)])];
+    for (const k of keys) {
+      const p = childPath(path, k, arr), inA = arr ? k < a.length : Object.hasOwn(a, k), inB = arr ? k < b.length : Object.hasOwn(b, k);
+      if (!inA) out.push(['add', p, null, b[k]]);
+      else if (!inB) out.push(['del', p, a[k], null]);
+      else jsonDiff(a[k], b[k], p, out);
+    }
+  } else if (!same(a, b)) out.push(['chg', path || '.', a, b]);
+  return out;
+}
+function lineDiff(A, B) {
+  const n = A.length, m = B.length;
+  if (n * m > 4e6) return null;
+  const L = new Uint32Array((n + 1) * (m + 1)), W = m + 1;
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    L[i * W + j] = A[i] === B[j] ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
+  const ops = []; let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (A[i] === B[j]) { ops.push(['same', A[i]]); i++; j++ }
+    else if (L[(i + 1) * W + j] >= L[i * W + j + 1]) ops.push(['del', A[i++]]);
+    else ops.push(['add', B[j++]]);
+  }
+  while (i < n) ops.push(['del', A[i++]]);
+  while (j < m) ops.push(['add', B[j++]]);
+  return ops;
+}
+const SIGN = { add: '+', del: '−', chg: '~', same: ' ' };
+function jdiff() {
+  const o = $('#jdOut'), a = $('#jdA').value, b = $('#jdB').value;
+  if (!a.trim() || !b.trim()) return o.innerHTML = '<p class="help" style="margin:0">Dán bản cũ bên trái, bản mới bên phải. Hai bản là JSON thì so theo khoá; còn lại so theo dòng.</p>';
+  const ja = tryJSON(a), jb = tryJSON(b);
+  if (ja.ok && jb.ok) {
+    const d = jsonDiff(ja.v, jb.v);
+    if (!d.length) return o.innerHTML = '<div class="diff-sum"><span class="badge ok">Giống nhau về nội dung</span> Chỉ có thể khác thứ tự khoá hoặc khoảng trắng.</div>';
+    const n = k => d.filter(x => x[0] === k).length;
+    const show = v => v === null ? '' : esc(clip(ser(v, '')));
+    o.innerHTML = `<div class="diff-sum">JSON, ${d.length} chỗ khác: <span class="add">+${n('add')} thêm</span> · <span class="del">−${n('del')} xoá</span> · <span class="chg">~${n('chg')} đổi</span></div>
+      <table><tbody>${d.slice(0, 500).map(([k, p, x, y]) => `<tr><td class="k ${k}">${SIGN[k]}</td><td class="k"><button type="button" class="cp" data-copy="${esc(p)}">${esc(p)}</button></td><td class="v">${k === 'chg' ? `<span class="old">${show(x)}</span> → ${show(y)}` : k === 'add' ? show(y) : `<span class="old">${show(x)}</span>`}</td></tr>`).join('')}</tbody></table>
+      ${d.length > 500 ? `<p class="help">Chỉ hiện 500 chỗ đầu.</p>` : ''}`;
+    return;
+  }
+  const ops = lineDiff(a.split('\n'), b.split('\n'));
+  if (!ops) return o.innerHTML = bad('Hai bản quá dài để so theo dòng ở đây (tích số dòng quá 4 triệu).');
+  const changed = ops.filter(x => x[0] !== 'same').length;
+  if (!changed) return o.innerHTML = '<div class="diff-sum"><span class="badge ok">Giống hệt nhau</span></div>';
+  const keep = ops.map((x, i) => x[0] !== 'same' || ops.slice(Math.max(0, i - 2), i + 3).some(y => y[0] !== 'same'));
+  let html = '', gap = 0;
+  ops.forEach((x, i) => {
+    if (!keep[i]) { gap++; return }
+    if (gap) { html += `<div class="dl gap">… ${gap} dòng giống nhau</div>`; gap = 0 }
+    html += `<div class="dl ${x[0]}">${SIGN[x[0]]} ${esc(x[1])}</div>`;
+  });
+  if (gap) html += `<div class="dl gap">… ${gap} dòng giống nhau</div>`;
+  const why = !ja.ok && !jb.ok ? 'Văn bản' : `Văn bản (bản ${ja.ok ? 'mới' : 'cũ'} không phải JSON hợp lệ)`;
+  o.innerHTML = `<div class="diff-sum">${why}: <span class="add">+${ops.filter(x => x[0] === 'add').length} dòng</span> · <span class="del">−${ops.filter(x => x[0] === 'del').length} dòng</span></div>${html}`;
+}
+$('#jdA').oninput = $('#jdB').oninput = jdiff;
+
 function goErr() {
   if (!J.err || J.err.pos == null) return;
   setJTab('text');
@@ -1188,7 +1767,7 @@ function setJTab(t) {
   J.tab = t; LS.set('dt.jtab', t);
   $('#json').dataset.jt = t;
   document.querySelectorAll('.jtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.jt === t));
-  if (t === 'viewer') buildViewer(); else jin.focus();
+  if (t === 'viewer') buildViewer(); else if (t === 'diff') { $('#jdA').focus(); jdiff() } else jin.focus();
 }
 
 /* tree */
@@ -1451,6 +2030,138 @@ function qs() {
 }
 $('#qsIn').oninput = qs;
 
+/* ---------- TRON ---------- */
+// Base58Check như ví TRON: 0x41 + 20 byte, thêm 4 byte đầu của sha256(sha256(...)).
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function b58enc(bytes) {
+  let n = 0n; for (const b of bytes) n = n * 256n + BigInt(b);
+  let o = ''; while (n > 0n) { o = B58[Number(n % 58n)] + o; n /= 58n }
+  for (const b of bytes) { if (b) break; o = '1' + o }
+  return o;
+}
+function b58dec(str) {
+  let n = 0n;
+  for (const c of str) { const i = B58.indexOf(c); if (i < 0) throw new Error(`Ký tự “${c}” không có trong bảng base58 (không dùng 0, O, I, l).`); n = n * 58n + BigInt(i) }
+  const out = []; while (n > 0n) { out.unshift(Number(n % 256n)); n /= 256n }
+  for (const c of str) { if (c !== '1') break; out.unshift(0) }
+  return Uint8Array.from(out);
+}
+const unhex = h => Uint8Array.from(h.match(/../g).map(x => parseInt(x, 16)));
+const check4 = b => sha256(sha256(b)).slice(0, 4);
+function trAddr() {
+  const o = $('#trAddrOut'), v = $('#trAddr').value.trim();
+  if (!v) return o.innerHTML = '';
+  let body;
+  if (/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(v)) {
+    let raw; try { raw = b58dec(v) } catch (e) { return o.innerHTML = bad(e.message) }
+    if (raw.length !== 25) return o.innerHTML = bad('Giải mã ra không đủ 25 byte, địa chỉ bị sai.');
+    body = raw.slice(0, 21);
+    if (hex(check4(body)) !== hex(raw.slice(21))) return o.innerHTML = bad('Checksum sai: có ký tự bị gõ nhầm hoặc thiếu. Đừng gửi tiền tới địa chỉ này.');
+  } else if (/^(0x)?(41)?[0-9a-fA-F]{40}$/.test(v)) {
+    const h = v.replace(/^0x/, '').toLowerCase();
+    body = unhex(h.length === 42 ? h : '41' + h);
+    if (h.length === 42 && !h.startsWith('41')) return o.innerHTML = bad('Hex 21 byte của TRON phải bắt đầu bằng 41.');
+  } else if (/^T/.test(v)) {
+    return o.innerHTML = bad(`Địa chỉ base58 của TRON dài 34 ký tự; chuỗi này dài ${v.length}.`);
+  } else {
+    return o.innerHTML = bad('Không nhận ra: cần địa chỉ bắt đầu bằng T (34 ký tự), hoặc hex 41… (42 ký tự), hoặc 0x… (40 ký tự sau 0x).');
+  }
+  const h20 = hex(body.slice(1));
+  o.innerHTML = `<div class="sub-h"><span class="badge ok">Địa chỉ hợp lệ, checksum đúng</span></div>
+    <div class="rows">${row('Base58', b58enc(Uint8Array.from([...body, ...check4(body)])))}${row('Hex TRON', '41' + h20)}${row('Hex EVM', '0x' + h20)}</div>`;
+}
+$('#trAddr').oninput = trAddr;
+
+const SUN_PER_TRX = 1000000n;
+const group3 = s => s.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+function trxText(sun) {
+  const neg = sun < 0n, a = neg ? -sun : sun;
+  const frac = (a % SUN_PER_TRX).toString().padStart(6, '0').replace(/0+$/, '');
+  return (neg ? '-' : '') + (a / SUN_PER_TRX).toString() + (frac ? '.' + frac : '');
+}
+const trUnit = segBind('#trUnit', 'dt.trunit', 'trx', trAmt);
+function trAmt() {
+  const o = $('#trAmtOut'), unit = trUnit();
+  $('#trAmt').placeholder = unit === 'trx' ? 'VD: 12.5' : 'VD: 12500000';
+  const v = $('#trAmt').value.replace(/[\s_,]/g, '');
+  if (!v) return o.innerHTML = '';
+  const m = /^(-?)(\d*)(?:\.(\d*))?$/.exec(v);
+  if (!m || (!m[2] && !m[3])) return o.innerHTML = bad('Chỉ nhập số, VD: 12.5');
+  let sun;
+  if (unit === 'sun') {
+    if (m[3] && /[1-9]/.test(m[3])) return o.innerHTML = bad('SUN là đơn vị nhỏ nhất nên phải là số nguyên.');
+    sun = BigInt(m[1] + (m[2] || '0'));
+  } else {
+    const frac = m[3] || '';
+    if (frac.replace(/0+$/, '').length > 6) return o.innerHTML = bad('TRX chỉ có 6 chữ số thập phân (1 SUN = 0.000001 TRX). Phần lẻ hơn thế không tồn tại trên chain.');
+    sun = BigInt(m[1] + (m[2] || '0')) * SUN_PER_TRX + BigInt((frac + '000000').slice(0, 6)) * (m[1] ? -1n : 1n);
+  }
+  const t = trxText(sun);
+  o.innerHTML = `<div class="rows">${row('SUN', sun.toString())}${row('TRX', t)}${row('SUN, có dấu chấm nhóm', group3(sun.toString()))}</div>`;
+}
+$('#trAmt').oninput = trAmt;
+
+/* ---------- Regex ----------
+   Trong app: chạy qua bridge "rx" (JSContext riêng, JSC tự cắt sau 0,4 s). Ngoài app: Web Worker, quá 400 ms thì huỷ: một biểu thức backtracking thảm hoạ như (a+)+$ treo được cả
+   popover nếu chạy ngay trên trang. Chỉ giữ 1000 kết quả đầu. */
+function rxRun({ src, flags, text, rep }) {
+  try {
+    const re = new RegExp(src, flags), list = [];
+    for (const m of text.matchAll(re)) { list.push({ i: m.index, s: m[0], g: m.slice(1), n: m.groups || null }); if (list.length >= 1000) break }
+    return { list, out: rep == null ? null : text.replace(re, rep) };
+  } catch (err) { return { err: err.message } }
+}
+const RX_WORKER = URL.createObjectURL(new Blob([`const rxRun = ${rxRun}; onmessage = e => postMessage(rxRun(e.data))`], { type: 'text/javascript' }));
+let rxNoWorker = false;  // where the page may not start a worker (plain browser preview), run on the page
+let rxW = null, rxTimer = 0, rxSeq = 0;
+const rxBridge = () => window.webkit?.messageHandlers?.rx;  // in the app: a JSContext with a hard 0,4 s limit
+const RX_SLOW = 'Biểu thức chạy quá lâu nên đã dừng. Thường do lồng lượng từ kiểu (a+)+ gây backtracking.';
+['rxI', 'rxM', 'rxS'].forEach(id => { $('#' + id).checked = LS.get('dt.' + id, '0') === '1' });
+function rx() {
+  const o = $('#rxOut'), src = $('#rxPat').value, text = $('#rxText').value, rep = $('#rxRep').value;
+  ['rxI', 'rxM', 'rxS'].forEach(id => LS.set('dt.' + id, $('#' + id).checked ? '1' : '0'));
+  if (rxW) { rxW.terminate(); rxW = null; clearTimeout(rxTimer) }
+  if (!src) return o.innerHTML = '';
+  const flags = 'g' + ($('#rxI').checked ? 'i' : '') + ($('#rxM').checked ? 'm' : '') + ($('#rxS').checked ? 's' : '');
+  const job = { src, flags, text, rep: rep || null }, seq = ++rxSeq;
+  if (rxBridge()) {
+    const wait = setTimeout(() => { if (seq === rxSeq) o.innerHTML = '<p class="help">Đang chạy…</p>' }, 150);
+    return rxBridge().postMessage(job).then(j => {
+    clearTimeout(wait);
+    if (seq !== rxSeq) return;  // a newer keystroke already asked
+    const r = JSON.parse(j);
+    r.timeout ? o.innerHTML = bad(RX_SLOW) : rxShow(r, text, rep);
+  }, e => { clearTimeout(wait); if (seq === rxSeq) o.innerHTML = bad('Không chạy được: ' + e) });
+  }
+  if (rxNoWorker) return rxShow(rxRun(job), text, rep);
+  let w;
+  try { w = rxW = new Worker(RX_WORKER) } catch { rxNoWorker = true; return rxShow(rxRun(job), text, rep) }
+  rxTimer = setTimeout(() => { w.terminate(); rxW = null; o.innerHTML = bad(RX_SLOW) }, 400);
+  w.onerror = () => { clearTimeout(rxTimer); w.terminate(); rxW = null; rxNoWorker = true; rxShow(rxRun(job), text, rep) };
+  w.onmessage = e => { clearTimeout(rxTimer); w.terminate(); rxW = null; rxShow(e.data, text, rep) };
+  w.postMessage(job);
+}
+function rxShow(r, text, rep) {
+  const o = $('#rxOut');
+  {
+    if (r.err) return o.innerHTML = bad('Biểu thức lỗi: ' + r.err);
+    if (!text) return o.innerHTML = '<p class="help">Biểu thức hợp lệ. Gõ văn bản để thử.</p>';
+    if (!r.list.length) return o.innerHTML = '<div class="sub-h"><span class="badge">Không khớp chỗ nào</span></div>';
+    let hl = '', at = 0;
+    r.list.forEach((m, k) => { if (m.i < at) return; hl += esc(text.slice(at, m.i)) + `<mark${k % 2 ? ' class="alt"' : ''}>${esc(m.s) || '​'}</mark>`; at = m.i + m.s.length });
+    hl += esc(text.slice(at));
+    const names = r.list[0].n ? Object.keys(r.list[0].n) : [], ng = r.list[0].g.length;
+    const head = `<th>#</th><th>Khớp</th>${[...Array(ng).keys()].map(i => `<th>$${i + 1}${names[i] ? ' ' + esc(names[i]) : ''}</th>`).join('')}`;
+    const td = v => v == null ? '<td class="rel">—</td>' : tdc(v, 'white-space:pre-wrap;word-break:break-all');
+    o.innerHTML = `<div class="sub-h"><span class="badge ok">${r.list.length >= 1000 ? 'Hơn 1000' : r.list.length} chỗ khớp</span></div>
+      <div class="rx-hl">${hl}</div>
+      <div class="tbl" style="margin-top:8px"><table><thead><tr>${head}</tr></thead><tbody>${r.list.slice(0, 200).map((m, k) => `<tr><td class="lb">${k + 1}</td>${td(m.s)}${m.g.map(td).join('')}</tr>`).join('')}</tbody></table></div>
+      ${r.out != null && rep ? out(r.out, 'Kết quả sau khi thay') : ''}`;
+  }
+}
+['rxPat', 'rxText', 'rxRep'].forEach(id => $('#' + id).oninput = rx);
+['rxI', 'rxM', 'rxS'].forEach(id => $('#' + id).onchange = rx);
+
 /* ================= GENERATE PAGE ================= */
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
 function uuid(v) {
@@ -1631,7 +2342,9 @@ document.addEventListener('paste', e => {
   const t = e.clipboardData?.getData('text'); if (t == null) return;
   e.preventDefault();
   const looksJSON = /^\s*[\[{]/.test(t);
-  if (JWT_RE.test(t.trim())) {
+  if (/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(t.trim())) {
+    location.hash = '#encode'; setTab('enc'); showGroupOf($('#trAddr')); $('#trAddr').value = t.trim(); trAddr(); $('#trAddr').focus();
+  } else if (JWT_RE.test(t.trim())) {
     location.hash = '#encode'; setTab('enc'); showGroupOf(jwtIn); jwtIn.value = t.trim(); jwt(); jwtIn.focus();
   } else if (document.body.dataset.tab === 'json' || looksJSON) {
     location.hash = '#json'; setTab('json');
@@ -2402,7 +3115,7 @@ function expirePublicIP(s) {
 
 window.setStats = s => {
   SYS.last = s; expirePublicIP(s);
-  $('#mini').hidden = false; $('#navSys').hidden = false;
+  $('#mini').hidden = false; $('#ngSys').hidden = false;
   $('#sysHost').textContent = [s.host, s.machine?.name && !s.machine.name.startsWith(s.host) ? s.machine.name : '', s.os, `${s.cores} nhân`, Math.round(s.ram.total / 1073741824) + ' GB RAM', s.uptime && 'đã chạy ' + upFor(s.uptime)].filter(Boolean).join(' · ');
 
   // CPU
@@ -2610,7 +3323,9 @@ J.tab = J.tab === 'viewer' ? 'viewer' : 'text';
 $('#json').dataset.jt = J.tab;
 document.querySelectorAll('.jtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.jt === J.tab));
 document.querySelectorAll('.dd > select').forEach(x => x._ddPaint());
-{ const t = tabFromHash() || LS.get('dt.tab', 'ts'); setTab(t === 'sys' && !window.webkit?.messageHandlers?.sys ? 'ts' : t) }
+$('#ngAi').hidden = !nowBridge();
+{ const t = tabFromHash() || LS.get('dt.tab', 'ts'); setTab((t === 'sys' && !window.webkit?.messageHandlers?.sys) || (t === 'now' && !nowBridge()) || (t === 'clip' && !clipBridge()) ? 'ts' : t) }
+$('#ngClip').hidden = !clipBridge();
 </script>
 </body>
 </html>

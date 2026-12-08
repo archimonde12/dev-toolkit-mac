@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đổi khung lớn: 3 phương án</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="popover.css">
+<!-- Mock tạm để chọn phương án đổi chỗ thẻ trong tab NOW của Dev Tools. Chọn xong thì xoá file này. -->
+<style>
+  body.dt-body { height: auto; overflow: auto; padding: 24px 16px 48px; background: #0E1012; }
+  .intro { max-width: 824px; margin: 0 auto 20px; font-size: 14px; line-height: 1.5; color: #949DA9; }
+  .intro h1 { margin: 0 0 6px; font-size: 18px; color: #E4E7EB; }
+  .opt { max-width: 824px; margin: 0 auto 36px; }
+  .opt h2 { margin: 0 0 4px; font-size: 15px; }
+  .opt p { margin: 0 0 10px; font-size: 13px; color: #949DA9; }
+  .frame { position: relative; width: 824px; height: 600px; border-radius: 14px; overflow: hidden; background: var(--bg); box-shadow: 0 0 0 1px #2A2E33; }
+  .frame .dt { height: 600px; }
+
+  /* Bóng ma bay từ chỗ cũ sang chỗ mới lúc đổi chỗ. */
+  .ghost { position: absolute; z-index: 5; margin: 0; pointer-events: none; transform-origin: 0 0; overflow: hidden; }
+
+  /* A — thẻ phụ chỉ còn bản tóm tắt, không cuộn */
+  .v-a .dt-col:first-child > .dt-fill { overflow: hidden; }
+  .v-a .dt-col:first-child .dt-task > :not(.dt-h):not(.dt-task-t) { display: none; }
+  .v-a .dt-col:first-child .dt-task-t span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .v-a .dt-col:first-child .dt-quota .mb-win-meta,
+  .v-a .dt-col:first-child .dt-quota .mb-win-say,
+  .v-a .dt-col:first-child .dt-quota .mb-win-bar,
+  .v-a .dt-col:first-child .dt-quota .mb-note { display: none; }
+  .v-a .dt-col:first-child .dt-quota .mb-win { gap: 0; }
+
+  /* B — giữ đủ nội dung, thanh cuộn mảnh chỉ hiện khi rê chuột, mép dưới mờ dần báo còn nữa */
+  .v-b .dt-fill { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  .v-b .dt-fill:hover { scrollbar-color: var(--line) transparent; }
+  .v-b .dt-fill::-webkit-scrollbar { width: 6px; }
+  .v-b .dt-fill::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; }
+  .v-b .dt-fill:hover::-webkit-scrollbar-thumb { background: var(--line); }
+  .v-b .dt-fill.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 36px), transparent); mask-image: linear-gradient(#000 calc(100% - 36px), transparent); }
+
+  /* C — không có thẻ phụ: quản gia chiếm cả cột trái, khung lớn có công tắc hai mục */
+  .v-c .dt-col:first-child > .dt-fill { display: none; }
+  .v-c .dt-hero { flex: 1; }
+  .v-c .dt-swap { display: none; }
+  .seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+  .seg button { position: relative; z-index: 1; padding: 6px 0; border: 0; background: none; color: var(--mute); font: 600 13px var(--sans); cursor: pointer; border-radius: 7px; }
+  .seg button[aria-selected="true"] { color: var(--text); }
+  .seg button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+  .seg-ind { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 7px; background: var(--hover); transition: transform 200ms cubic-bezier(.2,0,0,1); }
+  .seg[data-on="task"] .seg-ind { transform: translateX(100%); }
+  @media (prefers-reduced-motion: reduce) { .seg-ind { transition: none; } }
+</style>
+</head>
+<body class="dt-body">
+  <div class="intro">
+    <h1>Đổi khung lớn: chọn một phương án</h1>
+    Cả ba dùng dữ liệu thật. Bấm ⤢ (A, B) hoặc công tắc (C) để xem chuyển động đổi chỗ.
+  </div>
+
+  <section class="opt">
+    <h2>A — Thẻ phụ chỉ tóm tắt (đơn giản nhất)</h2>
+    <p>Thẻ ở cột trái chỉ còn tiêu đề và một dòng chính, không bao giờ cuộn. Muốn đọc đủ thì bấm ⤢: hai thẻ bay chéo đổi chỗ.</p>
+    <div class="frame v-a" data-v="a"></div>
+  </section>
+
+  <section class="opt">
+    <h2>B — Thẻ phụ đủ nội dung, thanh cuộn ẩn</h2>
+    <p>Giữ đủ chữ; thanh cuộn mảnh chỉ hiện khi rê chuột, mép dưới mờ dần để biết còn nữa. Đổi chỗ cũng bay chéo như A.</p>
+    <div class="frame v-b" data-v="b"></div>
+  </section>
+
+  <section class="opt">
+    <h2>C — Một khung lớn, công tắc hai mục</h2>
+    <p>Bỏ thẻ phụ. Cột trái chỉ có quản gia; khung lớn có công tắc "Việc tiếp theo | Hạn mức", vạch chọn trượt, nội dung trượt theo hướng.</p>
+    <div class="frame v-c" data-v="c"></div>
+  </section>
+
+<script type="module">
+import { mount } from './lib/dom.js';
+import { devtoolsView } from './lib/devtools-view.js';
+import { loadPet } from './lib/petcache.js';
+import { livePet } from './lib/petmath.js';
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const EASE = 'cubic-bezier(.2,0,0,1)';
+const ENTER = 'cubic-bezier(.05,.7,.1,1)';
+const EXIT = 'cubic-bezier(.3,0,.8,.15)';
+let state = null;
+const frames = [...document.querySelectorAll('.frame')].map((el) => ({ el, v: el.dataset.v, ui: { idx: 0, draft: '', done: new Map(), main: 'quota' } }));
+
+function paint(f) {
+  mount(f.el, devtoolsView(state, { pet: livePet(loadPet()), ui: f.ui }));
+  if (f.v === 'c') {
+    const right = f.el.querySelectorAll('.dt-col')[1];
+    right.insertAdjacentHTML('afterbegin', `<div class="seg" role="tablist" data-on="${f.ui.main}">
+      <i class="seg-ind" aria-hidden="true"></i>
+      <button type="button" role="tab" data-seg="quota" aria-selected="${f.ui.main === 'quota'}">Hạn mức</button>
+      <button type="button" role="tab" data-seg="task" aria-selected="${f.ui.main === 'task'}">Việc tiếp theo</button>
+    </div>`);
+  }
+  for (const c of f.el.querySelectorAll('.dt-fill')) c.classList.toggle('more', c.scrollHeight - c.scrollTop > c.clientHeight + 2);
+}
+
+const keyOf = (card) => (card.classList.contains('dt-task') || card.querySelector('.dt-task-t, .dt-none') ? 'task' : 'quota');
+
+/** A, B: hai thẻ bay chéo từ chỗ cũ sang chỗ mới (bóng ma co giãn theo khung đích), thẻ thật hiện dần ở chỗ mới. */
+function flyAndSwap(f, to) {
+  if (reduce.matches) { f.ui.main = to; return paint(f); }
+  const box = f.el.getBoundingClientRect();
+  const old = new Map();
+  for (const c of f.el.querySelectorAll('.dt-col > .dt-fill')) {
+    const r = c.getBoundingClientRect();
+    const g = c.cloneNode(true);
+    g.classList.add('ghost');
+    Object.assign(g.style, { left: `${r.left - box.left}px`, top: `${r.top - box.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    old.set(keyOf(c), { r, g });
+  }
+  f.ui.main = to;
+  paint(f);
+  for (const c of f.el.querySelectorAll('.dt-col > .dt-fill')) {
+    const o = old.get(keyOf(c));
+    if (!o) continue;
+    const n = c.getBoundingClientRect();
+    f.el.append(o.g);
+    const dx = n.left - o.r.left, dy = n.top - o.r.top, sx = n.width / o.r.width, sy = n.height / o.r.height;
+    o.g.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, opacity: 0 },
+    ], { duration: 320, easing: EASE }).finished.then(() => o.g.remove());
+    c.animate([
+      { opacity: 0, transform: `translate(${-dx * 0.25}px, ${-dy * 0.25}px)` },
+      { opacity: 1, transform: 'none' },
+    ], { duration: 320, delay: 60, easing: ENTER, fill: 'backwards' });
+  }
+}
+
+/** C: vạch chọn trượt (CSS), nội dung cũ trượt ra, mới trượt vào theo hướng của mục được chọn. */
+async function segSwitch(f, to) {
+  if (to === f.ui.main) return;
+  const dir = to === 'task' ? 1 : -1;
+  const seg = f.el.querySelector('.seg');
+  seg.dataset.on = to;
+  for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-selected', String(b.dataset.seg === to));
+  const card = f.el.querySelectorAll('.dt-col')[1].querySelector('.dt-fill');
+  if (!reduce.matches) {
+    await card.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-16 * dir}px)` }], { duration: 120, easing: EXIT, fill: 'forwards' }).finished;
+  }
+  f.ui.main = to;
+  paint(f);
+  if (!reduce.matches) {
+    f.el.querySelectorAll('.dt-col')[1].querySelector('.dt-fill')
+      .animate([{ opacity: 0, transform: `translateX(${16 * dir}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: ENTER });
+  }
+}
+
+for (const f of frames) {
+  f.el.addEventListener('click', (e) => {
+    const sw = e.target.closest('[data-main]');
+    if (sw) return flyAndSwap(f, sw.dataset.main);
+    const sg = e.target.closest('[data-seg]');
+    if (sg) return segSwitch(f, sg.dataset.seg);
+    const st = e.target.closest('[data-step]');
+    if (st) { f.ui.idx += 1; paint(f); }
+    if (e.target.closest('[data-go], a')) e.preventDefault();
+  });
+  f.el.addEventListener('scroll', (e) => {
+    const c = e.target;
+    if (c.classList?.contains('dt-fill')) c.classList.toggle('more', c.scrollHeight - c.scrollTop > c.clientHeight + 2);
+  }, true);
+}
+
+state = await (await fetch('/api/state')).json();
+frames.forEach(paint);
+</script>
+</body>
+</html>

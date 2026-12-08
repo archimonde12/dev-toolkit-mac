@@ -1,54 +1,110 @@
 import AppKit
 
-/// Menu bar image for Dev Tools: the `{}` glyph, optionally followed by two compact rows
-///   {}  CPU  11%
-///       RAM  82%
+/// Menu bar image for Dev Tools: the `{}` glyph, then optional CPU/RAM rows, then optional Claude quota (NOW)
+///   {}  CPU  11%   CLAUDE
+///       RAM  82%   11%·41%
 /// Normal: template image → macOS tints it like system menu bar icons.
-/// Hot (≥ threshold): the whole image (glyph included) is drawn red so it stands out.
+/// Hot (CPU or RAM ≥ threshold): only the CPU/RAM rows turn red.
+/// NOW alert (from the server): `dot` amber dot, `bang` red disc with "!", `flood` red disc + red quota text.
+/// Either one makes the image non-template; it is then drawn with dynamic colours that resolve in the menu bar.
 enum StatusImage {
     static let height: CGFloat = 18
     static let glyphWidth: CGFloat = 18
     static let statsWidth: CGFloat = 43   // fits "CPU 100%" with a gap
     static let gap: CGFloat = 4
+    /// Space around the thin divider between the machine stats and the Claude quota.
+    static let quotaGap: CGFloat = 9
+    /// Room for the alert mark, added only while an alert shows.
+    static let markWidth: CGFloat = 10
 
-    static func width(showStats: Bool) -> CGFloat {
-        showStats ? glyphWidth + gap + statsWidth : glyphWidth
+    static let labelFont = NSFont.systemFont(ofSize: 7.5, weight: .bold)
+    static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .bold)
+
+    /// Left-aligned and sized to what it shows, so it sits right after CPU/RAM with no padding.
+    /// Never narrower than the CLAUDE label, so "—·—" while the server is down keeps its width.
+    static func textWidth(_ text: String) -> CGFloat {
+        ceil(max((text as NSString).size(withAttributes: [.font: valueFont]).width,
+                 ("CLAUDE" as NSString).size(withAttributes: [.font: labelFont, .kern: 0.6]).width))
     }
 
-    /// `cpu`/`ram` are preformatted ("11%", "–"); ignored when `showStats` is false.
-    static func make(showStats: Bool, cpu: String = "", ram: String = "", hot: Bool = false) -> NSImage {
-        let size = NSSize(width: width(showStats: showStats), height: height)
-        let color: NSColor = hot ? .systemRed : .black // black = full opacity for template tinting
+    static func quotaWidth(_ q: NowBadge) -> CGFloat {
+        textWidth(q.quotaText) + (q.alertLevel == nil ? 1 : markWidth)
+    }
+
+    static func width(showStats: Bool, quota: NowBadge? = nil) -> CGFloat {
+        var w = showStats ? glyphWidth + gap + statsWidth : glyphWidth
+        if let quota { w += quotaGap + quotaWidth(quota) }
+        return w
+    }
+
+    /// `cpu`/`ram` are preformatted ("11%", "–"); ignored when `showStats` is false. `quota` nil = no quota section.
+    static func make(showStats: Bool, cpu: String = "", ram: String = "", hot: Bool = false, quota: NowBadge? = nil) -> NSImage {
+        let size = NSSize(width: width(showStats: showStats, quota: quota), height: height)
+        let alert = quota?.alertLevel
+        let template = !hot && alert == nil
+        // Template: black = full opacity, macOS tints it. Otherwise labelColor, resolved while the button draws.
+        let ink: NSColor = template ? .black : .labelColor
         let image = NSImage(size: size, flipped: false) { rect in
-            // Glyph, vertically centred in its slot.
             let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
-                .applying(.init(paletteColors: [color]))
+                .applying(.init(paletteColors: [ink]))
             if let glyph = NSImage(systemSymbolName: "curlybraces", accessibilityDescription: "Dev Tools")?
                 .withSymbolConfiguration(config) {
                 let g = glyph.size
                 glyph.draw(in: NSRect(x: (glyphWidth - g.width) / 2, y: (rect.height - g.height) / 2,
                                       width: g.width, height: g.height))
             }
-            guard showStats else { return true }
+            var x = glyphWidth
 
-            let labelAttrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 7.5, weight: .bold), .foregroundColor: color,
-            ]
-            let valueAttrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .bold), .foregroundColor: color,
-            ]
-            let x0 = glyphWidth + gap
-            func row(_ label: String, _ value: String, baseline y: CGFloat) {
-                (label as NSString).draw(at: NSPoint(x: x0, y: y + 1), withAttributes: labelAttrs)
-                let text = value as NSString
-                let w = text.size(withAttributes: valueAttrs).width
-                text.draw(at: NSPoint(x: rect.width - w, y: y), withAttributes: valueAttrs)
+            if showStats {
+                let color: NSColor = hot ? .systemRed : ink
+                let x0 = x + gap, x1 = x0 + statsWidth
+                func row(_ label: String, _ value: String, baseline y: CGFloat) {
+                    (label as NSString).draw(at: NSPoint(x: x0, y: y + 1),
+                                             withAttributes: [.font: labelFont, .foregroundColor: color])
+                    let attrs: [NSAttributedString.Key: Any] = [.font: valueFont, .foregroundColor: color]
+                    let text = value as NSString
+                    text.draw(at: NSPoint(x: x1 - text.size(withAttributes: attrs).width, y: y), withAttributes: attrs)
+                }
+                row("CPU", cpu, baseline: 7.5)
+                row("RAM", ram, baseline: -1.5)
+                x = x1
             }
-            row("CPU", cpu, baseline: 7.5)
-            row("RAM", ram, baseline: -1.5)
+
+            if let q = quota {
+                // Divider: CPU/RAM is this Mac, the rest is Claude. Same ink as the text, faint.
+                ink.withAlphaComponent(0.3).setFill()
+                NSRect(x: x + (quotaGap - 1) / 2, y: 3, width: 1, height: rect.height - 6).fill()
+                let x0 = x + quotaGap
+                // Dimmed when the number is not current, unless an alert speaks for the icon (as in NOW).
+                let dimText = q.dim && alert == nil
+                let valueColor: NSColor = alert == "flood" ? Tones.crit : ink
+                let label = NSAttributedString(string: "CLAUDE", attributes: [
+                    .font: labelFont, .kern: 0.6, .foregroundColor: ink.withAlphaComponent(dimText ? 0.3 : 0.6),
+                ])
+                let value = NSAttributedString(string: q.quotaText, attributes: [
+                    .font: valueFont, .foregroundColor: valueColor.withAlphaComponent(dimText ? 0.4 : 1),
+                ])
+                label.draw(at: NSPoint(x: x0, y: 8.5))
+                value.draw(at: NSPoint(x: x0, y: -1.5))
+
+                if let alert {
+                    let bang = alert != "dot"
+                    let d: CGFloat = bang ? 8 : 5
+                    let box = NSRect(x: rect.width - d, y: rect.height - d, width: d, height: d)
+                    (bang ? Tones.crit : Tones.warn).setFill()
+                    NSBezierPath(ovalIn: box).fill()
+                    if bang {
+                        let ex = NSAttributedString(string: "!", attributes: [
+                            .font: NSFont.systemFont(ofSize: 6.5, weight: .heavy), .foregroundColor: NSColor.white,
+                        ])
+                        let es = ex.size()
+                        ex.draw(at: NSPoint(x: box.midX - es.width / 2, y: box.midY - es.height / 2))
+                    }
+                }
+            }
             return true
         }
-        image.isTemplate = !hot
+        image.isTemplate = template
         return image
     }
 }

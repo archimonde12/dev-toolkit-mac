@@ -1,4 +1,4 @@
-// Dev Tools menu bar app: shows index.html in a popover under a menu bar icon.
+// Dev Tools menu bar app: shows index.html in a popover under a menu bar icon, plus the NOW tab and Claude quota.
 // No browser needed. Global hotkey: Control+Option+T.
 // Also shows CPU/RAM next to the icon (merged from MiniStats), a System tab in the panel (CPU, memory,
 // network, disk) and a CPU/RAM dashboard on right-click.
@@ -20,6 +20,22 @@ final class ClipBridge: NSObject, WKScriptMessageHandlerWithReply {
     }
 }
 
+/// Page → app messages from the NOW tab: "open" → show the NOW view if the server answers (replies whether it
+/// did), "close" → hide it, "restart" → restart the server, then reply whether it answers.
+final class NowBridge: NSObject, WKScriptMessageHandlerWithReply {
+    var onOpen: (@escaping (Bool) -> Void) -> Void = { $0(false) }
+    var onClose: () -> Void = {}
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        switch m.body as? String {
+        case "open": onOpen { replyHandler($0, nil) }
+        case "close": onClose(); replyHandler(true, nil)
+        case "restart": NowClient.restartServer { NowClient.ping { replyHandler($0, nil) } }
+        default: replyHandler(nil, "unknown message")
+        }
+    }
+}
+
 /// Page → app messages from the System tab.
 final class SysBridge: NSObject, WKScriptMessageHandler {
     var onOpen: () -> Void = {}
@@ -33,14 +49,31 @@ final class SysBridge: NSObject, WKScriptMessageHandler {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDelegate, NSPopoverDelegate {
     let selfTest = CommandLine.arguments.contains("--selftest")
     var item: NSStatusItem!
     let popover = NSPopover()
     var web: WKWebView!
     var hotKey: EventHotKeyRef?
     let clip = ClipBridge()
+    let clipController = ClipController()   // ⌘⇧V clipboard stack + ⌃⇧T T translate (Clip/)
     let sys = SysBridge()
+    let nowBridge = NowBridge()
+    let portsBridge = PortsBridge()
+
+    // Claude quota from the NOW server, polled every 30 s (the server's own scan rhythm; asking more often
+    // only returns the same numbers). Drawn next to CPU/RAM unless turned off in the right-click menu.
+    static let showQuotaKey = "showClaudeQuotaInMenuBar"
+    var showQuota: Bool {
+        get { UserDefaults.standard.object(forKey: Self.showQuotaKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: Self.showQuotaKey) }
+    }
+    var nowBadge = NowBadge()
+    var nowTimer: Timer?
+    /// The NOW tab: now/public/popover.html in its own web view, laid over the content area right of the rail.
+    /// Created on first use, emptied (about:blank) whenever it is hidden so nothing polls while unseen.
+    var nowWeb: WKWebView?
+    static let railWidth: CGFloat = 56
 
     // CPU/RAM (Stats/*.swift). Sampled every `statsInterval` (1/2/5 s, Scan Speed menu, default 2 s);
     // the timer runs in .common mode so the dashboard keeps updating while the right-click menu is open.
@@ -101,6 +134,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         sys.onOpen = { [weak self] in self?.popover.performClose(nil); self?.openActivityMonitor() }
         sys.onPublicIP = { [weak self] in self?.lookUpPublicIP() }
         ucc.add(sys, name: "sys")
+        ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
+        ucc.addScriptMessageHandler(portsBridge, contentWorld: .page, name: "ports")
+        ucc.addScriptMessageHandler(RegexBridge(), contentWorld: .page, name: "rx")
+        ucc.addScriptMessageHandler(ClipHistoryBridge(clipController), contentWorld: .page, name: "cliphist")
         ucc.addUserScript(WKUserScript(source: """
           Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
             writeText: t => window.webkit.messageHandlers.clip.postMessage({ write: String(t) }),
@@ -116,10 +153,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         web.navigationDelegate = self
         web.loadFileURL(html, allowingReadAccessTo: html.deletingLastPathComponent())
 
-        let vc = NSViewController(); vc.view = web
+        // The panel holds the main page plus, above it, the NOW view (shown only on the NOW tab).
+        let box = NSView(frame: web.frame)
+        web.autoresizingMask = [.width, .height]
+        box.addSubview(web)
+        nowBridge.onOpen = { [weak self] done in self?.openNowView(done) ?? done(false) }
+        nowBridge.onClose = { [weak self] in self?.closeNowView() }
+        let vc = NSViewController(); vc.view = box
         popover.contentViewController = vc
         popover.contentSize = web.frame.size
         popover.behavior = .transient
+        popover.delegate = self
         popover.animates = false
 
         item = NSStatusBar.system.statusItem(withLength: StatusImage.width(showStats: showStats) + 6)
@@ -130,7 +174,102 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             b.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
         registerHotKey()
+        clipController.start()
+        // The Clip tab repaints itself when a new clip arrives; picking a clip closes the panel and hands focus back for the paste.
+        clipController.onChange = { [weak self] in self?.web.evaluateJavaScript("window.clipLoad && clipLoad()") }
+        clipController.onPickFromPage = { [weak self] in self?.popover.performClose(nil); NSApp.hide(nil) }
         startStats()
+        startNow()
+    }
+
+    func applicationWillTerminate(_ n: Notification) { clipController.stop() }
+
+    // MARK: NOW (Claude quota)
+
+    func startNow() {
+        NowClient.ensureServer { [weak self] in self?.refreshNowBadge() }
+        let t = Timer(timeInterval: 30, repeats: true) { [weak self] _ in self?.refreshNowBadge() }
+        t.tolerance = 5
+        RunLoop.main.add(t, forMode: .common)
+        nowTimer = t
+    }
+
+    func refreshNowBadge() {
+        guard showQuota else { return }
+        NowClient.fetchBadge { [weak self] b in self?.nowBadge = b; self?.updateStatusImage() }
+    }
+
+    @objc func toggleShowQuota() { showQuota.toggle(); updateStatusImage(); refreshNowBadge() }
+    @objc func openNowTab() { switchTab("now"); show() }
+    @objc func openNowWindow() { NowClient.openDashboard() }
+    @objc func restartNowServer() { NowClient.restartServer { [weak self] in self?.refreshNowBadge() } }
+
+    /// The NOW tab holds a live connection that keeps the server scanning; drop it while the panel is closed.
+    func popoverDidClose(_ n: Notification) {
+        closeNowView()
+        web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(false)")
+    }
+
+    func openNowView(_ done: @escaping (Bool) -> Void) {
+        NowClient.ping { [weak self] up in
+            guard let self, up else { return done(false) }
+            let v = self.nowWeb ?? self.makeNowWeb()
+            v.load(URLRequest(url: URL(string: "\(NowClient.base)/popover.html")!))
+            v.isHidden = false
+            done(true)
+        }
+    }
+
+    func closeNowView() {
+        guard let v = nowWeb, !v.isHidden else { return }
+        v.isHidden = true
+        v.load(URLRequest(url: URL(string: "about:blank")!))
+    }
+
+    func makeNowWeb() -> WKWebView {
+        let box = popover.contentViewController!.view
+        let r = box.bounds
+        let v = WKWebView(frame: NSRect(x: Self.railWidth, y: 0, width: r.width - Self.railWidth, height: r.height),
+                          configuration: WKWebViewConfiguration())
+        v.autoresizingMask = [.width, .height]
+        v.navigationDelegate = self
+        v.setValue(false, forKey: "drawsBackground")
+        v.isHidden = true
+        box.addSubview(v, positioned: .above, relativeTo: web)
+        nowWeb = v
+        return v
+    }
+
+    /// Links in the NOW view use `now://open?view=…`: open that screen of the full dashboard in its own window.
+    func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard w === nowWeb, let url = action.request.url, url.scheme == "now" || url.scheme == "claude" else {
+            return decisionHandler(.allow)
+        }
+        decisionHandler(.cancel)
+        // Only the NOW page itself may use these doors, never a page it navigated to.
+        guard let page = w.url, page.host == "localhost", page.port.map(String.init) == NowConfig.port else { return }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func param(_ name: String) -> String? { items.first { $0.name == name }?.value }
+
+        switch (url.scheme, url.host) {
+        case ("now", "copy"):
+            // The page runs on localhost and cannot reach the clipboard itself. The popover stays open.
+            guard let text = param("text"), !text.isEmpty else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+        case ("now", _):
+            NowClient.openDashboard(view: param("view"))
+            popover.performClose(nil)
+        case ("claude", "code"):
+            // Claude Code links: `code/new` opens a DRAFT session (the user still presses send),
+            // `code/continue?session=local_…` opens an existing one. Nothing runs from here.
+            guard ["/new", "/continue"].contains(url.path) else { return }
+            NSWorkspace.shared.open(url)
+            popover.performClose(nil)
+        default:
+            return
+        }
     }
 
     // MARK: CPU / RAM
@@ -312,9 +451,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let cpuText = cpu.map { Fmt.percent($0.total) } ?? "–"
         let ramText = memory.map { Fmt.percent($0.usedPercent) } ?? "–"
         let hot = (cpu?.total ?? 0) >= Level.hotPercent || (memory?.usedPercent ?? 0) >= Level.hotPercent
-        item.length = StatusImage.width(showStats: showStats) + 6
-        item.button?.image = StatusImage.make(showStats: showStats, cpu: cpuText, ram: ramText, hot: showStats && hot)
-        item.button?.toolTip = "Dev Tools  (⌃⌥T) · CPU \(cpuText) · RAM \(ramText)"
+        let quota = showQuota ? nowBadge : nil
+        item.length = StatusImage.width(showStats: showStats, quota: quota) + 6
+        item.button?.image = StatusImage.make(showStats: showStats, cpu: cpuText, ram: ramText, hot: showStats && hot, quota: quota)
+        item.button?.toolTip = "Dev Tools  (⌃⌥T) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "")
     }
 
     @objc func toggleShowStats() { showStats.toggle(); updateStatusImage() }
@@ -339,6 +479,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
         sampleNetAndDiskIfStale()
         pushStatsToPage()
+        web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(true)")
+        web.evaluateJavaScript("window.clipFresh && clipFresh()")
         popover.contentViewController?.view.window?.makeKey()
         web.window?.makeFirstResponder(web)
     }
@@ -362,6 +504,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let stats = m.addItem(withTitle: "Show CPU/RAM in Menu Bar", action: #selector(toggleShowStats), keyEquivalent: "")
         stats.state = showStats ? .on : .off
         m.addItem(scanSpeedItem())
+        m.addItem(.separator())
+        m.addItem(withTitle: "Open NOW Tab", action: #selector(openNowTab), keyEquivalent: "")
+        m.addItem(withTitle: "Open NOW Dashboard in a Window", action: #selector(openNowWindow), keyEquivalent: "")
+        m.addItem(withTitle: "Restart NOW Server", action: #selector(restartNowServer), keyEquivalent: "")
+        let quota = m.addItem(withTitle: "Show Claude Quota in Menu Bar", action: #selector(toggleShowQuota), keyEquivalent: "")
+        quota.state = showQuota ? .on : .off
         m.addItem(.separator())
         m.addItem(withTitle: "Open  (⌃⌥T)", action: #selector(openFromMenu), keyEquivalent: "")
         m.addItem(withTitle: "Reload", action: #selector(reload), keyEquivalent: "")
@@ -434,9 +582,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
     // `DevTools --selftest`: load the page, round-trip the clipboard bridge, print the result and quit.
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        guard w === web else { return }
         loaded = true
         if let t = pendingTab { pendingTab = nil; switchTab(t) }
+        if popover.isShown { w.evaluateJavaScript("nowPanelShown(true)") }
         pushStatsToPage()
+        if let i = CommandLine.arguments.firstIndex(of: "--probe-now") { probeNow(w, png: CommandLine.arguments.dropFirst(i + 1).first); return }
         guard selfTest else { return }
         // Two samples (≥ 2 s) are needed before rates exist: push, then read back what the System tab shows.
         refreshStats()
@@ -447,21 +598,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             }
         }
         let js = "await new Promise(r => setTimeout(r, 2600)); await navigator.clipboard.writeText('devtools-selftest'); " +
-                 "return [document.title, typeof tick, await navigator.clipboard.readText()].join(' | ')"
+                 "const rx = document.querySelector('#rxPat'), tx = document.querySelector('#rxText'); " +
+                 "tx.value = 'a'.repeat(40) + 'b'; rx.value = '(a|aa)+$'; rx.dispatchEvent(new Event('input')); " +
+                 "await new Promise(r => setTimeout(r, 4000)); " +
+                 "return [document.title, typeof tick, await navigator.clipboard.readText(), " +
+                 "'regex ' + (window.webkit?.messageHandlers?.rx ? 'bridge' : rxNoWorker ? 'inline' : 'worker') + ': ' + document.querySelector('#rxOut').innerText.slice(0, 60)].join(' | ')"
         let saved = NSPasteboard.general.string(forType: .string)
-        w.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { r in
+        w.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { [self] r in
             print("selftest:", (try? r.get()) as Any)
+            // Clipboard stack: the page's writeText above went through the pasteboard, so the watcher must have it.
+            let titles = (clipController.snapshot()["items"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
+            print("clip:", titles.contains("devtools-selftest") ? "ghi được, tab Clip có mục vừa chép" : "KHÔNG thấy mục vừa chép", "·", titles.count, "mục")
             NSPasteboard.general.clearContents()
             if let saved { NSPasteboard.general.setString(saved, forType: .string) }
-            exit(0)
+            // Open ports: the advice for each listener, and a real HTTP probe from inside the bundle (ATS applies here).
+            DispatchQueue.global().async {
+                let rows = Ports.list()
+                print("ports:", rows.count, "cổng ·", rows.filter { $0.dev }.map { "\($0.port) \(PortAdvice.assess($0.facts).level.rawValue)" }.joined(separator: ", "))
+                Ports.probe(port: 4400) { r in
+                    print("probe 4400:", r["status"].map { "HTTP \($0)" } ?? "không trả lời (\(r["error"] ?? "-"))", r["title"] ?? "")
+                    exit(0)
+                }
+            }
         }
     }
+    /// `DevTools --probe-now [file.png]`: open the NOW tab off-screen, print what the page shows after 5 s,
+    /// save a snapshot of the web view, then quit. The panel cannot be captured from a terminal, this can.
+    func probeNow(_ w: WKWebView, png: String?) {
+        w.evaluateJavaScript("setTab('now'); nowPanelShown(true)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+            let js = "JSON.stringify({ tab: document.body.dataset.tab, nav: !$('#navNow').hidden, live: nowLive, " +
+                     "msg: $('#nowState').hidden ? null : $('#nowMsg').textContent })"
+            w.evaluateJavaScript(js) { r, e in
+                print("probe-now:", r ?? e as Any, "· view:", self.nowWeb.map { "\($0.isHidden ? "hidden" : "shown") \($0.frame) \($0.url?.absoluteString ?? "-")" } ?? "none")
+                (self.nowWeb.flatMap { $0.isHidden ? nil : $0 } ?? w).takeSnapshot(with: nil) { img, _ in
+                    if let png, let img, let tiff = img.tiffRepresentation,
+                       let data = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                        try? data.write(to: URL(fileURLWithPath: png))
+                    }
+                    exit(0)
+                }
+            }
+        }
+    }
+
     // devtools://json and devtools://timestamp (used by the widget) open the panel on that tab.
     var loaded = false
     var pendingTab: String?
     @objc func handleURL(_ e: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let s = e.paramDescriptor(forKeyword: keyDirectObject)?.stringValue, let u = URL(string: s) else { return }
-        let tab = ["json": "json", "encode": "enc", "generate": "gen", "system": "sys"][u.host ?? ""] ?? "ts"
+        let tab = ["json": "json", "encode": "enc", "generate": "gen", "system": "sys", "now": "now"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }
             show()
@@ -473,7 +659,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     func registerHotKey() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, ctx in
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, ctx in
+            // Only ⌃⌥T ('DEVT'): the clipboard hotkeys ('CLST') have their own handler.
+            var key = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                              nil, MemoryLayout<EventHotKeyID>.size, nil, &key)
+            guard key.signature == OSType(0x44455654) else { return OSStatus(eventNotHandledErr) }
             let me = Unmanaged<AppDelegate>.fromOpaque(ctx!).takeUnretainedValue()
             DispatchQueue.main.async { me.toggle() }
             return noErr

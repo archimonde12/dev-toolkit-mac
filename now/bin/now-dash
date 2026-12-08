@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Mở NOW dashboard. Nếu nó chưa chạy thì nhờ launchd dựng lên.
+#
+# Bản trước tự `nohup node server.js &` ở đây, và đó chính là cái bẫy của B16: tiến trình
+# sinh ra là CON của terminal (hoặc của phiên Claude đang gọi lệnh này), nên nó chết theo
+# cái cửa sổ đã đẻ ra nó. Giờ chỉ có MỘT nơi được phép dựng server: LaunchAgent
+# io.github.archi-ai-labs.now-dash — nó treo thẳng dưới launchd, không dưới ai khác.
+#
+# `--no-open` chỉ dựng server rồi thoát, không mở gì cả. Đó là chế độ dành cho app trên
+# thanh menu (`NowClient.ensureServer` trong devtools/macos/Now/ gọi đúng cờ này): phần
+# dựng server phải dùng lại đúng bản này, vì hai bản của cùng một logic là hai bản sẽ trôi
+# khỏi nhau.
+set -euo pipefail
+
+OPEN=1
+[[ "${1:-}" == "--no-open" ]] && OPEN=0
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PORT="${NOW_PORT:-4400}"
+URL="http://localhost:${PORT}"
+LABEL="io.github.archi-ai-labs.now-dash"
+PLIST="$HOME/Library/LaunchAgents/${LABEL}.plist"
+
+alive() { curl -sf -o /dev/null --max-time 1 "${URL}/api/ping"; }
+
+# Lượt quét đầu mất 4–6 giây; cổng mở trước khi quét xong nên ping ăn sớm hơn thế.
+wait_alive() {
+  for _ in $(seq 1 60); do
+    alive && return 0
+    sleep 0.25
+  done
+  return 1
+}
+
+# ── Nâng cấp ────────────────────────────────────────────────────────────────
+# NOW giờ nằm trong repo dev-toolkit-mac. Nâng cấp = kéo repo đó rồi dựng lại Dev Tools
+# (devtools/macos/build.sh cũng cài lại service này).
+if [[ "${1:-}" == "upgrade" ]]; then
+  echo "NOW nằm trong dev-toolkit-mac: git pull ở repo đó rồi chạy devtools/macos/build.sh." >&2
+  exit 64 # EX_USAGE
+fi
+
+if alive; then
+  echo "Dashboard đã chạy sẵn ở ${URL}"
+else
+  if [[ -f "$PLIST" ]]; then
+    echo "Nhờ launchd dựng ${LABEL} …"
+    # bootstrap cho lần đầu (chưa đăng ký), kickstart cho lần sau (đã đăng ký nhưng đang
+    # dừng). Cái nào cũng có thể "thất bại" vì lý do vô hại nên nuốt lỗi rồi đo bằng ping.
+    launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null || true
+    launchctl kickstart "gui/$(id -u)/${LABEL}" 2>/dev/null || true
+  elif (( OPEN )); then
+    echo "Chưa cài LaunchAgent — xem README.md §Cài, gỡ, và sự cố thường gặp. Tạm chạy ở tiền cảnh (Ctrl-C để dừng):"
+    exec "${ROOT}/bin/now-dash-service"
+  else
+    # Người gọi là app trên Dock, không phải terminal: không có ai để mà Ctrl-C, nên
+    # chạy tiền cảnh ở đây nghĩa là treo im lặng mãi mãi. Báo lỗi để launcher hiện hộp
+    # thoại kèm cách chữa.
+    echo "Chưa cài LaunchAgent — chạy ./bin/install-service hoặc xem README.md" >&2
+    exit 78 # EX_CONFIG
+  fi
+
+  wait_alive || { echo "Không lên được. Log: ~/.now-dashboard/service.err.log" >&2; exit 1; }
+fi
+
+(( OPEN )) || exit 0
+
+open "$URL" 2>/dev/null || echo "Mở thủ công: ${URL}"
