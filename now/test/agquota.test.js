@@ -180,3 +180,36 @@ test('ảnh chụp cũ bị gắn cờ stale', () => {
   assert.equal(old.stale, true);
   assert.equal(old.ageMs, 30 * 60_000);
 });
+
+test('serverPid: bỏ qua tiến trình lịch `multicall`, lấy server --standalone (Antigravity 2.39)', async () => {
+  const { serverPid } = await import('../src/collect/agquota.js');
+  const LS = '/Applications/Antigravity.app/Contents/Resources/bin/language_server';
+  const procs = {
+    args: new Map([
+      [25926, `${LS} multicall schedule 0 9 * * 1 agentapi new-conversation …`],
+      [25927, `${LS} multicall schedule 0 8 * * * agentapi new-conversation …`],
+      [42544, `${LS} --standalone --override_ide_name antigravity --https_server_port 0`],
+    ]),
+  };
+  assert.equal(serverPid(procs), 42544);
+  // Chỉ còn tiến trình lịch: coi như app đang đóng, không dò nhầm vào nó.
+  assert.equal(serverPid({ args: new Map([[25926, `${LS} multicall schedule 0 9 * * 1 agentapi x`]]) }), null);
+  // Bản cũ không có `--standalone`: vẫn nhận server thường.
+  assert.equal(serverPid({ args: new Map([[7, `${LS} --api_server_url https://x`]]) }), 7);
+});
+
+test('hubOf: đọc tờ khai daemon đúng PID, bỏ tờ khai cũ và tờ hỏng', async () => {
+  const { hubOf } = await import('../src/collect/agquota.js');
+  const fs = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'aghub-'));
+  await fs.writeFile(path.join(dir, 'hub_1.json'), JSON.stringify({ pid: 11, httpPort: 1, csrfToken: 'old' }));
+  await fs.writeFile(path.join(dir, 'hub_2.json'), '{ hỏng');
+  await fs.writeFile(path.join(dir, 'hub_3.json'), JSON.stringify({ pid: 42, httpPort: 54967, csrfToken: 'tok' }));
+  await fs.writeFile(path.join(dir, 'other.json'), JSON.stringify({ pid: 42, httpPort: 9, csrfToken: 'x' }));
+  assert.deepEqual(await hubOf(42, dir), { pid: 42, port: 54967, token: 'tok' });
+  assert.equal(await hubOf(99, dir), null);
+  assert.equal(await hubOf(42, path.join(dir, 'missing')), null);
+  await fs.rm(dir, { recursive: true });
+});

@@ -531,6 +531,7 @@ export function cursorTab(c, e) {
 const AG_NOTE = {
   'not-running': 'tools.agQClosed',
   'no-port': 'tools.agQNoPort',
+  locked: 'tools.agQLocked',
   http: 'tools.agQHttp',
   timeout: 'tools.agQOffline',
   network: 'tools.agQOffline',

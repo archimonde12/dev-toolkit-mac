@@ -206,6 +206,9 @@ root.addEventListener('click', (e) => {
     return render();
   }
 
+  const app = e.target.closest('[data-app]');
+  if (app) return leave(`now://app?${new URLSearchParams({ name: app.dataset.app })}`);
+
   const go = e.target.closest('[data-go]');
   if (go) {
     handled(go.dataset.lead);

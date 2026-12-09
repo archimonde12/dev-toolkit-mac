@@ -779,6 +779,38 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .cron-fields b{display:block;font:600 13px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cron-fields span{display:block;font-size:11.5px;color:var(--mute)}
 .curl-note{margin:8px 0 0}
+
+/* ---------- Liquid Glass (macOS 26/27) ----------
+   HIG Materials: glass is for the navigation layer only, never the content layer.
+   The menu bar app puts an NSGlassEffectView (regular) under this page and sets html.glass (DevTools.swift);
+   the page column then goes transparent so that glass shows, while the rail and the content column stay solid.
+   A web page cannot draw real glass: backdrop-filter only sees web content, never the desktop.
+   Reduce Transparency or Increase Contrast: the app removes html.glass (it watches the macOS settings), so every
+   surface stays solid (contrast-aa). Not a media query: WKWebView answers false to prefers-reduced-transparency,
+   whatever its value, so a query here would never turn glass on. */
+  html.glass body{background:transparent}
+  html.glass .content{background:var(--bg)}
+  /* The rail keeps its dark solid strip (chosen 09/12, option C): it is the top level, the page column under it is the
+     second level, and two different materials keep the two levels apart. Only the page column shows the glass. */
+  html.glass .subnav{background:transparent;border-right:0;box-shadow:inset -1px 0 0 color-mix(in srgb,var(--ink) 10%,transparent)}
+  html.glass .subnav a:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+  html.glass .subnav a[aria-current=page]{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+  html.glass .subnav a .cnt .pv{box-shadow:none}
+
+  /* Floating layers (dropdown, explanation bubble, ⌘K, toast): one glass recipe.
+     They sit over web content, so backdrop-filter is honest here. The fill stays at least 86% / 94% opaque so that
+     --mute text keeps 4.5:1 even over black or white; the look comes from the light top edge and the dark rim (27 style). */
+  html.glass :is(.dd-list,.tip,.pal,#toast){
+    --glass-fill:color-mix(in srgb,var(--surface) 86%,transparent);
+    --glass-rim:0 0 0 1px rgb(0 0 0 / .14);--glass-top:inset 0 1px 0 rgb(255 255 255 / .9);
+    background:var(--glass-fill);-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);border-color:transparent}
+  @media (prefers-color-scheme:dark){html.glass :is(.dd-list,.tip,.pal,#toast){
+    --glass-fill:color-mix(in srgb,var(--surface) 94%,transparent);
+    --glass-rim:0 0 0 1px rgb(0 0 0 / .6);--glass-top:inset 0 1px 0 rgb(255 255 255 / .14)}}
+  html.glass .dd-list{box-shadow:var(--glass-top),var(--glass-rim),0 10px 28px -8px rgb(0 0 0 / .25)}
+  html.glass .tip{box-shadow:var(--glass-top),var(--glass-rim),0 18px 48px -12px rgb(0 0 0 / .35)}
+  html.glass .pal{box-shadow:var(--glass-top),var(--glass-rim),0 24px 60px -12px #00000066}
+  html.glass #toast{color:var(--ink);box-shadow:var(--glass-top),var(--glass-rim),0 8px 24px -8px rgb(0 0 0 / .3)}
 </style>
 </head>
 <body data-tab="ts">

@@ -18,6 +18,7 @@ import { briefing, toolWindows } from './butler.js';
 import { stripRows, spentText, cardText, quotaBar, usedText, stamp, wasteOf, pctText, forecastTip, barColor } from './quota.js';
 import { parseTip } from './tip.js';
 import { scene, saying, quotaNote, WORK_TONE } from './menubar-view.js';
+import { surfaceIcon } from './surface.js';
 
 /** Bề rộng cột trái: đúng khổ mà khung cảnh quản gia và thanh hạn mức được vẽ cho (360pt trừ lề thẻ). */
 const SIDE_W = 330;
@@ -276,10 +277,31 @@ function quotaWin(r, o) {
   </div>`;
 }
 
-function quotaGroup(name, rows, o) {
+/** Tên nhóm nào mở được app tương ứng (Dev Tools chỉ cho mở hai app này, xem `now://app`). */
+const APP_OF = { Claude: 'claude', Antigravity: 'antigravity' };
+const GO_ICON = html`<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>`;
+
+/** Số của nguồn này là ảnh chụp cũ (vd. Antigravity đang tắt nên không hỏi được): nói rõ
+ * số từ bao giờ và cách làm mới, không thì phần trăm cũ trông y như số của bây giờ. */
+function staleNote(src, name) {
+  if (!src?.stale || src.at == null) return '';
+  // Chỉ mời mở app khi app đang đóng thật. App mở rồi mà vẫn không đọc được (vd. Antigravity
+  // 2.39 khoá cổng) thì nói thẳng lý do, đừng hứa một cú bấm không làm được gì.
+  const app = src.degraded === 'not-running' ? APP_OF[name] : null;
+  const why = src.degraded === 'locked' ? html` · ${t('dt.qLocked', { name })}` : '';
+  return html`<div class="dt-stale" role="note"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${t('dt.qStale', { ago: ago(Date.now() - src.at) })}${why}${app ? html` · <button type="button" class="dt-stale-go" data-app="${app}">${t('dt.qStaleOpen', { name })}</button>` : ''}</div>`;
+}
+
+function quotaGroup(name, rows, o, src, note = '') {
+  const app = APP_OF[name];
+  const head = app
+    ? html`<button type="button" class="mb-agent-n dt-appname" data-app="${app}" title="${t('dt.appOpen', { name })}">${name}<span class="dt-appname-go">${GO_ICON}</span></button>`
+    : html`<span class="mb-agent-n">${name}</span>`;
   return html`<div class="mb-agent">
-    <div class="mb-agent-h"><span class="mb-agent-n">${name}</span><span class="rule"></span></div>
+    <div class="mb-agent-h">${head}<span class="rule"></span></div>
+    ${staleNote(src, name)}
     ${rows.length ? rows.map((r) => quotaWin(r, o)) : html`<div class="mb-none mb-none-sm">${t('mb.noSource', { name })}</div>`}
+    ${note}
   </div>`;
 }
 
@@ -302,13 +324,12 @@ function sessionRow(x) {
   const td = x.todos;
   const pct = td?.total ? Math.round((td.done / td.total) * 100) : 0;
   const doing = td?.active?.activeForm || td?.active?.subject || td?.next?.subject || '';
-  const act = x.ccdId
-    ? html`<button type="button" class="dt-sbtn" data-go="${claudeSession(x.ccdId)}" title="${t('dt.sOpenTitle', { title })}">${t('dt.sOpen')}</button>`
-    : x.resumeCmd
-      ? html`<button type="button" class="dt-sbtn" data-copy="${x.resumeCmd}" title="${t('dt.sCopyTitle')}">${t('dt.sCopy')}</button>`
-      : '';
-  return html`<li class="dt-sess ${state}">
-    <span class="dt-sdot" aria-hidden="true"></span>
+  // Cả hàng là nút: bấm đâu cũng mở lại phiên (hoặc chép lệnh resume khi app Claude không mở
+  // được nó). Chữ "Mở" chỉ hiện ra khi rê, như lời hứa của cú bấm, không chiếm chỗ thường trực.
+  const door = x.ccdId
+    ? { attr: 'data-go', val: claudeSession(x.ccdId), tip: t('dt.sOpenTitle', { title }), hint: t('dt.sOpen') }
+    : x.resumeCmd ? { attr: 'data-copy', val: x.resumeCmd, tip: t('dt.sCopyTitle'), hint: t('dt.sCopy') } : null;
+  const inner = html`<span class="dt-sdot" aria-hidden="true"></span>
     <span class="dt-sbody">
       <span class="dt-stitle">${title}</span>
       <span class="dt-smeta"><span class="dt-swhen">${when}</span> · ${x.short}${x.startedAt ? html` · ${t('sessions.opened', { time: clock(x.startedAt) })}` : ''}</span>
@@ -318,8 +339,31 @@ function sessionRow(x) {
         <span class="dt-strack"><i style="--p:${pct}%"></i></span>
         ${doing ? html`<span class="dt-sdoing">${doing}</span>` : ''}`
       : ''}</span>
-    ${act}
-  </li>`;
+    ${door ? html`<span class="dt-shint" aria-hidden="true">${door.hint}<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>` : ''}`;
+  return html`<li class="dt-sess ${state}">${door
+    ? door.attr === 'data-go'
+      ? html`<button type="button" class="dt-srow" data-go="${door.val}" title="${door.tip}">${inner}</button>`
+      : html`<button type="button" class="dt-srow" data-copy="${door.val}" title="${door.tip}">${inner}</button>`
+    : html`<div class="dt-srow">${inner}</div>`}</li>`;
+}
+
+/** Hai nút mở thẳng app: Claude (nơi các phiên này sống) và Antigravity. Dev Tools chặn
+ * `now://app?name=…` và chỉ mở đúng hai app này. */
+function appDoors(s) {
+  const surf = (k) => (s?.surfaces ?? []).find((f) => f.key === k) ?? {};
+  const c = surf('claude-desktop');
+  const ag = surf('antigravity');
+  const door = (name, icon, label, on, sub) => html`<button type="button" class="dt-app ${on ? 'on' : ''}" data-app="${name}" title="${t('dt.appOpen', { name: label })}">
+    <span class="dt-app-ic" aria-hidden="true">${icon}</span>
+    <span class="dt-app-b"><span class="dt-app-n">${label}<span class="dt-app-dot" aria-hidden="true"></span></span><span class="dt-app-s">${sub}</span></span>
+    <svg class="dt-app-go" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>
+  </button>`;
+  return html`<div class="dt-apps">
+    ${door('claude', surfaceIcon('claude-desktop'), 'Claude', c.running,
+      c.running ? t('dt.appClaudeOn', { awake: c.awake ?? 0, total: c.sessions ?? 0 }) : t('dt.appOff'))}
+    ${door('antigravity', surfaceIcon('antigravity'), 'Antigravity', ag.running,
+      ag.running ? t('dt.appAgOn', { n: ag.sessions ?? 0 }) : t('dt.appOff'))}
+  </div>`;
 }
 
 function sessionsPage(s) {
@@ -337,6 +381,7 @@ function sessionsPage(s) {
       <h1 class="dt-title"><span class="dt-mark" aria-hidden="true">◈</span>${t('dt.sessions')}</h1>
       <span class="dt-meta">${t('dt.sSummary', { awake: st.awake ?? 0, total: st.sessions ?? 0, wait })} · ${t('mb.scan', { ago: ago(Date.now() - (s?.generatedAt ?? Date.now())) })}</span>
     </header>
+    ${appDoors(s)}
     <section class="dt-card dt-fill dt-sesspage">
       ${groups.length
         ? groups.map((g) => {
@@ -370,10 +415,9 @@ export function devtoolsView(s, opts = {}) {
   const quotaCard = (swap) => card(
     t('dt.quota'),
     html`<div class="mb-wrap dt-flat dt-quota">
-      ${quotaGroup('Claude', claude, o)}
-      ${cursor.length ? quotaGroup('Cursor', cursor, o) : ''}
-      ${ag.length ? quotaGroup('Antigravity', ag, o) : ''}
-      ${quotaNote(s?.quota)}
+      ${quotaGroup('Claude', claude, o, null, quotaNote(s?.quota))}
+      ${cursor.length ? quotaGroup('Cursor', cursor, o, s?.cursor) : ''}
+      ${ag.length ? quotaGroup('Antigravity', ag, o, s?.agQuota) : ''}
     </div>`,
     { cls: 'dt-fill', tools: swap ? html`<span class="dt-tools">${swapBtn('quota')}</span>` : '' },
   );

@@ -182,9 +182,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         web.loadFileURL(html, allowingReadAccessTo: html.deletingLastPathComponent())
 
         // The panel holds the main page plus, above it, the NOW view (shown only on the NOW tab).
-        let box = NSView(frame: web.frame)
+        // Liquid Glass (HIG Materials: navigation layer only): the page is transparent and sits in a regular glass view;
+        // index.html (html.glass) keeps the rail and the content column solid, so only the page column shows the glass.
+        // With Reduce Transparency or Increase Contrast the system draws this glass solid and the page paints every surface.
+        web.setValue(false, forKey: "drawsBackground")
+        let glass = NSGlassEffectView(frame: web.frame)
+        glass.style = .regular
+        glass.autoresizingMask = [.width, .height]
         web.autoresizingMask = [.width, .height]
-        box.addSubview(web)
+        glass.contentView = web
+        let box = NSView(frame: web.frame)
+        box.addSubview(glass)
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+                                                          object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            self.installPageScripts()   // later loads and reloads
+            self.web.evaluateJavaScript("document.documentElement.classList.toggle('glass', \(Self.glassOn))")
+        }
         nowBridge.onOpen = { [weak self] view, done in self?.openNowView(view: view, done) ?? done(false) }
         nowBridge.onClose = { [weak self] in self?.closeNowView() }
         let vc = NSViewController(); vc.view = box
@@ -224,7 +238,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     // MARK: Language
 
-    /// Scripts that run before each page's own code: the clipboard bridge and the display language.
+    /// Liquid Glass in index.html (html.glass) unless the user asked for Reduce Transparency or Increase Contrast.
+    /// Decided here, not by a media query: WKWebView answers false to prefers-reduced-transparency whatever its value.
+    static var glassOn: Bool {
+        let w = NSWorkspace.shared
+        return !w.accessibilityDisplayShouldReduceTransparency && !w.accessibilityDisplayShouldIncreaseContrast
+    }
+
+    /// Scripts that run before each page's own code: the clipboard bridge, the display language and the glass switch.
     /// Re-installed on a language change, then the pages reload and pick the new value up.
     func installPageScripts() {
         let lang = Lang.current.rawValue
@@ -235,6 +256,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             readText: () => window.webkit.messageHandlers.clip.postMessage({ read: true })
           }});
           window.APP_LANG = '\(lang)'; document.documentElement.lang = '\(lang)';
+          document.documentElement.classList.toggle('glass', \(Self.glassOn));
           """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         // The NOW page keeps its own language in localStorage; set it before its modules read it.
         nowUcc.removeAllUserScripts()
@@ -382,12 +404,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         v.navigationDelegate = self
         v.setValue(false, forKey: "drawsBackground")
         v.isHidden = true
-        box.addSubview(v, positioned: .above, relativeTo: web)
+        box.addSubview(v)   // on top of the glass view that holds the main page
         nowWeb = v
         return v
     }
 
-    /// Links in the NOW view use `now://open?view=…`: open that screen of the full dashboard in its own window.
+    /// Links in the NOW view: `now://copy?text=…` copies, `now://app?name=claude|antigravity` opens that app,
+    /// `now://open?view=…` opens that screen of the full dashboard, `claude://code/…` opens a Claude Code session.
     func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard w === nowWeb, let url = action.request.url, url.scheme == "now" || url.scheme == "claude" else {
@@ -405,6 +428,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             guard let text = param("text"), !text.isEmpty else { return }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
+        case ("now", "app"):
+            // The Phiên page's app buttons: bring Claude or Antigravity to the front. Only these two.
+            let apps = ["claude": "com.anthropic.claudefordesktop", "antigravity": "com.google.antigravity"]
+            guard let id = param("name").flatMap({ apps[$0] }),
+                  let at = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
+            NSWorkspace.shared.openApplication(at: at, configuration: NSWorkspace.OpenConfiguration())
+            popover.performClose(nil)
         case ("now", _):
             NowClient.openDashboard(view: param("view"))
             popover.performClose(nil)

@@ -54,6 +54,8 @@ const BACKOFF_MS = {
   'not-installed': 30 * 60 * 1000,
   'not-running': 60 * 1000,
   'no-port': 2 * 60 * 1000,
+  // App không cho đọc nữa: hỏi lại thưa, phòng bản sau mở lại cửa.
+  locked: 30 * 60 * 1000,
   http: 5 * 60 * 1000,
   timeout: 60 * 1000,
   network: 60 * 1000,
@@ -71,12 +73,25 @@ let blockUntil = 0;
 let blockFail = null;
 let calls = 0;
 
-/** PID của `language_server`, moi từ bảng `ps` đã đọc sẵn — không gọi `ps` lần nữa. */
-function serverPid(procs) {
+/**
+ * PID của `language_server` đang phục vụ app, moi từ bảng `ps` đã đọc sẵn — không gọi
+ * `ps` lần nữa.
+ *
+ * Từ bản 2.39 Antigravity còn để chạy thường trực vài tiến trình cùng tên dạng
+ * `language_server multicall schedule <cron> agentapi …` (lịch chạy agent). Chúng không
+ * mở cổng nào, và thường có PID nhỏ hơn vì sống lâu hơn cửa sổ app. Lấy tiến trình đầu tiên
+ * như bản trước là dò nhầm vào chúng mãi mãi: `no-port`, số đóng băng ở ảnh chụp cũ
+ * trong khi app vẫn mở. Nên bỏ hẳn `multicall`, và ưu tiên server `--standalone`.
+ */
+export function serverPid(procs) {
+  let fallback = null;
   for (const [pid, args] of procs?.args ?? []) {
-    if (args.includes('/Antigravity.app/') && args.includes('language_server')) return pid;
+    if (!args.includes('/Antigravity.app/') || !args.includes('language_server')) continue;
+    if (/\blanguage_server\s+multicall\b/.test(args)) continue;
+    if (args.includes('--standalone')) return pid;
+    fallback ??= pid;
   }
-  return null;
+  return fallback;
 }
 
 /**
@@ -86,7 +101,40 @@ function serverPid(procs) {
  * im lặng hoặc đáp 400, nên phép thử này không mơ hồ. Thăm dò tuần tự chứ không song
  * song: hàng chục cổng, mà cổng đúng thường nằm trong nhóm đầu.
  */
+/**
+ * Antigravity 2.39+: trang nội bộ không còn chứa token. App ghi một tờ khai cho các công cụ
+ * cục bộ của chính nó (`agentapi`) ở `daemon/hub_<cổng>.json`: `{ pid, httpPort, csrfToken }`.
+ * Người dùng đã đồng ý cho NOW dùng tờ khai này (9/12/2026) để đọc hạn mức.
+ *
+ * Token chỉ sống trong bộ nhớ (`endpoint`), chỉ gửi tới 127.0.0.1, và không bao giờ được ghi
+ * vào ảnh chụp, log hay phản hồi API. Chỉ nhận tờ khai đúng PID đang chạy: tờ khai của lần
+ * chạy trước nằm lại trên đĩa mang token đã chết.
+ */
+export async function hubOf(pid, dir = path.join(ANTIGRAVITY_DIR, 'daemon')) {
+  let names;
+  try {
+    names = await fs.readdir(dir);
+  } catch {
+    return null;
+  }
+  for (const name of names) {
+    if (!/^hub_\d+\.json$/.test(name)) continue;
+    try {
+      const d = JSON.parse(await fs.readFile(path.join(dir, name), 'utf8'));
+      const port = Number(d?.httpPort);
+      if (Number(d?.pid) === Number(pid) && Number.isInteger(port) && port > 0 && typeof d.csrfToken === 'string' && d.csrfToken) {
+        return { pid, port, token: d.csrfToken };
+      }
+    } catch {
+      /* tờ khai đang ghi dở hay hỏng: bỏ qua */
+    }
+  }
+  return null;
+}
+
 async function discover(pid) {
+  const hub = await hubOf(pid);
+  if (hub) return hub;
   const out = await run('lsof', ['-iTCP', '-sTCP:LISTEN', '-P', '-n', '-a', '-p', String(pid)], {
     timeout: 5000,
   });
@@ -109,6 +157,11 @@ async function discover(pid) {
     }
     const token = html.match(/"csrfToken":"([^"]+)"/)?.[1];
     if (token) return { pid, port, token };
+    // Antigravity 2.39+: trang vẫn đó nhưng `csrfToken` rỗng — app đưa token cho server qua
+    // stdin (`--read_host_bridge_token_from_stdin`), không còn để lộ ở đâu. Đó là cửa khoá
+    // có chủ ý, không moi. Báo riêng để giao diện đừng bảo người dùng "mở app để cập nhật"
+    // trong khi app đang mở sẵn.
+    if (html.includes('"csrfToken":""')) return { pid, locked: true };
   }
   return null;
 }
@@ -296,6 +349,7 @@ async function fetchFresh(procs, now) {
   // PID nên không cần dò lại mỗi lượt, mà cũng không bao giờ dùng nhầm token của lần chạy trước.
   if (endpoint?.pid !== pid) endpoint = await discover(pid);
   if (!endpoint) return { ok: false, reason: 'no-port' };
+  if (endpoint.locked) return { ok: false, reason: 'locked' };
 
   let res = await post(endpoint.port, endpoint.token);
   // 401/403 = token đã xoay trong lúc app vẫn chạy. Dò lại một lần rồi thôi: lặp mãi thì
@@ -303,6 +357,7 @@ async function fetchFresh(procs, now) {
   if (!res.ok && res.status === 401) {
     endpoint = await discover(pid);
     if (!endpoint) return { ok: false, reason: 'no-port' };
+  if (endpoint.locked) return { ok: false, reason: 'locked' };
     res = await post(endpoint.port, endpoint.token);
   }
   if (!res.ok) return res;
