@@ -2561,6 +2561,188 @@ function tryJSON(s) {
     return { ok: true, v, note };
   } catch (e) { return { ok: false, e } }
 }
+/* ---------- Objects printed by other languages ----------
+   Pasting a JS object, a MongoDB shell or Compass document, a Python dict, a Ruby hash, a PHP array, a Java or
+   Kotlin toString or a Go %+v still shows the tree: the text is read as data, not rejected for not being strict
+   JSON. The text itself is left alone until "Convert to JSON" is pressed. Typed wrappers are unwrapped:
+   NumberInt('1') and Long('5') become numbers (Big past 2^53), ObjectId('…') and ISODate('…') become strings,
+   datetime.datetime(2024, 1, 2) becomes an ISO date. Returns { ok, v, note, loose, dialect } or null. */
+const LOOSE_NUM = /^(NumberInt|NumberLong|Long|Int32|Int64|Double|NumberDouble|NumberDecimal|Decimal128|Decimal|BigInt|BigDecimal|Float|Integer)$/;
+const LOOSE_MONGO = /^(ObjectId|ISODate|Date|UUID|HexData|BinData|MD5|Timestamp|MinKey|MaxKey|DBRef|Code|Symbol|Binary)$/;
+function looseParse(src) {
+  const s = src.replace(/^﻿/, '');
+  let i = 0;
+  const seen = new Set(), fail = m => { throw new Error(m) };
+  const ws = () => {
+    for (;;) {
+      while (i < s.length && /\s/.test(s[i])) i++;
+      if (s.startsWith('//', i) || (s[i] === '#' && (i === 0 || /\s/.test(s[i - 1])) && s[i + 1] !== '{')) {
+        const j = s.indexOf('\n', i); i = j < 0 ? s.length : j; continue;
+      }
+      if (s.startsWith('/*', i)) { const j = s.indexOf('*/', i + 2); i = j < 0 ? s.length : j + 2; continue }
+      return;
+    }
+  };
+  const peek = () => (ws(), s[i]);
+  const sep = () => { ws(); if (s[i] === ',' || s[i] === ';') i++ };
+  const ident = () => { const m = s.slice(i).match(/^[A-Za-z_$][\w$]*(?:(?:\.|::)[A-Za-z_$][\w$]*)*/); if (!m) fail(`unexpected "${s[i]}"`); i += m[0].length; return m[0] };
+  function str() {
+    const q = s[i], close = s.startsWith(q.repeat(3), i) ? q.repeat(3) : q;
+    i += close.length;
+    let out = '';
+    while (i < s.length && !s.startsWith(close, i)) {
+      const c = s[i++];
+      if (c !== '\\' || i >= s.length) { out += c; continue }
+      const e = s[i++];
+      if (e === 'u' && s[i] === '{') { const j = s.indexOf('}', i); out += String.fromCodePoint(parseInt(s.slice(i + 1, j), 16)); i = j + 1 }
+      else if (e === 'u') { out += String.fromCharCode(parseInt(s.slice(i, i + 4), 16)); i += 4 }
+      else if (e === 'x') { out += String.fromCharCode(parseInt(s.slice(i, i + 2), 16)); i += 2 }
+      else if (e !== '\n') out += { n: '\n', t: '\t', r: '\r', b: '\b', f: '\f', v: '\v', 0: '\0' }[e] ?? e;
+    }
+    if (i >= s.length) fail('a string is not closed');
+    i += close.length;
+    if (q === "'") seen.add('quotes');
+    return out;
+  }
+  /* A number token or numeric string → number, or Big when a double would change it. */
+  function num(t) {
+    let x = String(t).trim().replace(/_/g, '').replace(/^\+/, '');
+    if (!/^-?0[xX]/.test(x)) x = x.replace(/(?<=\d)[nNlLfFdDmM]$/, '');
+    if (/^-?0[xXbBoO]/.test(x)) { const neg = x[0] === '-', b = BigInt(x.replace(/^-/, '')), v = neg ? -b : b; return Number.isSafeInteger(Number(v)) ? Number(v) : new Big(String(v)) }
+    if (!/^-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(x)) return t;
+    return String(+x) === x.replace(/^(-?)0+(?=\d)/, '$1') ? +x : /^-?\d+$/.test(x) && Number.isSafeInteger(+x) ? +x : new Big(x);
+  }
+  const NUM = /^[-+]?(?:0[xX][\da-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|(?:\d[\d_]*\.?[\d_]*|\.\d[\d_]*)(?:[eE][-+]?\d+)?)[nNlLfFdDmM]?(?![\w$])/;
+  function value() {
+    const c = peek();
+    if (c === undefined) fail('the text ends too early');
+    if (c === '{') return obj('}');
+    if (c === '[') return list(']');
+    if (c === '(') { seen.add('tuples'); return list(')') }
+    if (c === '"' || c === "'" || c === '`') return str();
+    if ((c === '%' || c === '&' || c === '#') && s[i + 1] === '{') { i++; return obj('}') }
+    if (c === ':' && /[A-Za-z_]/.test(s[i + 1] || '')) { i++; seen.add('Ruby'); return ident() }
+    const m = s.slice(i).match(NUM);
+    if (m && /\d/.test(m[0])) { i += m[0].length; return num(m[0]) }
+    if ((c === '-' || c === '+') && /^[-+]Infinity\b/.test(s.slice(i))) { i += 9; return null }
+    if (/[A-Za-z_$]/.test(c)) return word();
+    fail(`unexpected "${c}"`);
+  }
+  function word() {
+    const at = i;
+    let w = ident();
+    if (w === 'new') { ws(); w = ident() }
+    if (/^[rbuRBUfF]{1,2}$/.test(w) && /['"]/.test(s[i] || '')) { seen.add('Python'); return str() }
+    const last = w.split(/\.|::/).pop(), end = i;
+    ws();
+    if (s[i] === '(') { i++; return call(last) }
+    if (s[i] === '{') { seen.add('toString'); return obj('}') }
+    const lit = { true: true, True: true, TRUE: true, false: false, False: false, FALSE: false, null: null, None: null, nil: null, NULL: null, undefined: null, NaN: null, Infinity: null };
+    if (w in lit) { if (/^(True|False|None)$/.test(w)) seen.add('Python'); if (w === 'nil') seen.add('Ruby'); i = end; return lit[w] }
+    // A bare word as a value (Go %+v, Java toString): everything up to the next separator.
+    i = at;
+    const b = s.slice(i).match(/^[^\s,;)}\]]+/)[0];
+    i += b.length;
+    seen.add('toString');
+    return b;
+  }
+  function call(name) {
+    const args = [], named = {};
+    let hasNamed = false;
+    while (peek() !== ')') {
+      if (i >= s.length) fail('a "(" is not closed');
+      const at = i;
+      let k = null;
+      if (/[A-Za-z_$]/.test(s[i])) { const id = ident(); ws(); if (s[i] === '=' && s[i + 1] !== '>' && s[i + 1] !== '=') { i++; k = id } else i = at }
+      else if (/['"]/.test(s[i])) { const st = str(); ws(); if (s.startsWith('=>', i)) { i += 2; k = st; seen.add('PHP') } else i = at }
+      const v = value();
+      if (k != null) { named[k] = v; hasNamed = true } else args.push(v);
+      sep();
+    }
+    i++;
+    const a = args[0], b = args[1];
+    if (LOOSE_NUM.test(name)) { seen.add(/^Number|^Long$|Decimal128|Int32|Int64/.test(name) ? 'MongoDB' : 'typed'); return a == null ? 0 : typeof a === 'string' ? num(a) : a }
+    if (LOOSE_MONGO.test(name)) {
+      seen.add('MongoDB');
+      if (name === 'Timestamp') return typeof a === 'object' && a ? a : { t: a, i: b };
+      if (name === 'MinKey' || name === 'MaxKey') return name;
+      if (name === 'Date' || name === 'ISODate') return a == null ? new Date().toISOString() : typeof a === 'number' ? new Date(a).toISOString() : a;
+      return args.at(-1) ?? null;   // BinData(0, '…') keeps the data
+    }
+    if (/^(datetime|date|time)$/.test(name) && args.length && args.every(x => typeof x === 'number')) {
+      seen.add('Python');
+      const p = (n, w = 2) => String(n ?? 0).padStart(w, '0'), [y, mo, d, h, mi, se, us] = args;
+      return name === 'date' ? `${y}-${p(mo)}-${p(d)}` : name === 'time' ? `${p(y)}:${p(mo)}:${p(d)}`
+        : `${y}-${p(mo)}-${p(d)}T${p(h)}:${p(mi)}:${p(se)}${us ? '.' + p(us, 6) : ''}`;
+    }
+    if (name === 'OrderedDict' && Array.isArray(a) && a.every(x => Array.isArray(x) && x.length === 2)) { seen.add('Python'); return Object.fromEntries(a.map(([k, v]) => [String(k), v])) }
+    if (hasNamed) {
+      if (name === 'array') seen.add('PHP'); else if (name === 'dict') seen.add('Python'); else seen.add('toString');
+      args.forEach((v, n) => { named[n] = v });
+      return named;
+    }
+    if (name === 'array') seen.add('PHP');
+    return args.length === 1 ? a : args;
+  }
+  function obj(close) {
+    i++;
+    const o = {}, items = [];
+    while (peek() !== close) {
+      if (i >= s.length) fail(`a "{" is not closed`);
+      const at = i, c = s[i];
+      let k;
+      if (c === '"' || c === "'" || c === '`') k = str();
+      else if (/^[rbuRBU]{1,2}['"]/.test(s.slice(i, i + 3))) { i += s.slice(i).match(/^[rbuRBU]+/)[0].length; k = str(); seen.add('Python') }
+      else if (c === ':' && /[A-Za-z_]/.test(s[i + 1] || '')) { i++; k = ident(); seen.add('Ruby') }
+      else if (/[\w$-]/.test(c)) { k = s.slice(i).match(/^[^\s:=,;{}\[\]()"']+/)[0]; i += k.length; seen.add('keys') }
+      else { items.push(value()); sep(); continue }   // a set: {1, 2}
+      ws();
+      if (s.startsWith('=>', i)) { i += 2; if (!seen.has('Ruby')) seen.add('PHP') }
+      else if (s[i] === ':' || s[i] === '=') i++;
+      else { i = at; items.push(value()); sep(); continue }   // a set of strings, or JS shorthand {a, b}
+      o[k] = value();
+      sep();
+    }
+    i++;
+    if (items.length && !Object.keys(o).length) { seen.add('sets'); return items }
+    return o;
+  }
+  function list(close) {
+    i++;
+    const a = [];
+    let o = null;
+    while (peek() !== close) {
+      if (i >= s.length) fail(`a "${close === ']' ? '[' : '('}" is not closed`);
+      const v = value();
+      ws();
+      if (s.startsWith('=>', i)) {   // PHP short array ['a' => 1]
+        i += 2; seen.add('PHP');
+        o ??= Object.fromEntries(a.map((x, n) => [n, x]));
+        o[String(v)] = value();
+      } else if (o) o[Object.keys(o).length] = v;
+      else a.push(v);
+      sep();
+    }
+    i++;
+    return o ?? a;
+  }
+  const docs = [value()];
+  while (peek() !== undefined) { sep(); if (peek() !== undefined) docs.push(value()) }   // several documents, one after another
+  if (!docs.every(d => d !== null && typeof d === 'object' && !(d instanceof Big))) return null;   // plain text stays an error
+  const v = docs.length > 1 ? docs : docs[0];
+  const dialect = seen.has('MongoDB') ? 'MongoDB' : seen.has('Python') ? 'Python' : seen.has('Ruby') ? 'Ruby' : seen.has('PHP') ? 'PHP'
+    : seen.has('toString') ? L('a toString print-out', 'dạng toString') : L('a JavaScript object', 'object JavaScript');
+  return { ok: true, v, loose: true, dialect, docs: docs.length };
+}
+function looseJSON(s) {
+  try { return looseParse(s) } catch { return null }
+}
+/* Strict JSON first, then the loose reader. The strict error is kept when neither reads it: it points at the spot. */
+function parseAny(s) {
+  const r = tryJSON(s);
+  if (r.ok || !/^\s*[\[{(%&#A-Za-z_$]/.test(s)) return r;
+  return looseJSON(s) || r;
+}
 function tsOf(key, v) {
   let n;
   key = String(key);
@@ -2609,8 +2791,13 @@ function jvalidate0() {
   LS.set('dt.json', s.length < 2e6 ? s : '');
   J.dirty = true;
   if (!s.trim()) { J.parsed = J.err = null; jstatus.className = ''; jstatus.textContent = L('Paste or type JSON', 'Dán hoặc gõ JSON'); return }
-  const r = tryJSON(s);
-  if (r.ok) {
+  const r = parseAny(s);
+  if (r.loose) {
+    J.parsed = r; J.err = null; jstatus.className = '';
+    const many = r.docs > 1 ? L(`, ${r.docs} documents`, `, ${r.docs} tài liệu`) : '';
+    jstatus.innerHTML = `<span>${esc(L(`Read as ${r.dialect}${many}, not strict JSON`, `Đọc như ${r.dialect}${many}, chưa phải JSON chuẩn`))}</span>` +
+      `<button class="btn sm" id="jFix" type="button">${L('Convert to JSON', 'Đổi sang JSON')}</button>`;
+  } else if (r.ok) {
     J.parsed = r; J.err = null; jstatus.className = '';
     jstatus.textContent = L(`Valid JSON, ${size(new Blob([s]).size)}${r.note ? ', ' + r.note : ''}`, `JSON hợp lệ, ${size(new Blob([s]).size)}${r.note ? ', ' + r.note : ''}`);
   } else {
@@ -2655,7 +2842,7 @@ const SIGN = { add: '+', del: '−', chg: '~', same: ' ' };
 function jdiff() {
   const o = $('#jdOut'), a = $('#jdA').value, b = $('#jdB').value;
   if (!a.trim() || !b.trim()) return o.innerHTML = L('<p class="help" style="margin:0">Paste the old version on the left and the new one on the right. If both are JSON they are compared by key; otherwise line by line.</p>', '<p class="help" style="margin:0">Dán bản cũ bên trái, bản mới bên phải. Hai bản là JSON thì so theo khoá; còn lại so theo dòng.</p>');
-  const ja = tryJSON(a), jb = tryJSON(b);
+  const ja = parseAny(a), jb = parseAny(b);
   if (ja.ok && jb.ok) {
     const d = jsonDiff(ja.v, jb.v);
     if (!d.length) return o.innerHTML = L('<div class="diff-sum"><span class="badge ok">Same content</span> Only the key order or whitespace may differ.</div>', '<div class="diff-sum"><span class="badge ok">Giống nhau về nội dung</span> Chỉ có thể khác thứ tự khoá hoặc khoảng trắng.</div>');
@@ -2797,7 +2984,10 @@ function openChild(el, i) {
 document.querySelectorAll('.jtabs button').forEach(b => b.onclick = () => setJTab(b.dataset.jt));
 let jt;
 jin.addEventListener('input', () => { clearTimeout(jt); jt = setTimeout(jvalidate, jin.value.length > 2e4 ? 250 : 60) });
-jstatus.addEventListener('click', e => { if (e.target.id === 'goErr') goErr() });
+jstatus.addEventListener('click', e => {
+  if (e.target.id === 'goErr') goErr();
+  if (e.target.id === 'jFix' && J.parsed) { jin.value = ser(J.parsed.v, INDENT[state.indent]); jvalidate(); toast(L('Converted to JSON', 'Đã đổi sang JSON')) }
+});
 vmsg.addEventListener('click', e => { if (e.target.id === 'vGoErr') goErr(); if (e.target.id === 'vToText') setJTab('text') });
 $('#jCopy').onclick = () => copy(jin.value, 'JSON');
 $('#jFormat').onclick = () => { if (!J.parsed) return J.err ? goErr() : jin.focus(); jin.value = ser(J.parsed.v, INDENT[state.indent]); jvalidate() };
@@ -4657,8 +4847,8 @@ function palAnswers(q) {
       if (typeof body.exp === 'number') r.push({ title: body.exp * 1000 < Date.now() ? L('JWT expired', 'JWT đã hết hạn') : L('JWT still valid', 'JWT còn hạn'), sub: L(`expires ${fmt(body.exp * 1000)} (${rel(body.exp * 1000)})`, `hết hạn ${fmt(body.exp * 1000)} (${rel(body.exp * 1000)})`), icon: 'i-lock', key: '', run: () => {} });
     } catch {}
     r.push(palGo(L('Open in Decode JWT', 'Mở trong Giải mã JWT'), L('Encode', 'Mã hoá'), 'i-lock', () => palOpenTool('enc', '#jwtIn', t, jwt)));
-  } else if (/^\s*[\[{]/.test(t)) {
-    const j = tryJSON(t);
+  } else if (/^\s*[\[{]/.test(t) || (!/^\s*\S+\s*$/.test(t) && /^\s*[A-Za-z_$][\w.$]*\s*[({]/.test(t) && looseJSON(t))) {
+    const j = parseAny(t);
     if (j.ok) { r.push(palCopy(L('Formatted JSON', 'JSON đã định dạng'), ser(j.v, INDENT[state.indent]), 'i-json', 'JSON')); r.push(palGo(L('Open in JSON', 'Mở trong JSON'), L('Tree view', 'Dạng cây'), 'i-tree', () => { goTab('json'); jin.value = t; jvalidate(); setJTab('viewer') })) }
   } else if (/^curl\s/i.test(t)) {
     try { r.push(palCopy(L('Convert to fetch', 'Đổi sang fetch'), curlToFetch(t).code, 'i-term', L('fetch code', 'mã fetch'))) } catch {}
