@@ -436,6 +436,8 @@ body[data-tab=now] #now,body[data-tab=nowsess] #now{display:block;height:100%}
 .phead h1{margin:0;font-size:18px;font-weight:650;letter-spacing:-.015em;display:flex;align-items:center;gap:8px}
 .phead h1 .i{width:17px;height:17px;color:var(--mute)}
 .subtabs{position:relative;display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+/* many tools: the bar scrolls sideways instead of spilling past the page edge (the chosen tab is kept in view) */
+.subtabs{max-width:100%;overflow-x:auto;scrollbar-width:none}.subtabs::-webkit-scrollbar{display:none}
 .subtabs button{position:relative;z-index:1;display:inline-flex;align-items:center;gap:6px;border:0;background:none;height:26px;padding:0 11px 0 9px;border-radius:7px;font:500 12.5px var(--sans);color:var(--mute);cursor:pointer;white-space:nowrap;transition:color var(--dur-md) var(--ease-std)}
 .subtabs button[aria-selected=true]{color:var(--ink);font-weight:600}
 .subtabs .i,.jtabs .i,.seg .i{width:13px;height:13px}
@@ -733,6 +735,49 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   .dt{flex-wrap:wrap}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+/* ---------- command palette (⌘K) ---------- */
+.kbtn{position:relative;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--rail-ink);cursor:pointer;
+  transition:background var(--dur-sm) var(--ease-std),color var(--dur-sm) var(--ease-std)}
+.kbtn .i{width:18px;height:18px}
+.kbtn:hover{background:var(--rail-hover);color:#fff}
+.kbtn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.kbtn::after{content:attr(aria-label);position:absolute;left:calc(100% + 10px);top:50%;transform:translate(-4px,-50%);padding:4px 9px;border-radius:7px;
+  background:#2A2E34;color:#fff;font:500 12px var(--sans);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity var(--dur-sm) var(--ease-in),transform var(--dur-sm) var(--ease-in);box-shadow:0 4px 14px #0000003d}
+.kbtn:hover::after,.kbtn:focus-visible::after{opacity:1;transform:translate(0,-50%)}
+.pal-back{position:fixed;inset:0;z-index:40;background:#0000004d}
+.pal{position:fixed;z-index:41;left:50%;top:64px;width:min(600px,calc(100vw - 40px));max-height:calc(100vh - 100px);display:flex;flex-direction:column;
+  background:var(--surface);border-radius:14px;box-shadow:0 0 0 1px var(--line),0 24px 60px -12px #00000066;overflow:hidden;transform:translateX(-50%);transform-origin:top center}
+.pal-in{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--rule)}
+.pal-in .i{width:17px;height:17px;color:var(--mute)}
+.pal-in input{flex:1;border:0;background:none;font:15px var(--sans);color:var(--ink);outline:none;min-width:0}
+.pal-in input::placeholder{color:var(--mute)}
+#palList{list-style:none;margin:0;padding:6px;overflow:auto;min-height:0}
+#palList li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 10px;border-radius:8px;cursor:pointer}
+#palList li[aria-selected=true]{background:var(--hover)}
+#palList li .chip{width:28px;height:28px}
+#palList li .t{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#palList li .s{display:block;font:12px var(--mono);color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#palList li .k{font-size:11.5px;color:var(--mute);white-space:nowrap}
+#palList li.h{display:block;padding:8px 10px 3px;cursor:default;font:600 11px var(--sans);color:var(--mute);letter-spacing:.02em}
+#palList li.none{display:block;cursor:default;color:var(--mute);padding:14px 10px}
+.pal-foot{display:flex;gap:16px;padding:8px 14px;border-top:1px solid var(--rule);font-size:11.5px;color:var(--mute);background:var(--field)}
+.pal-foot kbd,.pal-in kbd{font-size:11px}
+
+/* ---------- JSON → TypeScript ---------- */
+#json:not([data-jt=ts]) .sonly,#json[data-jt=ts] .tonly,#json[data-jt=ts] .vonly,#json[data-jt=ts] .donly{display:none!important}
+.tsview{flex:1;min-height:0;display:flex;flex-direction:column}
+.ts-out{flex:1;min-height:0;overflow:auto;padding:12px 14px}
+.ts-out pre{margin:0;font:12.5px/1.6 var(--mono);white-space:pre;tab-size:2}
+.ts-out .tk{color:var(--k)}.ts-out .tt{color:var(--m)}.ts-out .tc{color:var(--mute)}
+
+/* ---------- cron ---------- */
+.cron-ex{margin-top:8px}
+.cron-say{margin:0 0 10px;font-size:15px;font-weight:600;line-height:1.45}
+.cron-fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 12px}
+.cron-fields div{background:var(--field);border:1px solid var(--rule);border-radius:9px;padding:6px 9px;min-width:0}
+.cron-fields b{display:block;font:600 13px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cron-fields span{display:block;font-size:11.5px;color:var(--mute)}
+.curl-note{margin:8px 0 0}
 </style>
 </head>
 <body data-tab="ts">
@@ -740,7 +785,9 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
   <symbol id="i-cal" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5 1.75v2.5M11 1.75v2.5"/></symbol>
   <symbol id="i-period" viewBox="0 0 16 16"><path d="M3.5 2h9M3.5 14h9M4.5 2c0 3.2 3.5 3.8 3.5 6s-3.5 2.8-3.5 6M11.5 2c0 3.2-3.5 3.8-3.5 6s3.5 2.8 3.5 6"/></symbol>
-  <symbol id="i-timer" viewBox="0 0 16 16"><circle cx="8" cy="9" r="5.5"/><path d="M8 9V6M6.5 1.75h3M12.5 4.5l1-1"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 16 16"><path d="M2.75 7.5V6.25a2.5 2.5 0 0 1 2.5-2.5h8M11 1.5l2.25 2.25L11 6M13.25 8.5v1.25a2.5 2.5 0 0 1-2.5 2.5h-8M5 14.5l-2.25-2.25L5 10"/></symbol>
+<symbol id="i-ts" viewBox="0 0 16 16"><rect x="1.75" y="1.75" width="12.5" height="12.5" rx="2"/><path d="M4.5 7h4M6.5 7v5M13 7.6c-.4-.5-1-.8-1.7-.8-.9 0-1.6.5-1.6 1.2 0 1.6 3.4.9 3.4 2.6 0 .7-.7 1.3-1.7 1.3-.7 0-1.4-.3-1.8-.8"/></symbol>
+<symbol id="i-timer" viewBox="0 0 16 16"><circle cx="8" cy="9" r="5.5"/><path d="M8 9V6M6.5 1.75h3M12.5 4.5l1-1"/></symbol>
   <symbol id="i-list" viewBox="0 0 16 16"><path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></symbol>
   <symbol id="i-table" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M7 6.5v7"/></symbol>
   <symbol id="i-json" viewBox="0 0 16 16"><path d="M5.5 2.5c-1.5 0-2 .7-2 2v1.6c0 .9-.5 1.4-1.5 1.9 1 .5 1.5 1 1.5 1.9v1.6c0 1.3.5 2 2 2M10.5 2.5c1.5 0 2 .7 2 2v1.6c0 .9.5 1.4 1.5 1.9-1 .5-1.5 1-1.5 1.9v1.6c0 1.3-.5 2-2 2"/></symbol>
@@ -811,6 +858,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <a href="#clip" data-grp="clip" aria-label="Kho: lịch sử chép và Két"><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg></a></div>
   </div>
   <span class="sp"></span>
+  <button type="button" class="kbtn" id="palBtn" aria-label="Thanh lệnh (⌘K)" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button>
   <button class="mini" id="mini" hidden aria-label="Mở tab Hệ thống">
     <span class="mini-i">CPU<span class="mini-v" id="miniCpu"></span><span class="meter" id="miniCpuBar"></span></span>
     <span class="mini-i">RAM<span class="mini-v" id="miniRam"></span><span class="meter" id="miniRamBar"></span></span>
@@ -886,7 +934,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div class="result" id="tOut"></div>
   </section>
 
-  <section class="tool" data-group="period" data-glabel="Đầu và cuối kỳ">
+  <section class="tool" data-group="period" data-glabel="Đầu, cuối kỳ">
     <h2><span class="chip"><svg class="i"><use href="#i-period"/></svg></span>Đầu và cuối của năm, tháng hoặc ngày</h2>
     <form class="line" id="seForm" autocomplete="off">
       <select class="sel" id="seUnit" aria-label="Đơn vị"><option value="year">Năm</option><option value="month">Tháng</option><option value="day" selected>Ngày</option></select>
@@ -901,7 +949,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div class="result" id="seOut"></div>
   </section>
 
-  <section class="tool" data-group="dur" data-glabel="Khoảng thời gian">
+  <section class="tool" data-group="dur" data-glabel="Khoảng">
     <h2><span class="chip"><svg class="i"><use href="#i-timer"/></svg></span>Giây sang ngày, giờ, phút</h2>
     <label class="lab" for="durIn">Số giây</label>
     <form class="line" id="durForm" autocomplete="off">
@@ -911,14 +959,14 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div class="result" id="durOut"></div>
   </section>
 
-  <section class="tool" data-group="batch" data-glabel="Đổi hàng loạt">
+  <section class="tool" data-group="batch" data-glabel="Hàng loạt">
     <h2><span class="chip"><svg class="i"><use href="#i-list"/></svg></span>Đổi hàng loạt</h2>
     <label class="help" for="bIn" style="display:block;margin:0 0 6px">Mỗi dòng một timestamp hoặc một ngày</label>
     <textarea class="inp" id="bIn" spellcheck="false" placeholder="VD: 1731200000&#10;1731200000123&#10;2026-11-10T10:00:00Z"></textarea>
     <div class="result" id="bOut"></div>
   </section>
 
-  <section class="tool ref" data-group="ref" data-glabel="Bảng tra giây">
+  <section class="tool ref" data-group="ref" data-glabel="Bảng tra">
     <h2><span class="chip"><svg class="i"><use href="#i-table"/></svg></span>Bảng tra số giây</h2>
     <div class="tbl"><table>
       <tbody>
@@ -929,6 +977,23 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
         <tr><td class="lb">1 năm, 365,24 ngày</td><td><button type="button" class="cp" data-copy="31556926">31.556.926</button></td></tr>
       </tbody>
     </table></div>
+  </section>
+
+  <section class="tool" data-group="cron" data-glabel="Cron" data-gicon="i-repeat">
+    <h2><span class="chip"><svg class="i"><use href="#i-repeat"/></svg></span>Giải thích biểu thức cron</h2>
+    <label class="lab" for="cronIn">Biểu thức (5 trường: phút giờ ngày tháng thứ)</label>
+    <div class="line">
+      <input class="inp wide" id="cronIn" spellcheck="false" autocomplete="off" placeholder="VD: */15 9-18 * * 1-5">
+      <label class="tog"><input type="checkbox" id="cronUtc"> Tính theo UTC</label>
+    </div>
+    <div class="line cron-ex" aria-label="Ví dụ">
+      <button type="button" class="btn sm" data-cron="*/5 * * * *">Mỗi 5 phút</button>
+      <button type="button" class="btn sm" data-cron="0 9 * * 1-5">9 giờ sáng ngày thường</button>
+      <button type="button" class="btn sm" data-cron="0 0 1 * *">Nửa đêm ngày 1</button>
+      <button type="button" class="btn sm" data-cron="30 2 * * 0">2:30 sáng Chủ nhật</button>
+    </div>
+    <p class="help">GitHub Actions, Vercel và đa số máy chủ chạy cron theo UTC; crontab trên máy bạn chạy theo giờ máy.</p>
+    <div class="result" id="cronOut" aria-live="polite"></div>
   </section>
   </div>
 </main>
@@ -941,6 +1006,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <button role="tab" data-jt="viewer"><svg class="i" aria-hidden="true"><use href="#i-tree"/></svg>Dạng cây</button>
       <button role="tab" data-jt="text"><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>Văn bản</button>
       <button role="tab" data-jt="diff"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg>So sánh</button>
+      <button role="tab" data-jt="ts"><svg class="i" aria-hidden="true"><use href="#i-ts"/></svg>TypeScript</button>
     </div>
   </div>
   <div class="jpanel">
@@ -983,6 +1049,16 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
         <label><span>Bản mới</span><textarea id="jdB" spellcheck="false" autocomplete="off" placeholder='VD: {"id": 42, "tags": ["a", "b"]}'></textarea></label>
       </div>
       <div class="diff-out" id="jdOut" aria-live="polite"></div>
+    </div>
+    <div class="tsview sonly">
+      <div class="jtool">
+        <label class="fl" for="tsName">Tên kiểu gốc</label>
+        <input class="inp" id="tsName" spellcheck="false" autocomplete="off" value="Root" placeholder="VD: Order" style="width:14ch;font-size:13px;padding:4px 8px">
+        <label class="tog"><input type="checkbox" id="tsType"> Dùng <code>type</code> thay <code>interface</code></label>
+        <span class="sp"></span>
+        <button class="btn" id="tsCopy"><svg class="i"><use href="#i-copy"/></svg>Sao chép</button>
+      </div>
+      <div class="ts-out" id="tsOut" aria-live="polite"></div>
     </div>
     <div class="pathbar vonly">
       <span id="path">.</span>
@@ -1034,6 +1110,13 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <label class="lab" for="qsIn">URL hoặc query string</label>
     <input class="inp" id="qsIn" style="width:100%" spellcheck="false" autocomplete="off" aria-label="URL hoặc query string" placeholder="VD: https://api.example.com/v1/items?id=42&amp;tag=a%2Cb">
     <div class="result" id="qsOut"></div>
+  </section>
+
+  <section class="tool" data-group="curl" data-glabel="cURL sang fetch" data-gicon="i-term">
+    <h2><span class="chip"><svg class="i"><use href="#i-term"/></svg></span>Đổi lệnh cURL sang fetch</h2>
+    <label class="lab" for="curlIn">Lệnh cURL (dán nguyên từ DevTools › Copy as cURL cũng được)</label>
+    <textarea class="inp area" id="curlIn" spellcheck="false" autocomplete="off" placeholder="VD: curl -X POST https://api.example.com/v1/items -H 'Content-Type: application/json' -d '{&quot;id&quot;:42}'"></textarea>
+    <div class="result" id="curlOut"></div>
   </section>
 
   <section class="tool" data-group="regex" data-glabel="Regex" data-gicon="i-regex">
@@ -1248,6 +1331,17 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 
 </div>
 
+<div class="pal-back" id="palBack" hidden></div>
+<div class="pal" id="pal" role="dialog" aria-modal="true" aria-label="Thanh lệnh" hidden>
+  <div class="pal-in">
+    <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+    <input id="palQ" role="combobox" aria-expanded="true" aria-controls="palList" aria-autocomplete="list" autocomplete="off" spellcheck="false"
+      aria-label="Gõ lệnh hoặc dán giá trị" placeholder="VD: uuid 5, now, 1731200000, sha256 xin chào">
+    <kbd>Esc</kbd>
+  </div>
+  <ul id="palList" role="listbox" aria-label="Kết quả"></ul>
+  <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> chọn</span><span><kbd>↩</kbd> chép hoặc mở</span><span><kbd>⌘K</kbd> mở và đóng</span></div>
+</div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -1876,6 +1970,7 @@ function portsDetail(r) {
     <div class="acts">
       ${pr?.status ? `<button type="button" class="btn sm pri" data-port-open="${r.port}">Mở localhost:${r.port}</button>` : ''}
       ${r.cwd && r.cwd !== '/' && !r.cwdMissing ? `<button type="button" class="btn sm" data-port-reveal="${r.pid}">Mở thư mục trong Finder</button>` : ''}
+      ${pr?.status ? `<button type="button" class="btn sm" data-port-url="${r.port}"><svg class="i"><use href="#i-link"/></svg>Chép địa chỉ</button>` : ''}
       <button type="button" class="btn sm" data-port-copy="${esc(k)}">Chép lệnh</button>
     </div>
   </div>`;
@@ -1900,8 +1995,10 @@ $('#portsBox').addEventListener('click', async e => {
   if (op) return portsBridge()?.postMessage({ open: Number(op.dataset.portOpen) });
   const rv = e.target.closest('[data-port-reveal]');
   if (rv) return portsBridge()?.postMessage({ reveal: Number(rv.dataset.portReveal) });
+  const cu = e.target.closest('[data-port-url]');
+  if (cu) return copy(`http://localhost:${cu.dataset.portUrl}`);
   const cp = e.target.closest('[data-port-copy]');
-  if (cp) { const r = portsRows.find(x => `${x.pid}:${x.port}` === cp.dataset.portCopy); if (r) copy(r.command, 'Đã chép lệnh'); return }
+  if (cp) { const r = portsRows.find(x => `${x.pid}:${x.port}` === cp.dataset.portCopy); if (r) copy(r.command, 'lệnh'); return }
   const st = e.target.closest('[data-port-stop]');
   if (!st) return;
   const pid = Number(st.dataset.portStop), force = st.dataset.force === '1';
@@ -1988,6 +2085,7 @@ function setGroup0(pageId, g, focus) {
   page.querySelectorAll('.cards > .tool').forEach(sec => { const on = sec.dataset.group === g; sec.classList.toggle('on', on); if (on && changed) enter(sec) });
   G.bar.querySelectorAll('button').forEach(b => { const on = b.dataset.g === g; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus() });
   placeInd(G);
+  G.bar.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function placeInd(G) {
   const b = G.bar.querySelector('[aria-selected=true]'); if (!b || !b.offsetWidth) return;
@@ -2226,7 +2324,7 @@ function errInfo(raw, e) {
   const pos = line ? raw.split('\n').slice(0, line - 1).reduce((a, x) => a + x.length + 1, 0) + col - 1 : null;
   return { msg: msg + (line ? ` ở dòng ${line}, cột ${col}` : ''), line, pos };
 }
-function jvalidate() { jvalidate0(); heroJson() }
+function jvalidate() { jvalidate0(); heroJson(); if (J.tab === 'ts') tsView() }
 function jvalidate0() {
   const s = jin.value;
   LS.set('dt.json', s.length < 2e6 ? s : '');
@@ -2317,9 +2415,9 @@ function setJTab(t) {
   const changed = J.tab !== t;
   J.tab = t; LS.set('dt.jtab', t);
   $('#json').dataset.jt = t;
-  if (changed) document.querySelectorAll('#json .tonly, #json .vonly, #json .donly').forEach(e => { if (e.offsetParent) enter(e) });
+  if (changed) document.querySelectorAll('#json .tonly, #json .vonly, #json .donly, #json .sonly').forEach(e => { if (e.offsetParent) enter(e) });
   document.querySelectorAll('.jtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.jt === t));
-  if (t === 'viewer') buildViewer(); else if (t === 'diff') { $('#jdA').focus(); jdiff() } else jin.focus();
+  if (t === 'viewer') buildViewer(); else if (t === 'diff') { $('#jdA').focus(); jdiff() } else if (t === 'ts') tsView(); else jin.focus();
 }
 
 /* tree */
@@ -2978,6 +3076,257 @@ function hash() {
   o.innerHTML = `<div class="rows">${list.map(([k, x]) => row(k, x)).join('')}</div>`;
 }
 hIn.oninput = hash; $('#hKey').oninput = hash;
+
+/* ================= Cron =================
+   Standard 5 fields (minute hour day month weekday) plus @daily-style names. Day and weekday follow cron's rule:
+   when both are restricted a time runs if EITHER matches. Next runs are found day by day, never minute by minute. */
+const CRON_MACRO = { '@yearly': '0 0 1 1 *', '@annually': '0 0 1 1 *', '@monthly': '0 0 1 * *', '@weekly': '0 0 * * 0', '@daily': '0 0 * * *', '@midnight': '0 0 * * *', '@hourly': '0 * * * *' };
+const CRON_MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const CRON_DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const CRON_F = [
+  { name: 'phút', lo: 0, hi: 59 }, { name: 'giờ', lo: 0, hi: 23 }, { name: 'ngày', lo: 1, hi: 31 },
+  { name: 'tháng', lo: 1, hi: 12, names: CRON_MON, base: 1 }, { name: 'thứ', lo: 0, hi: 7, names: CRON_DOW, base: 0 },
+];
+const DOW_VI = ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
+function cronParse(expr) {
+  const src = (CRON_MACRO[expr.trim().toLowerCase()] || expr).trim().split(/\s+/);
+  if (src.length !== 5) throw new Error(`Cần đúng 5 trường (phút giờ ngày tháng thứ), biểu thức này có ${src.length}.`);
+  return src.map((part, i) => {
+    const F = CRON_F[i], set = new Set();
+    const num = t => {
+      const k = F.names?.indexOf(t.toLowerCase());
+      const v = k >= 0 ? k + F.base : /^\d+$/.test(t) ? +t : NaN;
+      if (!(v >= F.lo && v <= F.hi)) throw new Error(`Trường ${F.name}: "${t}" không hợp lệ, phải từ ${F.lo} đến ${F.hi}.`);
+      return v;
+    };
+    for (const p of part.split(',')) {
+      const m = p.match(/^(\*|\w+)(?:-(\w+))?(?:\/(\d+))?$/);
+      if (!m) throw new Error(`Trường ${F.name}: không hiểu "${p}".`);
+      const a = m[1] === '*' ? F.lo : num(m[1]), b = m[2] ? num(m[2]) : m[1] === '*' || m[3] ? F.hi : a;  // 5/10 = from 5 to the end
+      const step = m[3] ? +m[3] : 1;
+      if (!step) throw new Error(`Trường ${F.name}: bước nhảy phải lớn hơn 0.`);
+      if (b < a) throw new Error(`Trường ${F.name}: khoảng "${p}" ngược chiều.`);
+      for (let v = a; v <= b; v += step) set.add(i === 4 && v === 7 ? 0 : v);
+    }
+    return { src: part, set, any: part === '*' };
+  });
+}
+function cronDesc(f, i) {
+  const F = CRON_F[i], s = f.src;
+  const name = v => i === 4 ? DOW_VI[+v % 7] : i === 3 ? `tháng ${v}` : String(v);
+  const val = t => { const k = F.names?.indexOf(t.toLowerCase()); return name(k >= 0 ? k + F.base : +t) };
+  if (s === '*') return null;
+  let m;
+  if ((m = s.match(/^\*\/(\d+)$/))) return `mỗi ${m[1]} ${F.name}`;
+  if ((m = s.match(/^(\w+)-(\w+)\/(\d+)$/))) return `mỗi ${m[3]} ${F.name} từ ${val(m[1])} đến ${val(m[2])}`;
+  if ((m = s.match(/^(\w+)-(\w+)$/))) return `từ ${val(m[1])} đến ${val(m[2])}`;
+  return s.split(',').map(val).join(', ');
+}
+function cronSay(fs) {
+  const [mi, h, dom, mon, dow] = fs, single = f => !f.any && f.set.size === 1 && /^\d+$/.test(f.src);
+  const hours = !h.any && /^[\d,]+$/.test(h.src) && h.set.size <= 6 ? [...h.set].sort((a, b) => a - b) : null;
+  let time;
+  if (single(mi) && hours) time = 'lúc ' + hours.map(x => `${pad(x)}:${pad([...mi.set][0])}`).join(', ');
+  else if (single(mi) && h.any) time = `vào phút ${[...mi.set][0]} của mỗi giờ`;
+  else if (single(mi)) time = `vào phút ${[...mi.set][0]}, giờ ${cronDesc(h, 1)}`;
+  else if (mi.any) time = h.any ? 'mỗi phút' : `mỗi phút, giờ ${cronDesc(h, 1)}`;
+  else time = (/^\*\//.test(mi.src) ? cronDesc(mi, 0) : `phút ${cronDesc(mi, 0)}`) + (h.any ? '' : hours ? `, giờ ${hours.join(', ')}` : `, giờ ${cronDesc(h, 1)}`);
+  let day;
+  if (dom.any && dow.any) day = 'mỗi ngày';
+  else if (dow.any) day = `ngày ${cronDesc(dom, 2)}${mon.any ? ' hằng tháng' : ''}`;
+  else if (dom.any) day = /^(từ|mỗi)/.test(cronDesc(dow, 4)) ? cronDesc(dow, 4) : `vào ${cronDesc(dow, 4)}`;
+  else day = `ngày ${cronDesc(dom, 2)} hoặc vào ${cronDesc(dow, 4)} (cron chạy khi khớp một trong hai)`;
+  const month = mon.any ? '' : `, ${/^\d/.test(mon.src) || mon.src.includes(',') ? 'tháng ' + cronDesc(mon, 3).replace(/tháng /g, '') : cronDesc(mon, 3)}`;
+  const t = `${time}, ${day}${month}.`;
+  return t[0].toUpperCase() + t.slice(1);
+}
+function cronNext(fs, utc, count = 5, from = Date.now()) {
+  const [mi, h, dom, mon, dow] = fs, out = [];
+  const g = utc ? { Y: 'getUTCFullYear', M: 'getUTCMonth', D: 'getUTCDate', W: 'getUTCDay' } : { Y: 'getFullYear', M: 'getMonth', D: 'getDate', W: 'getDay' };
+  const mk = (y, m, d, hh, mm) => utc ? Date.UTC(y, m, d, hh, mm) : new Date(y, m, d, hh, mm).getTime();
+  const hs = [...h.set].sort((a, b) => a - b), ms = [...mi.set].sort((a, b) => a - b);
+  const start = new Date(from);
+  for (let i = 0; i < 366 * 8 && out.length < count; i++) {
+    const day = new Date(mk(start[g.Y](), start[g.M](), start[g.D]() + i, 0, 0));
+    const y = day[g.Y](), m = day[g.M](), d = day[g.D](), w = day[g.W]();
+    if (!mon.set.has(m + 1)) continue;
+    const okDay = dom.any && dow.any ? true : dom.any ? dow.set.has(w) : dow.any ? dom.set.has(d) : dom.set.has(d) || dow.set.has(w);
+    if (!okDay) continue;
+    for (const hh of hs) for (const mm of ms) {
+      const t = mk(y, m, d, hh, mm);
+      if (t > from && out.length < count) out.push(t);
+    }
+  }
+  return out;
+}
+function cron() {
+  const o = $('#cronOut'), v = $('#cronIn').value.trim(), utc = $('#cronUtc').checked;
+  LS.set('dt.cron', v);
+  if (!v) return o.innerHTML = '';
+  let fs; try { fs = cronParse(v) } catch (e) { return o.innerHTML = bad(e.message) }
+  const next = cronNext(fs, utc), z = utc ? 'UTC' : TZ;
+  o.innerHTML = `<p class="cron-say">${esc(cronSay(fs))}</p>
+    <div class="cron-fields">${fs.map((f, i) => `<div><b>${esc(f.src)}</b><span>${CRON_F[i].name}${f.any ? ': mọi' : ''}</span></div>`).join('')}</div>
+    ${next.length ? `<div class="sub-h">${next.length} lần chạy tới, theo ${esc(z)}</div><div class="rows">${next.map((t, i) => row(i ? `Lần ${i + 1}` : 'Lần tới', `${fmt(t, z)}, ${weekday(t, z)} (${rel(t)})`, null, fmt(t, z))).join('')}</div>`
+      : `<p class="help">Không có lần chạy nào trong 8 năm tới (ví dụ ngày 31 tháng 2). Kiểm lại trường ngày và tháng.</p>`}`;
+}
+$('#cronIn').addEventListener('input', cron); $('#cronUtc').onchange = cron;
+document.querySelector('.cron-ex').addEventListener('click', e => { const b = e.target.closest('[data-cron]'); if (b) { $('#cronIn').value = b.dataset.cron; cron() } });
+
+/* ================= cURL → fetch =================
+   A small shell tokenizer (quotes, backslash-newline, $'…') and the flags DevTools' "Copy as cURL" and API docs use. */
+function shellWords(src) {
+  const s = src.replace(/\\\r?\n/g, ' '), out = []; let cur = null, i = 0;
+  const push = c => { cur = (cur ?? '') + c };
+  while (i < s.length) {
+    const c = s[i];
+    if (/\s/.test(c)) { if (cur !== null) out.push(cur); cur = null; i++; continue }
+    if (c === "'") { const j = s.indexOf("'", i + 1); if (j < 0) throw new Error('Thiếu dấu \' đóng.'); push(s.slice(i + 1, j)); i = j + 1; continue }
+    if (c === '$' && s[i + 1] === "'") {
+      let j = i + 2, t = '';
+      for (; j < s.length && s[j] !== "'"; j++) { if (s[j] === '\\') { j++; t += { n: '\n', t: '\t', r: '\r', "'": "'", '\\': '\\' }[s[j]] ?? s[j] } else t += s[j] }
+      push(t); i = j + 1; continue;
+    }
+    if (c === '"') {
+      let j = i + 1, t = '';
+      for (; j < s.length && s[j] !== '"'; j++) { if (s[j] === '\\' && '"\\$`'.includes(s[j + 1])) j++; t += s[j] }
+      if (j >= s.length) throw new Error('Thiếu dấu " đóng.');
+      push(t); i = j + 1; continue;
+    }
+    if (c === '\\') { push(s[i + 1] ?? ''); i += 2; continue }
+    push(c); i++;
+  }
+  if (cur !== null) out.push(cur);
+  return out;
+}
+function curlToFetch(src) {
+  const w = shellWords(src.trim());
+  if (w[0] !== 'curl') throw new Error('Lệnh phải bắt đầu bằng curl.');
+  let url = null, method = null, get = false; const headers = [], data = [], form = [], ignored = new Set(), unknown = [];
+  const takes = new Set(['-X', '--request', '-H', '--header', '-d', '--data', '--data-raw', '--data-binary', '--data-ascii', '--data-urlencode', '--json', '-u', '--user', '-b', '--cookie', '-A', '--user-agent', '-e', '--referer', '-F', '--form', '--url', '-o', '--output', '-m', '--max-time', '--connect-timeout', '-x', '--proxy']);
+  const NOTE = { '-L': '-L: fetch tự theo chuyển hướng', '--location': '-L: fetch tự theo chuyển hướng', '-k': '-k: fetch không tắt được kiểm chứng chỉ', '--insecure': '-k: fetch không tắt được kiểm chứng chỉ',
+    '--compressed': '--compressed: fetch tự giải nén', '-s': null, '--silent': null, '-S': null, '-v': null, '-i': null, '--include': null, '-o': null, '--output': null, '-m': '-m: dùng AbortSignal.timeout() nếu cần', '--max-time': '-m: dùng AbortSignal.timeout() nếu cần', '--connect-timeout': null, '-x': '-x: fetch không đặt được proxy', '--proxy': '-x: fetch không đặt được proxy' };
+  for (let i = 1; i < w.length; i++) {
+    let a = w[i], v = null;
+    const eq = a.match(/^(--[\w-]+)=(.*)$/s); if (eq) { a = eq[1]; v = eq[2] }
+    else if (/^-[A-Za-z]./.test(a) && takes.has(a.slice(0, 2))) { v = a.slice(2); a = a.slice(0, 2) }
+    if (takes.has(a) && v === null) v = w[++i] ?? '';
+    switch (a) {
+      case '-X': case '--request': method = v.toUpperCase(); break;
+      case '-H': case '--header': { const k = v.indexOf(':'); if (k > 0) headers.push([v.slice(0, k).trim(), v.slice(k + 1).trim()]); break }
+      case '-d': case '--data': case '--data-raw': case '--data-binary': case '--data-ascii': data.push(v); break;
+      case '--data-urlencode': { const k = v.indexOf('='); data.push(k >= 0 ? v.slice(0, k + 1) + encodeURIComponent(v.slice(k + 1)) : encodeURIComponent(v)); break }
+      case '--json': data.push(v); headers.push(['Content-Type', 'application/json'], ['Accept', 'application/json']); break;
+      case '-u': case '--user': headers.push(['Authorization', { basic: v }]); break;
+      case '-b': case '--cookie': headers.push(['Cookie', v]); break;
+      case '-A': case '--user-agent': headers.push(['User-Agent', v]); break;
+      case '-e': case '--referer': headers.push(['Referer', v]); break;
+      case '-F': case '--form': form.push(v); break;
+      case '-G': case '--get': get = true; break;
+      case '-I': case '--head': method = 'HEAD'; break;
+      case '--url': url = v; break;
+      default:
+        if (a in NOTE) { if (NOTE[a]) ignored.add(NOTE[a]) }
+        else if (a.startsWith('-')) unknown.push(a);
+        else if (!url) url = a;
+    }
+  }
+  if (!url) throw new Error('Không thấy URL trong lệnh.');
+  // An explicit Authorization header wins over -u, as in curl itself.
+  if (headers.some(([k, v]) => k.toLowerCase() === 'authorization' && typeof v === 'string') && headers.some(([, v]) => typeof v === 'object')) {
+    for (let i = headers.length - 1; i >= 0; i--) if (typeof headers[i][1] === 'object') headers.splice(i, 1);
+    ignored.add('-u: đã có header Authorization nên curl không dùng -u');
+  }
+  let body = null;
+  if (get && data.length) { url += (url.includes('?') ? '&' : '?') + data.join('&') }
+  else if (data.length) body = data.join('&');
+  method ||= body !== null || form.length ? 'POST' : 'GET';
+  const ctype = headers.find(([k]) => k.toLowerCase() === 'content-type')?.[1];
+  if (body !== null && !ctype) headers.push(['Content-Type', 'application/x-www-form-urlencoded']);
+  const q = s => JSON.stringify(s);
+  const lines = [];
+  if (form.length) {
+    lines.push('const form = new FormData();');
+    for (const f of form) { const k = f.indexOf('='), name = f.slice(0, k), val = f.slice(k + 1);
+      lines.push(val.startsWith('@') ? `form.append(${q(name)}, /* tệp ${val.slice(1)} */ fileInput.files[0]);` : `form.append(${q(name)}, ${q(val)});`) }
+    lines.push('');
+  }
+  const opts = [];
+  if (method !== 'GET') opts.push(`  method: ${q(method)},`);
+  const hs = headers.filter(([k]) => !(form.length && k.toLowerCase() === 'content-type'));
+  if (hs.length) opts.push('  headers: {', ...hs.map(([k, v]) => `    ${q(k)}: ${typeof v === 'object' ? `"Basic " + btoa(${q(v.basic)})` : q(v)},`), '  },');
+  if (form.length) opts.push('  body: form,');
+  else if (body !== null) {
+    let js = null;
+    if (/json/i.test(ctype || '')) { try { js = JSON.stringify(JSON.parse(body), null, 2).replace(/\n/g, '\n  ') } catch {} }
+    opts.push(js ? `  body: JSON.stringify(${js}),` : `  body: ${q(body)},`);
+  }
+  lines.push(`const res = await fetch(${q(url)}${opts.length ? ', {\n' + opts.join('\n') + '\n}' : ''});`);
+  lines.push(method === 'HEAD' ? 'console.log(res.status, Object.fromEntries(res.headers));'
+    : /json/i.test(headers.find(([k]) => k.toLowerCase() === 'accept')?.[1] || ctype || '') ? 'const data = await res.json();' : 'const text = await res.text();');
+  return { code: lines.join('\n'), notes: [...ignored], unknown };
+}
+function curl() {
+  const o = $('#curlOut'), v = $('#curlIn').value.trim();
+  if (!v) return o.innerHTML = '';
+  let r; try { r = curlToFetch(v) } catch (e) { return o.innerHTML = bad(e.message) }
+  o.innerHTML = out(r.code, 'fetch (bấm để sao chép)') +
+    (r.notes.length ? `<p class="help curl-note">Đã bỏ qua: ${r.notes.map(esc).join('; ')}.</p>` : '') +
+    (r.unknown.length ? `<p class="help curl-note">Chưa hiểu cờ: ${r.unknown.map(x => `<code>${esc(x)}</code>`).join(' ')}. Kiểm lại phần đó bằng tay.</p>` : '');
+}
+$('#curlIn').addEventListener('input', curl);
+
+/* ================= JSON → TypeScript =================
+   Objects in the same array are merged: a key missing from some of them becomes optional, differing types become a union. */
+function jsonToTs(v, root, asType) {
+  const decls = new Map(), used = new Set();
+  const pascal = k => { let s = String(k).replace(/[^A-Za-z0-9]+(.)?/g, (_, c) => c ? c.toUpperCase() : '').replace(/^./, c => c.toUpperCase()); if (!/^[A-Za-z_]/.test(s)) s = 'T' + s; return s || 'Item' };
+  const singular = n => n.replace(/ies$/, 'y').replace(/(ss)$/, '$1').replace(/([^s])s$/, '$1') || 'Item';
+  const uniq = n => { let x = n, i = 2; while (used.has(x)) x = n + i++; used.add(x); return x };
+  const keyOk = k => /^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k);
+  const isObj = x => isC(x) && !Array.isArray(x);
+  function union(vals, name) {
+    const t = new Set(), objs = vals.filter(isObj), arrs = vals.filter(Array.isArray);
+    if (objs.length) t.add(objType(objs, name));
+    if (arrs.length) t.add(arrType(arrs.flat(), name));
+    for (const x of vals) if (!isC(x)) t.add(x === null ? 'null' : x instanceof Big ? 'number' : typeof x);
+    const list = [...t].sort((a, b) => (a === 'null') - (b === 'null'));
+    return list.join(' | ') || 'unknown';
+  }
+  function arrType(items, name) {
+    if (!items.length) return 'unknown[]';
+    const u = union(items, singular(name));
+    return u.includes(' | ') ? `(${u})[]` : `${u}[]`;
+  }
+  function objType(objs, name) {
+    const keys = [...new Set(objs.flatMap(o => keysOf(o)))];
+    if (!keys.length) return 'Record<string, unknown>';   // {} says nothing about its keys
+    const id = uniq(pascal(name)); decls.set(id, '');
+    const lines = keys.map(k => {
+      const has = objs.filter(o => Object.prototype.hasOwnProperty.call(o, k));
+      return `  ${keyOk(k)}${has.length < objs.length ? '?' : ''}: ${union(has.map(o => o[k]), pascal(k))};`;
+    });
+    decls.set(id, asType ? `export type ${id} = {\n${lines.join('\n')}\n};` : `export interface ${id} {\n${lines.join('\n')}\n}`);
+    return id;
+  }
+  const top = isObj(v) ? objType([v], root) : null;
+  if (!top) { const t = Array.isArray(v) ? arrType(v, root) : union([v], root); decls.set('__root', `export type ${uniq(pascal(root))} = ${t};`) }
+  const order = [...decls.keys()].filter(k => k !== '__root');
+  return [decls.get('__root'), ...order.map(k => decls.get(k))].filter(Boolean).join('\n\n');
+}
+function tsView() {
+  const o = $('#tsOut');
+  if (!jin.value.trim() || !J.parsed) {
+    o.innerHTML = `<div class="vmsg" style="position:static">${J.err ? `<div class="bad">${esc(J.err.msg)}</div>` : '<div>Chưa có JSON để đổi.</div>'}<button class="btn" id="tsToText">Sang tab Văn bản</button></div>`;
+    return;
+  }
+  const code = jsonToTs(J.parsed.v, $('#tsName').value.trim() || 'Root', $('#tsType').checked);
+  o.dataset.code = code;
+  o.innerHTML = `<pre>${esc(code).replace(/\b(export|interface|type)\b/g, '<span class="tk">$1</span>').replace(/: (string|number|boolean|null|unknown)/g, ': <span class="tt">$1</span>')}</pre>`;
+}
+$('#tsName').addEventListener('input', tsView); $('#tsType').onchange = tsView;
+$('#tsCopy').onclick = () => { if ($('#tsOut').dataset.code && J.parsed) copy($('#tsOut').dataset.code, 'kiểu TypeScript') };
+$('#tsOut').addEventListener('click', e => { if (e.target.id === 'tsToText') setJTab('text') });
 
 /* ================= global ================= */
 const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || !!document.activeElement?.closest?.('.dd');
@@ -3968,6 +4317,136 @@ document.querySelectorAll('select.sel, select.zsel').forEach(ddEnhance);
 new MutationObserver(ms => { for (const m of ms) for (const nd of m.addedNodes) if (nd.nodeType === 1 && nd.querySelector?.('select.zsel')) nd.querySelectorAll('select.zsel').forEach(ddEnhance) })
   .observe($('#content'), { childList: true, subtree: true });
 
+/* ================= command palette (⌘K) =================
+   One box for everything: type a command ("uuid 5", "sha256 abc", "now") or paste a value (timestamp, JWT, JSON, cron,
+   curl…) and the answer shows as you type; ↩ copies it or opens the tool. Pages are listed too, so it doubles as search. */
+const PAL = { items: [], act: 0, back: null };
+const palEl = $('#pal'), palQ = $('#palQ'), palList = $('#palList');
+const palCopy = (title, value, icon = 'i-copy', label) => ({ title, sub: value, icon, key: 'Chép', run: () => copy(value, label || title) });
+const palGo = (title, sub, icon, fn) => ({ title, sub, icon, key: 'Mở', run: fn });
+function palOpenTool(tab, input, value, fn) {
+  goTab(tab);
+  if (input) { const el = $(input); showGroupOf(el); if (value != null) { el.value = value; fn?.() } setTimeout(() => el.focus(), 50) }
+}
+function palTools() {
+  const list = [];
+  for (const a of document.querySelectorAll('#subnav a[data-tab]')) {
+    if (a.hidden) continue;
+    const t = a.dataset.tab, title = a.textContent.trim(), icon = a.querySelector('use')?.getAttribute('href')?.slice(1);
+    list.push(palGo(title, 'Trang', icon, () => goTab(t)));
+    const page = document.getElementById(t);
+    for (const sec of page?.querySelectorAll('.cards > .tool[data-glabel]') || []) {
+      const ic = sec.dataset.gicon || sec.querySelector('h2 use')?.getAttribute('href')?.slice(1);
+      list.push(palGo(sec.dataset.glabel, title, ic, () => { goTab(t); setGroup(t, sec.dataset.group) }));
+    }
+  }
+  return list;
+}
+function palAnswers(q) {
+  const r = [], t = q.trim(), lo = t.toLowerCase();
+  let m;
+  if (!t) {
+    const n = Date.now();
+    r.push(palCopy('Giờ Unix bây giờ', String(Math.floor(n / 1000)), 'i-clock'), palCopy('UUID v4 mới', uuid('4'), 'i-id'),
+      palCopy('Chuỗi bí mật 32 ký tự', secret(32, 'b64'), 'i-key'));
+    return r;
+  }
+  if (/^(now|bây giờ|bay gio)$/.test(lo)) { const n = Date.now(); r.push(palCopy('Unix giây', String(Math.floor(n / 1000)), 'i-clock'), palCopy('Unix mili-giây', String(n), 'i-clock'), palCopy('ISO 8601', new Date(n).toISOString(), 'i-clock'), palCopy('Giờ của bạn', `${fmt(n)} ${off(n)}`, 'i-clock')) }
+  if ((m = lo.match(/^uuid(?:\s+(v?7))?(?:\s+(\d{1,2}))?(?:\s+(v?7))?$/))) {
+    const v = m[1] || m[3] ? '7' : '4', n = Math.min(20, Math.max(1, +(m[2] || 1))), list = Array.from({ length: n }, () => uuid(v));
+    r.push(palCopy(n > 1 ? `${n} UUID v${v}` : `UUID v${v}`, list.join(n > 1 ? '\n' : ''), 'i-id', n > 1 ? `${n} UUID` : 'UUID'));
+  }
+  if (/^(oid|objectid)$/.test(lo)) { const id = Math.floor(Date.now() / 1000).toString(16).padStart(8, '0') + OID_RAND + ((oidCount = (oidCount + 1) % 0x1000000)).toString(16).padStart(6, '0'); r.push(palCopy('ObjectId mới', id, 'i-db')) }
+  if ((m = lo.match(/^(?:secret|bí mật|bi mat)(?:\s+(\d{1,3}))?$/))) { const n = Math.min(512, Math.max(4, +(m[1] || 32))); r.push(palCopy(`Chuỗi bí mật ${n} ký tự`, secret(n, 'b64'), 'i-key')) }
+  if ((m = t.match(/^(md5|sha1|sha-1|sha256|sha-256|sha512|sha-512)\s+([\s\S]+)$/i))) {
+    const a = m[1].toLowerCase().replace('-', ''), d = te.encode(m[2]);
+    const h = a === 'md5' ? md5(d) : hex({ sha1, sha256, sha512 }[a](d));
+    r.push(palCopy(`${a.toUpperCase()} của "${clip(m[2], 30)}"`, h, 'i-hash', a.toUpperCase()));
+  }
+  if ((m = t.match(/^(?:b64|base64)\s+([\s\S]+)$/i))) r.push(palCopy('Base64', bytesToB64(te.encode(m[1])), 'i-bin'));
+  if ((m = t.match(/^(?:b64d|unb64|base64d)\s+([\s\S]+)$/i))) { try { r.push(palCopy('Base64 đã giải mã', utf8(b64ToBytes(m[1])), 'i-bin')) } catch (e) { r.push({ title: e.message, sub: 'Base64', icon: 'i-bin', key: '', run: () => {} }) } }
+  if ((m = t.match(/^url\s+([\s\S]+)$/i))) r.push(palCopy('Mã hoá URL', encodeURIComponent(m[1]), 'i-link'));
+  if ((m = t.match(/^urld\s+([\s\S]+)$/i))) { try { r.push(palCopy('URL đã giải mã', decodeURIComponent(m[1].replace(/\+/g, ' ')), 'i-link')) } catch {} }
+  // pasted values
+  if (JWT_RE.test(t)) {
+    try { const body = JSON.parse(utf8(b64ToBytes(t.replace(/^Bearer\s+/i, '').split('.')[1])));
+      r.push(palCopy('Payload JWT', JSON.stringify(body, null, 2), 'i-lock', 'payload'));
+      if (typeof body.exp === 'number') r.push({ title: body.exp * 1000 < Date.now() ? 'JWT đã hết hạn' : 'JWT còn hạn', sub: `hết hạn ${fmt(body.exp * 1000)} (${rel(body.exp * 1000)})`, icon: 'i-lock', key: '', run: () => {} });
+    } catch {}
+    r.push(palGo('Mở trong Giải mã JWT', 'Mã hoá', 'i-lock', () => palOpenTool('enc', '#jwtIn', t, jwt)));
+  } else if (/^\s*[\[{]/.test(t)) {
+    const j = tryJSON(t);
+    if (j.ok) { r.push(palCopy('JSON đã định dạng', ser(j.v, INDENT[state.indent]), 'i-json', 'JSON')); r.push(palGo('Mở trong JSON', 'Dạng cây', 'i-tree', () => { goTab('json'); jin.value = t; jvalidate(); setJTab('viewer') })) }
+  } else if (/^curl\s/i.test(t)) {
+    try { r.push(palCopy('Đổi sang fetch', curlToFetch(t).code, 'i-term', 'mã fetch')) } catch {}
+    r.push(palGo('Mở trong cURL sang fetch', 'Mã hoá', 'i-term', () => palOpenTool('enc', '#curlIn', t, curl)));
+  } else if (/^(@\w+|(\S+\s+){4}\S+)$/.test(t) && !/^\d+$/.test(t)) {
+    try { const fs = cronParse(t), nx = cronNext(fs, false, 1)[0];
+      r.push({ title: cronSay(fs), sub: nx ? `lần tới: ${fmt(nx)} (${rel(nx)})` : '', icon: 'i-repeat', key: 'Mở', run: () => palOpenTool('ts', '#cronIn', t, cron) });
+    } catch {}
+  } else {
+    const p = parseTs(t);
+    if (p) {
+      const isNum = /^-?\d/.test(t) && /^[\d.\-]+$/.test(t);
+      if (isNum || /ObjectId|^[0-9a-f]{24}$/i.test(t)) r.push(palCopy('Giờ của bạn', `${fms(p.ms)} ${off(p.ms)}`, 'i-clock'), palCopy('UTC', fms(p.ms, 'UTC'), 'i-clock'), palCopy('ISO 8601', new Date(p.ms).toISOString(), 'i-clock'));
+      else r.push(palCopy('Unix giây', String(Math.floor(p.ms / 1000)), 'i-clock'), palCopy('Unix mili-giây', String(p.ms), 'i-clock'), palCopy('ISO 8601', new Date(p.ms).toISOString(), 'i-clock'));
+      r.push({ title: `Đọc là ${p.kind}`, sub: rel(p.ms), icon: 'i-clock', key: 'Mở', run: () => palOpenTool('ts', '#tIn', t, t2d) });
+    }
+  }
+  return r;
+}
+function palRender() {
+  const q = palQ.value, f = fold(q.trim());
+  const ans = palAnswers(q);
+  const tools = palTools().filter(x => !f || fold(x.title + ' ' + x.sub).includes(f));
+  PAL.items = [...ans, ...tools.slice(0, q.trim() ? 8 : 40)];
+  PAL.act = 0;
+  let html = '', i = 0;
+  const li = x => { const k = i++; return `<li role="option" id="pal-${k}" data-i="${k}" aria-selected="${k === 0}"><span class="chip"><svg class="i" aria-hidden="true"><use href="#${x.icon || 'i-search'}"/></svg></span><span><span class="t">${esc(x.title)}</span>${x.sub ? `<span class="s">${esc(clip(String(x.sub).replace(/\s*\n\s*/g, ' ⏎ '), 90))}</span>` : ''}</span><span class="k">${x.key ? esc(x.key) + ' ↩' : ''}</span></li>` };
+  if (ans.length) html += `<li class="h" role="presentation">${q.trim() ? 'Kết quả' : 'Làm nhanh'}</li>` + ans.map(li).join('');
+  if (tools.length) html += `<li class="h" role="presentation">Công cụ</li>` + tools.slice(0, q.trim() ? 8 : 40).map(li).join('');
+  if (!PAL.items.length) html = `<li class="none" role="presentation">Không có gì khớp "${esc(q.trim())}". Thử: <code>uuid 5</code>, <code>now</code>, <code>sha256 chữ</code>, <code>b64 chữ</code>, hoặc dán một timestamp, JWT, JSON, cron, lệnh curl.</li>`;
+  palList.innerHTML = html;
+  palQ.setAttribute('aria-activedescendant', PAL.items.length ? 'pal-0' : '');
+}
+function palAct(i) {
+  if (!PAL.items.length) return;
+  PAL.act = (i + PAL.items.length) % PAL.items.length;
+  palList.querySelectorAll('[role=option]').forEach(li => li.setAttribute('aria-selected', +li.dataset.i === PAL.act));
+  const el = $('#pal-' + PAL.act); el?.scrollIntoView({ block: 'nearest' });
+  palQ.setAttribute('aria-activedescendant', 'pal-' + PAL.act);
+}
+function palRun(i) { const x = PAL.items[i]; if (!x || !x.key) return; palClose(x.key === 'Chép'); x.run() }  // copying keeps your place; opening a tool moves focus there
+function palOpen() {
+  if (!palEl.hidden) return;
+  PAL.back = document.activeElement;
+  palEl.hidden = false; $('#palBack').hidden = false;
+  palQ.value = ''; palRender(); palQ.focus();
+  if (!REDUCE.matches) palEl.animate([{ opacity: 0, transform: 'translateX(-50%) scale(.97)' }, { opacity: 1, transform: 'translateX(-50%)' }], { duration: cssMs('--dur-md'), easing: cssVar('--ease-in') });
+}
+function palClose(restore = true) {
+  if (palEl.hidden) return;
+  $('#palBack').hidden = true;
+  leave(palEl, () => { palEl.hidden = true });
+  if (restore && PAL.back?.isConnected) PAL.back.focus();
+}
+palQ.addEventListener('input', palRender);
+palQ.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); palAct(PAL.act + 1) }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); palAct(PAL.act - 1) }
+  else if (e.key === 'Enter') { e.preventDefault(); palRun(PAL.act) }
+  else if (e.key === 'Escape') { e.preventDefault(); palClose() }
+  else if (e.key === 'Tab') e.preventDefault();   // focus stays in the dialog
+});
+palList.addEventListener('mousemove', e => { const li = e.target.closest('[role=option]'); if (li && +li.dataset.i !== PAL.act) palAct(+li.dataset.i) });
+palList.addEventListener('mousedown', e => e.preventDefault());
+palList.addEventListener('click', e => { const li = e.target.closest('[role=option]'); if (li) palRun(+li.dataset.i) });
+$('#palBack').onclick = () => palClose();
+$('#palBtn').onclick = palOpen;
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); palEl.hidden ? palOpen() : palClose() }
+});
+
 /* init */
 const prefilled = !LS.get('dt.t', ''); tIn.value = LS.get('dt.t', '') || Math.floor(Date.now() / 1000);
 $('#bIn').value = LS.get('dt.batch', '');
@@ -3976,7 +4455,8 @@ fillNow(D);
 const now = new Date(); S[0].value = now.getFullYear(); S[1].value = pad(now.getMonth() + 1); S[2].value = pad(now.getDate());
 tick(true); t2d(); if (prefilled) LS.set('dt.t', ''); se(); batch(); jvalidate();
 b64(); urlc(); genUuid(); genOid(); genSec();
-J.tab = J.tab === 'viewer' ? 'viewer' : 'text';
+J.tab = ['viewer', 'ts'].includes(J.tab) ? J.tab : 'text';
+$('#cronIn').value = LS.get('dt.cron', ''); cron();
 $('#json').dataset.jt = J.tab;
 document.querySelectorAll('.jtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.jt === J.tab));
 document.querySelectorAll('.dd > select').forEach(x => x._ddPaint());

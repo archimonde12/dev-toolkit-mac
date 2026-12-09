@@ -61,6 +61,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     private var error: String?
     private var startedAt = Date()
     private var elapsed: TimeInterval?
+    private var decoded: Decoded?
 
     /// Called with the translation when the user copies it.
     var onCopy: ((String) -> Void)?
@@ -98,12 +99,18 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
 
     func showLoading(source: String, engine: TranslateEngine, entry: DictEntry? = nil) {
         self.source = source; self.engine = engine; self.entry = entry
-        translation = nil; terms = []; error = nil; elapsed = nil; startedAt = Date()
+        translation = nil; terms = []; error = nil; elapsed = nil; startedAt = Date(); decoded = nil
+        render(resetPosition: true)
+    }
+
+    /// A machine value (timestamp, JWT, Base64, JSON…) was selected: show it decoded instead of translated.
+    func showDecoded(source: String, _ d: Decoded) {
+        self.source = source; entry = nil; translation = nil; terms = []; error = nil; elapsed = nil; decoded = d
         render(resetPosition: true)
     }
 
     func showResult(_ text: String, terms: [HaikuAPI.Term] = []) {
-        translation = text; self.terms = terms; error = nil
+        translation = text; self.terms = terms; error = nil; decoded = nil
         elapsed = Date().timeIntervalSince(startedAt)
         render(resetPosition: false)
     }
@@ -111,7 +118,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     func showError(_ message: String, source: String? = nil, engine: TranslateEngine? = nil) {
         if let engine { self.engine = engine }
         if let source { self.source = source } else if !panel.isVisible { self.source = ""; entry = nil }
-        translation = nil; terms = []; error = message; elapsed = nil
+        translation = nil; terms = []; error = message; elapsed = nil; decoded = nil
         render(resetPosition: !panel.isVisible)
     }
 
@@ -122,6 +129,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     // MARK: Content
 
     private func render(resetPosition: Bool) {
+        if let decoded { return renderDecoded(decoded, resetPosition: resetPosition) }
         headerLabel.stringValue = "Anh → Việt" + (engine.map { "  ·  \($0.label)" } ?? "")
         let words = source.split(whereSeparator: \.isWhitespace).count
         var meta: [String] = []
@@ -152,6 +160,23 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
                 out.append(Self.text(t.term, size: 13, color: .labelColor, weight: .semibold))
                 out.append(Self.text("  " + t.meaning, size: 13, color: Self.soft))
             }
+        }
+        textView.textStorage?.setAttributedString(out)
+        textView.setSelectedRange(NSRange(location: 0, length: 0))
+        present(resetPosition: resetPosition)
+    }
+
+    private func renderDecoded(_ d: Decoded, resetPosition: Bool) {
+        headerLabel.stringValue = "Giải mã  ·  \(d.kind)"
+        metaLabel.stringValue = ""
+        hintLabel.stringValue = "↩ hoặc ⌘C: chép \(d.copyLabel)  ·  Esc: đóng"
+        let out = NSMutableAttributedString()
+        section(out, "Gốc")
+        let shown = source.count > 400 ? String(source.prefix(400)) + "…" : source
+        out.append(Self.text(shown, size: 12, color: Self.soft, mono: true))
+        for row in d.rows {
+            section(out, row.label)
+            out.append(Self.text(row.value, size: 13, color: .labelColor, mono: true))
         }
         textView.textStorage?.setAttributedString(out)
         textView.setSelectedRange(NSRange(location: 0, length: 0))
@@ -191,8 +216,8 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
 
     private static func text(_ s: String, size: CGFloat, color: NSColor,
                              weight: NSFont.Weight = .regular, italic: Bool = false,
-                             indent: CGFloat = 0, first: CGFloat = 0) -> NSAttributedString {
-        var font = NSFont.systemFont(ofSize: size, weight: weight)
+                             indent: CGFloat = 0, first: CGFloat = 0, mono: Bool = false) -> NSAttributedString {
+        var font = mono ? NSFont.monospacedSystemFont(ofSize: size, weight: weight) : NSFont.systemFont(ofSize: size, weight: weight)
         if italic { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
         let p = NSMutableParagraphStyle()
         p.lineSpacing = 2
@@ -310,7 +335,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     }
 
     private func copyAndClose() {
-        if let translation { onCopy?(translation) }
+        if let decoded { onCopy?(decoded.copy) } else if let translation { onCopy?(translation) }
         close()
     }
 

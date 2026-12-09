@@ -258,5 +258,44 @@ do {
     check(!ClipFilter.shouldRecord(types: ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"]), "concealed value not recorded")
 }
 
+// MARK: SelectionDecode (translate hotkey decodes machine values instead of translating them)
+
+do {
+    let now = Date(timeIntervalSince1970: 1_796_000_000)
+    let hcm = TimeZone(identifier: "Asia/Ho_Chi_Minh")!
+    func dec(_ s: String) -> Decoded? { SelectionDecode.decode(s, now: now, zone: hcm) }
+
+    let ts = dec(" 1731200000 \n")
+    check(ts?.kind == "Timestamp (giây)", "seconds timestamp: \(String(describing: ts?.kind))")
+    check(ts?.copy == "2024-11-10 07:53:20 +07:00", "copies local time: \(String(describing: ts?.copy))")
+    check(ts?.rows.contains { $0.label == "UTC" && $0.value == "2024-11-10 00:53:20" } == true, "UTC row")
+    check(ts?.rows.contains { $0.label == "Tương đối" && $0.value.hasSuffix("trước") } == true, "relative row in the past")
+    check(dec("1731200000123")?.kind == "Timestamp (mili-giây)", "milliseconds")
+    check(dec("0912345678") == nil, "a phone number is not a time (year out of range)")
+    check(dec("12345") == nil, "short numbers are left to translation")
+
+    let oid = dec(#"ObjectId("673004000000000000000000")"#)
+    check(oid?.kind == "Mongo ObjectId" && oid?.copy == "2024-11-10 07:53:20 +07:00", "ObjectId creation time: \(String(describing: oid?.copy))")
+
+    // {"alg":"HS256","typ":"JWT"} . {"sub":"42","exp":1900000000}
+    let jwt = dec("Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiIsImV4cCI6MTkwMDAwMDAwMH0.c2ln")
+    check(jwt?.kind == "JWT", "JWT recognised")
+    check(jwt?.rows.first?.value.hasPrefix("Còn hạn") == true, "JWT still valid: \(String(describing: jwt?.rows.first))")
+    check(jwt?.rows.contains { $0.label == "sub · Chủ thể" && $0.value == "42" } == true, "claim with its Vietnamese name")
+    check(jwt?.copy.contains("\"sub\" : \"42\"") == true, "copies the pretty payload")
+
+    check(dec(#"{"b":1,"a":[1,2]}"#)?.kind == "JSON · 2 khoá", "JSON object")
+    check(dec(#"{"b":1,"a":"#) == nil, "broken JSON is not decoded")
+
+    let b64 = dec("eGluIGNow6Bv")
+    check(b64?.kind == "Base64" && b64?.copy == "xin chào", "Base64 text: \(String(describing: b64?.copy))")
+    check(dec("eyJhIjoxfQ==")?.kind == "Base64 · JSON", "Base64 that holds JSON")
+    check(dec("translation") == nil && dec("Hello world") == nil, "ordinary words still go to translation")
+    check(dec("internationalization") == nil, "a long word that decodes to binary is not Base64")
+
+    check(dec("a%20b%26c%3D%C4%91")?.copy == "a b&c=đ", "percent-encoding")
+    check(dec("100% sure") == nil, "a lone % is not percent-encoding")
+}
+
 print(failures == 0 ? "OK — \(checks) checks passed" : "\(failures)/\(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)

@@ -164,6 +164,10 @@ final class ClipController: NSObject {
             translatePanel.showError((error as? TranslateError)?.message ?? "\(error)", engine: engine)
             return
         }
+        if let decoded = SelectionDecode.decode(source) {   // a timestamp or a token: decode it, nothing to translate
+            translatePanel.showDecoded(source: source, decoded)
+            return
+        }
         translatePanel.showLoading(source: source, engine: engine, entry: WordLookup.lookup(source))
         do {
             switch engine {
