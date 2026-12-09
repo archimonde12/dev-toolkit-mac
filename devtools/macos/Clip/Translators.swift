@@ -8,8 +8,8 @@ enum TranslateEngine: String {
 
     var label: String {
         switch self {
-        case .apple: return "Apple · offline, không rời máy"
-        case .haiku: return "Claude Haiku · đã gửi lên Anthropic"
+        case .apple: return L("Apple · offline, stays on this Mac", "Apple · offline, không rời máy")
+        case .haiku: return L("Claude Haiku · sent to Anthropic", "Claude Haiku · đã gửi lên Anthropic")
         }
     }
 }
@@ -28,7 +28,7 @@ final class AppleTranslator {
     func translate(_ text: String) async throws -> String {
         let status = await LanguageAvailability().status(from: source, to: target)
         guard status == .installed else {
-            throw TranslateError(message: "Chưa có gói dịch Anh → Việt trên máy. Tải trong Cài đặt hệ thống › Cài đặt chung › Ngôn ngữ & Vùng › Ngôn ngữ dịch.")
+            throw TranslateError(message: L("The English → Vietnamese language pack isn't on this Mac. Download it in System Settings › General › Language & Region › Translation Languages.", "Chưa có gói dịch Anh → Việt trên máy. Tải trong Cài đặt hệ thống › Cài đặt chung › Ngôn ngữ & Vùng › Ngôn ngữ dịch."))
         }
         let session = self.session ?? TranslationSession(installedSource: source, target: target)
         self.session = session
@@ -36,7 +36,7 @@ final class AppleTranslator {
             return try await session.translate(text).targetText
         } catch {
             self.session = nil
-            throw TranslateError(message: "Apple không dịch được: \(error.localizedDescription)")
+            throw TranslateError(message: L("Apple couldn't translate: \(error.localizedDescription)", "Apple không dịch được: \(error.localizedDescription)"))
         }
     }
 }
@@ -58,14 +58,14 @@ final class HaikuClient {
     /// The translation, plus notes on hard terms when Claude added any.
     func translate(_ text: String, apiKey: String) async throws -> (translation: String, terms: [HaikuAPI.Term]) {
         guard text.count <= HaikuAPI.maxInputCharacters else {
-            throw TranslateError(message: "Đoạn text quá dài (> \(HaikuAPI.maxInputCharacters) ký tự).")
+            throw TranslateError(message: L("The text is too long (> \(HaikuAPI.maxInputCharacters) characters).", "Đoạn text quá dài (> \(HaikuAPI.maxInputCharacters) ký tự)."))
         }
         guard let request = try? HaikuAPI.makeRequest(text: text, apiKey: apiKey) else {
-            throw TranslateError(message: "Không tạo được yêu cầu.")
+            throw TranslateError(message: L("Couldn't build the request.", "Không tạo được yêu cầu."))
         }
         let data: Data, response: URLResponse
         do { (data, response) = try await session.data(for: request) }
-        catch { throw TranslateError(message: "Không kết nối được tới Anthropic: \(error.localizedDescription)") }
+        catch { throw TranslateError(message: L("Couldn't connect to Anthropic: \(error.localizedDescription)", "Không kết nối được tới Anthropic: \(error.localizedDescription)")) }
         switch HaikuAPI.parse(status: (response as? HTTPURLResponse)?.statusCode ?? 0, data: data) {
         case .translated(let reply): return HaikuAPI.splitTerms(reply)
         case .failed(let message): throw TranslateError(message: message)

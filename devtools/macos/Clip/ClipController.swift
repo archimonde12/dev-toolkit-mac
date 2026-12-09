@@ -175,7 +175,7 @@ final class ClipController: NSObject {
                 translatePanel.showResult(try await appleTranslator.translate(source))
             case .haiku:
                 guard let key = KeyStore.read() else {
-                    throw TranslateError(message: "Chưa có API key: Kho › Cài đặt › Claude Haiku › Nhập API key")
+                    throw TranslateError(message: L("No API key yet: Clip › Settings › Claude Haiku › Enter API key", "Chưa có API key: Kho › Cài đặt › Claude Haiku › Nhập API key"))
                 }
                 let reply = try await haikuClient.translate(source, apiKey: key)
                 translatePanel.showResult(reply.translation, terms: reply.terms)
@@ -206,21 +206,21 @@ final class ClipController: NSObject {
     @objc private func enterAPIKey() {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "API key Claude (Anthropic)"
-        alert.informativeText = "Dán API key (sk-ant-…). Key được cất trong Keychain của macOS. Chỉ dùng khi chọn dịch bằng Claude Haiku: khi đó text bạn bôi đen được gửi lên Anthropic."
+        alert.messageText = L("Claude (Anthropic) API key", "API key Claude (Anthropic)")
+        alert.informativeText = L("Paste the API key (sk-ant-…). The key is stored in the macOS Keychain. It is only used when you pick Claude Haiku to translate: your selected text is then sent to Anthropic.", "Dán API key (sk-ant-…). Key được cất trong Keychain của macOS. Chỉ dùng khi chọn dịch bằng Claude Haiku: khi đó text bạn bôi đen được gửi lên Anthropic.")
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        field.placeholderString = "VD: sk-ant-..."
+        field.placeholderString = L("e.g. sk-ant-...", "VD: sk-ant-...")
         alert.accessoryView = field
-        alert.addButton(withTitle: "Lưu")
-        alert.addButton(withTitle: "Huỷ")
+        alert.addButton(withTitle: L("Save", "Lưu"))
+        alert.addButton(withTitle: L("Cancel", "Huỷ"))
         alert.window.initialFirstResponder = field
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         let key = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty, !key.contains(where: \.isWhitespace) else {
-            return showAlert("Key không hợp lệ", "Key trống hoặc có khoảng trắng.")
+            return showAlert(L("Invalid key", "Key không hợp lệ"), L("The key is empty or contains whitespace.", "Key trống hoặc có khoảng trắng."))
         }
         guard KeyStore.save(key) else {
-            return showAlert("Không lưu được vào Keychain", "Thử lại, hoặc kiểm tra Keychain Access.")
+            return showAlert(L("Couldn't save to the Keychain", "Không lưu được vào Keychain"), L("Try again, or check Keychain Access.", "Thử lại, hoặc kiểm tra Keychain Access."))
         }
         forgetCopied(key)
     }

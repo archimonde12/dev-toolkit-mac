@@ -23,10 +23,10 @@ enum VaultName {
 
     /// Why a normalized name is refused, in the words the dialog shows; nil when it is fine.
     static func problem(_ name: String) -> String? {
-        if name.isEmpty { return "Chưa có tên." }
-        if name.count > maxLength { return "Tên dài quá \(maxLength) ký tự." }
-        if let first = name.first, first.isNumber { return "Tên không được bắt đầu bằng số." }
-        if !isValid(name) { return "Tên chỉ gồm chữ A–Z không dấu, số và dấu _ (VD: GITHUB_TOKEN)." }
+        if name.isEmpty { return L("No name yet.", "Chưa có tên.") }
+        if name.count > maxLength { return L("The name is longer than \(maxLength) characters.", "Tên dài quá \(maxLength) ký tự.") }
+        if let first = name.first, first.isNumber { return L("The name can't start with a digit.", "Tên không được bắt đầu bằng số.") }
+        if !isValid(name) { return L("The name can only use letters A–Z (no accents), digits and _ (e.g. GITHUB_TOKEN).", "Tên chỉ gồm chữ A–Z không dấu, số và dấu _ (VD: GITHUB_TOKEN).") }
         return nil
     }
 }
@@ -45,18 +45,18 @@ enum VaultKind: String, CaseIterable {
         switch self {
         case .apiKey: "API key"
         case .token: "Token"
-        case .password: "Mật khẩu"
-        case .connection: "Kết nối"
-        case .privateKey: "Khoá riêng"
-        case .other: "Khác"
+        case .password: L("Password", "Mật khẩu")
+        case .connection: L("Connection", "Kết nối")
+        case .privateKey: L("Private key", "Khoá riêng")
+        case .other: L("Other", "Khác")
         }
     }
 
     /// Longer wording for the dialog's menu.
     var menuTitle: String {
         switch self {
-        case .connection: "Kết nối (URL, DSN của database)"
-        case .privateKey: "Khoá riêng, chứng chỉ (SSH, PEM)"
+        case .connection: L("Connection (database URL, DSN)", "Kết nối (URL, DSN của database)")
+        case .privateKey: L("Private key, certificate (SSH, PEM)", "Khoá riêng, chứng chỉ (SSH, PEM)")
         default: label
         }
     }

@@ -10,7 +10,7 @@ enum ClipFormat {
     static func menuTitle(_ text: String) -> String {
         let lines = text.split(whereSeparator: \.isNewline)
         guard let first = lines.first(where: { !$0.allSatisfy(\.isWhitespace) }) else {
-            return "(khoảng trắng)"
+            return L("(whitespace)", "(khoảng trắng)")
         }
         let collapsed = first.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         var title = collapsed.count > menuTitleLimit

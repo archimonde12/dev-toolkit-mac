@@ -9,13 +9,13 @@ enum ClipKind: Equatable {
 
     var label: String {
         switch self {
-        case .link: return "Liên kết"
+        case .link: return L("Link", "Liên kết")
         case .email: return "Email"
-        case .number: return "Số"
-        case .color: return "Mã màu"
+        case .number: return L("Number", "Số")
+        case .color: return L("Color code", "Mã màu")
         case .code: return "Code"
-        case .paragraph: return "Đoạn văn"
-        case .text: return "Văn bản"
+        case .paragraph: return L("Paragraph", "Đoạn văn")
+        case .text: return L("Text", "Văn bản")
         }
     }
 
@@ -73,8 +73,8 @@ extension ClipFormat {
     static func menuSubtitle(_ text: String, kind: ClipKind? = nil) -> String {
         let lines = text.split(whereSeparator: \.isNewline).count
         var parts = [(kind ?? ClipKind.of(text)).label]
-        if lines > 1 { parts.append("\(lines) dòng") }
-        parts.append("\(text.count) ký tự")
+        if lines > 1 { parts.append(L("\(lines) \(lines == 1 ? "line" : "lines")", "\(lines) dòng")) }
+        parts.append(L("\(text.count) \(text.count == 1 ? "character" : "characters")", "\(text.count) ký tự"))
         return parts.joined(separator: " · ")
     }
 }

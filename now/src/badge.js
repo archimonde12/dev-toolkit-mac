@@ -9,7 +9,7 @@
 // Server import một module của TRÌNH DUYỆT, cố ý — xem đầu `server.js`.
 import { bindingOf, degradedKey, wasteOf, usedText } from '../public/lib/quota.js';
 import { restStageOf } from '../public/lib/petmath.js';
-import { t } from '../public/lib/i18n.js';
+import { tIn, LANGS } from '../public/lib/i18n.js';
 
 // Ký hiệu dẫn đứng trước số, và nó KHÔNG trang trí: theme của máy này là daltonized,
 // nên bậc bỏ phí không được để màu làm kênh phân biệt duy nhất. Hình đi theo nghĩa —
@@ -23,7 +23,8 @@ const BADGE_MARK = { cold: '▽', slack: '◇', full: '●', over: '▲', unknow
  * của cửa sổ ràng buộc. Đúng luật 1 và luật 2 của `public/lib/quota.js` — số dẫn là đã
  * tiêu, màu đo bỏ phí.
  */
-export function badgeOf(s, now = Date.now(), pet = null) {
+export function badgeOf(s, now = Date.now(), pet = null, lang = 'vi') {
+  const t = (key, params) => tIn(LANGS.includes(lang) ? lang : 'vi', key, params);
   const q = s?.quota;
   const bind = q?.ok ? bindingOf(q) : null;
   const verdict = bind?.verdict ?? 'unknown';

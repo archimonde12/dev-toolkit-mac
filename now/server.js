@@ -610,7 +610,7 @@ async function handle(req, res) {
       } catch {
         /* phần nghỉ để trống — phần số liệu vẫn phải ra */
       }
-      return json(res, 200, badgeOf(state, Date.now(), pv));
+      return json(res, 200, badgeOf(state, Date.now(), pv, url.searchParams.get('lang') ?? undefined));
     } catch (err) {
       return json(res, 500, { ok: false, error: err.message });
     }

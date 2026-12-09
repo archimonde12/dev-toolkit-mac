@@ -169,15 +169,15 @@ final class BezelController: NSObject, NSWindowDelegate {
     private func render() {
         guard let text = store.item(at: index) else { return }
         shownText = text
-        counterLabel.stringValue = "\(index + 1) / \(store.count)   ·   \(text.count) ký tự"
+        counterLabel.stringValue = L("\(index + 1) / \(store.count)   ·   \(text.count) \(text.count == 1 ? "character" : "characters")", "\(index + 1) / \(store.count)   ·   \(text.count) ký tự")
         textLabel.stringValue = ClipFormat.preview(text)
 
-        let action = willAutoPaste() ? "dán" : "chép (rồi ⌘V để dán)"
+        let action = willAutoPaste() ? L("paste", "dán") : L("copy (then ⌘V to paste)", "chép (rồi ⌘V để dán)")
         switch mode {
         case .held:
-            hintLabel.stringValue = "Giữ \(holdSymbol) + nhấn V để lùi · ↑ quay lại · thả phím để \(action) · ⎋ huỷ"
+            hintLabel.stringValue = L("Hold \(holdSymbol) and press V to go back · ↑ forward · release to \(action) · ⎋ cancel", "Giữ \(holdSymbol) + nhấn V để lùi · ↑ quay lại · thả phím để \(action) · ⎋ huỷ")
         case .sticky:
-            hintLabel.stringValue = "V/↓ tiếp · ↑ lùi · 1–9 chọn nhanh · ↩ \(action) · ⌫ xoá mục · ⎋ huỷ"
+            hintLabel.stringValue = L("V/↓ next · ↑ back · 1–9 quick pick · ↩ \(action) · ⌫ delete item · ⎋ cancel", "V/↓ tiếp · ↑ lùi · 1–9 chọn nhanh · ↩ \(action) · ⌫ xoá mục · ⎋ huỷ")
         }
     }
 

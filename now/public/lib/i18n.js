@@ -100,7 +100,16 @@ export function onLangChange(cb) {
 }
 
 export function t(key, params) {
-  const table = DICT[current] || DICT.vi;
+  return tIn(current, key, params);
+}
+
+/**
+ * `t` cho một ngôn ngữ chỉ định, không đụng ngôn ngữ đang bật. Dùng ở server: Node không có
+ * localStorage nên `current` luôn là mặc định, mà `/api/badge` phải soạn tooltip theo ngôn ngữ
+ * app Dev Tools gửi lên (`?lang=en`).
+ */
+export function tIn(lang, key, params) {
+  const table = DICT[lang] || DICT.vi;
   let v = table[key];
   if (v === undefined) v = DICT.vi[key];
   if (v === undefined) return key;

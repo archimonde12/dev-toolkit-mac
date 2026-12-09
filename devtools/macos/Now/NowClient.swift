@@ -33,7 +33,7 @@ enum NowClient {
     static let serviceLabel = "io.github.archi-ai-labs.now-dash"
 
     static func fetchBadge(_ done: @escaping (NowBadge) -> Void) {
-        var req = URLRequest(url: URL(string: "\(base)/api/badge")!)
+        var req = URLRequest(url: URL(string: "\(base)/api/badge?lang=\(Lang.current.rawValue)")!)
         req.timeoutInterval = 4
         URLSession.shared.dataTask(with: req) { data, _, _ in
             var b = NowBadge()
@@ -42,11 +42,11 @@ enum NowClient {
                     b.live = true
                     b.quotaText = q["text"] as? String ?? "—"
                     if let waste = q["waste"] as? Int, let binding = q["binding"] as? String {
-                        b.tip = "Claude \(binding): bỏ phí dự phóng \(waste)%"
+                        b.tip = L("Claude \(binding): \(waste)% projected waste", "Claude \(binding): bỏ phí dự phóng \(waste)%")
                     } else {
-                        b.tip = "Claude: chưa đọc được nhịp tiêu"
+                        b.tip = L("Claude: usage rate not readable yet", "Claude: chưa đọc được nhịp tiêu")
                     }
-                    if (q["stale"] as? Bool) == true { b.fresh = false; b.tip += " · số đã cũ" }
+                    if (q["stale"] as? Bool) == true { b.fresh = false; b.tip += L(" · stale numbers", " · số đã cũ") }
                     if let note = q["note"] as? String, !note.isEmpty { b.tip += "\n\(note)"; b.note = note }
                 }
                 if let q = root["quota"] as? [String: Any], let wk = q["week"] as? [String: Any] {

@@ -47,31 +47,31 @@ enum PortAdvice {
     static let day = 86_400
 
     static func assess(_ f: PortFacts) -> Advice {
-        let lan = "Mở ra cả mạng: máy khác cùng Wi-Fi kết nối được."
+        let lan = L("Open to the whole network: other devices on the same Wi-Fi can connect.", "Mở ra cả mạng: máy khác cùng Wi-Fi kết nối được.")
         if f.system {
             if f.name == "ControlCenter" && [5000, 7000].contains(f.port) {
                 return Advice(level: f.local ? .keep : .review,
-                              reasons: ["Bộ thu AirPlay của macOS (nhận màn hình, nhạc từ iPhone, máy khác)."] + (f.local ? [] : [lan]),
-                              ifStopped: "Không dừng được từ đây. Không dùng AirPlay tới máy này thì tắt trong Cài đặt › Cài đặt chung › AirDrop & Handoff › Bộ thu AirPlay.",
+                              reasons: [L("The macOS AirPlay receiver (takes screen and music from an iPhone or other devices).", "Bộ thu AirPlay của macOS (nhận màn hình, nhạc từ iPhone, máy khác).")] + (f.local ? [] : [lan]),
+                              ifStopped: L("Can't be stopped from here. If you don't AirPlay to this Mac, turn it off in System Settings › General › AirDrop & Handoff › AirPlay Receiver.", "Không dừng được từ đây. Không dùng AirPlay tới máy này thì tắt trong Cài đặt › Cài đặt chung › AirDrop & Handoff › Bộ thu AirPlay."),
                               stoppable: false)
             }
-            return Advice(level: .keep, reasons: ["Thành phần của macOS."],
-                          ifStopped: "macOS cần nó, không dừng từ đây.", stoppable: false)
+            return Advice(level: .keep, reasons: [L("A macOS component.", "Thành phần của macOS.")],
+                          ifStopped: L("macOS needs it; not stoppable from here.", "macOS cần nó, không dừng từ đây."), stoppable: false)
         }
         if let service = f.service {
-            var reasons = ["Dịch vụ nền do launchd chạy (\(service))."]
+            var reasons = [L("Background service run by launchd (\(service)).", "Dịch vụ nền do launchd chạy (\(service)).")]
             if !f.local { reasons.append(lan) }
             return Advice(level: f.local ? .keep : .review, reasons: reasons,
-                          ifStopped: "launchd sẽ bật lại ngay, nên dừng chỉ như khởi động lại. Muốn tắt hẳn thì gỡ agent \(service).",
+                          ifStopped: L("launchd will start it again right away, so stopping only works as a restart. To turn it off for good, remove the \(service) agent.", "launchd sẽ bật lại ngay, nên dừng chỉ như khởi động lại. Muốn tắt hẳn thì gỡ agent \(service)."),
                           stoppable: true)
         }
         if !f.dev {
             let app = f.app ?? f.name
-            var reasons = ["Cổng của app \(app)."]
+            var reasons = [L("Port of the \(app) app.", "Cổng của app \(app).")]
             let exposed = !f.local && f.port < 49152
             if exposed { reasons.append(lan) }
             return Advice(level: exposed ? .review : .keep, reasons: reasons,
-                          ifStopped: "\(app) có thể báo lỗi hoặc mở lại cổng. Thoát \(app) thì cổng đóng theo.",
+                          ifStopped: L("\(app) may show an error or reopen the port. Quit \(app) and the port closes with it.", "\(app) có thể báo lỗi hoặc mở lại cổng. Thoát \(app) thì cổng đóng theo."),
                           stoppable: true)
         }
 
@@ -80,28 +80,28 @@ enum PortAdvice {
         var reasons: [String] = []
         let idle = f.connections == 0
         let age = f.uptime ?? 0
-        if f.cwdMissing { reasons.append("Thư mục chạy server đã bị xoá.") }
-        if f.orphan { reasons.append("Không còn terminal hay app nào giữ nó: cửa sổ khởi động đã đóng.") }
-        if let up = f.uptime { reasons.append(age < 3600 ? "Vừa khởi động \(duration(up)) trước." : "Đã chạy \(duration(up)).") }
-        reasons.append(idle ? "Không có kết nối nào lúc này." : "Đang có \(f.connections) kết nối tới.")
-        if !f.local { reasons.append(lan + " Không cần thì chạy lại với host 127.0.0.1.") }
+        if f.cwdMissing { reasons.append(L("The folder the server runs from was deleted.", "Thư mục chạy server đã bị xoá.")) }
+        if f.orphan { reasons.append(L("No terminal or app holds it any more: the window that started it is closed.", "Không còn terminal hay app nào giữ nó: cửa sổ khởi động đã đóng.")) }
+        if let up = f.uptime { reasons.append(age < 3600 ? L("Started \(duration(up)) ago.", "Vừa khởi động \(duration(up)) trước.") : L("Running for \(duration(up)).", "Đã chạy \(duration(up)).")) }
+        reasons.append(idle ? L("No connections right now.", "Không có kết nối nào lúc này.") : L("\(f.connections) \(f.connections == 1 ? "connection" : "connections") open.", "Đang có \(f.connections) kết nối tới."))
+        if !f.local { reasons.append(lan + L(" If you don't need that, restart it with host 127.0.0.1.", " Không cần thì chạy lại với host 127.0.0.1.")) }
 
         let level: Level
         if f.cwdMissing || (f.orphan && idle && age >= day) { level = .close }
         else if !f.local || f.orphan || (idle && age >= day) { level = .review }
         else { level = .keep }
         return Advice(level: level, reasons: reasons,
-                      ifStopped: "Server dừng, cổng \(f.port) trống. Chạy lại lệnh trong thư mục đó để bật lại; thứ server chỉ giữ trong bộ nhớ sẽ mất.",
+                      ifStopped: L("The server stops and port \(f.port) is freed. Run the command again in that folder to bring it back; anything the server kept only in memory is lost.", "Server dừng, cổng \(f.port) trống. Chạy lại lệnh trong thư mục đó để bật lại; thứ server chỉ giữ trong bộ nhớ sẽ mất."),
                       stoppable: true)
     }
 
-    /// 2 ngày 3 giờ · 5 giờ 10 phút · 12 phút · 40 giây
+    /// 2 days 3 h · 5 h 10 min · 12 min · 40 s  (Vietnamese: 2 ngày 3 giờ · 5 giờ 10 phút · 12 phút · 40 giây)
     static func duration(_ s: Int) -> String {
         let d = s / day, h = s % day / 3600, m = s % 3600 / 60
-        if d > 0 { return h > 0 ? "\(d) ngày \(h) giờ" : "\(d) ngày" }
-        if h > 0 { return m > 0 ? "\(h) giờ \(m) phút" : "\(h) giờ" }
-        if m > 0 { return "\(m) phút" }
-        return "\(s) giây"
+        if d > 0 { return h > 0 ? L("\(d) \(d == 1 ? "day" : "days") \(h) h", "\(d) ngày \(h) giờ") : L("\(d) \(d == 1 ? "day" : "days")", "\(d) ngày") }
+        if h > 0 { return m > 0 ? L("\(h) h \(m) min", "\(h) giờ \(m) phút") : L("\(h) h", "\(h) giờ") }
+        if m > 0 { return L("\(m) min", "\(m) phút") }
+        return L("\(s) s", "\(s) giây")
     }
 
     /// ps "etime": [[dd-]hh:]mm:ss → seconds.

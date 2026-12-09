@@ -4,6 +4,7 @@ import AppKit
 
 var failures = 0
 var checks = 0
+Lang.override = .vi   // the assertions below are the Vietnamese text; English is covered at the end
 
 func check(_ condition: @autoclosure () -> Bool, _ message: String, line: Int = #line) {
     checks += 1
@@ -296,6 +297,17 @@ do {
     check(dec("a%20b%26c%3D%C4%91")?.copy == "a b&c=đ", "percent-encoding")
     check(dec("100% sure") == nil, "a lone % is not percent-encoding")
 }
+
+// English text: the same functions with the language switched.
+Lang.override = .en
+check(ClipKind.link.label == "Link" && ClipKind.paragraph.label == "Paragraph", "English kind labels")
+check(ClipFormat.menuSubtitle("a\nb") .contains("2 lines") && ClipFormat.menuSubtitle("abc").hasSuffix("3 characters"), "English subtitle with plurals")
+check(VaultName.problem("") == "No name yet." && VaultKind.password.label == "Password", "English vault text")
+let enNow = Date(timeIntervalSince1970: 1_700_000_000)
+if let d = SelectionDecode.decode("1700000000", now: enNow.addingTimeInterval(7200), zone: TimeZone(identifier: "UTC")!) {
+    check(d.kind == "Timestamp (seconds)" && d.rows.contains { $0.label == "Relative" && $0.value == "2 hours ago" }, "English decode: \(d)")
+} else { check(false, "English decode returned nil") }
+Lang.override = .vi
 
 print(failures == 0 ? "OK — \(checks) checks passed" : "\(failures)/\(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)

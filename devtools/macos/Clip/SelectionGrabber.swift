@@ -16,11 +16,11 @@ final class SelectionGrabber {
 
     func grab() async throws -> String {
         guard Paster.hasPermission else {
-            throw TranslateError(message: "Cần quyền Trợ năng để lấy text đang bôi đen (Kho › Lịch sử › Cấp quyền), rồi thoát và mở lại Dev Tools.")
+            throw TranslateError(message: L("Accessibility permission is needed to read the selected text (Clip › History › Grant access), then quit and reopen Dev Tools.", "Cần quyền Trợ năng để lấy text đang bôi đen (Kho › Lịch sử › Cấp quyền), rồi thoát và mở lại Dev Tools."))
         }
         // Still-held ⌃⇧ from the hotkey would turn our ⌘C into ⌃⇧⌘C: wait until ⌃, ⌘ and ⇧ are all up.
         guard await waitForModifiersReleased(timeout: 1.5) else {
-            throw TranslateError(message: "Hãy thả phím ⌃⇧ sau khi bấm ⌃⇧T T.")
+            throw TranslateError(message: L("Release ⌃⇧ after pressing ⌃⇧T T.", "Hãy thả phím ⌃⇧ sau khi bấm ⌃⇧T T."))
         }
 
         let snapshot = snapshotPasteboard()
@@ -42,16 +42,16 @@ final class SelectionGrabber {
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
         guard pasteboard.changeCount != before else {
-            throw TranslateError(message: "Không thấy text nào đang được bôi đen.")
+            throw TranslateError(message: L("No text is selected.", "Không thấy text nào đang được bôi đen."))
         }
         let types = pasteboard.types?.map(\.rawValue) ?? []
         guard ClipFilter.shouldRecord(types: types) else {
-            throw TranslateError(message: "Nội dung này được đánh dấu là mật khẩu — không dịch.")
+            throw TranslateError(message: L("This content is marked as a password — not translated.", "Nội dung này được đánh dấu là mật khẩu — không dịch."))
         }
         guard let text = pasteboard.string(forType: .string)?
                 .trimmingCharacters(in: .whitespacesAndNewlines),
               !text.isEmpty else {
-            throw TranslateError(message: "Phần được chọn không phải là text.")
+            throw TranslateError(message: L("The selection is not text.", "Phần được chọn không phải là text."))
         }
         return text
     }

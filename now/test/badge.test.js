@@ -127,6 +127,18 @@ test('alert: tooltip là đúng một câu ngồi-lâu', () => {
   assert.doesNotMatch(say, /\n/, 'không còn tin kèm nào');
 });
 
+test('lang: app Dev Tools hỏi ?lang=en thì tooltip ra tiếng Anh, mặc định vẫn tiếng Việt', () => {
+  const spent = REST_STAGE_MIN.spent + 5;
+  const pet = { on: true, satMin: spent, doing: null };
+  const vi = badgeOf(healthy(), NOW, pet).alert.say;
+  const en = badgeOf(healthy(), NOW, pet, 'en').alert.say;
+  assert.notEqual(en, vi, 'hai ngôn ngữ phải ra hai câu khác nhau');
+  assert.doesNotMatch(en, /phút/);
+  assert.equal(badgeOf(healthy(), NOW, pet, 'xx').alert.say, vi, 'mã lạ thì về tiếng Việt');
+  const note = badgeOf(healthy({ degraded: 'token-expired', stale: true }), NOW, null, 'en').quota.note;
+  assert.match(note, /Claude Code/);
+});
+
 test('alert: chỉ động tác nghỉ mới bịt lời nhắc, và hai trường hỏi doing cùng một luật', () => {
   const spent = REST_STAGE_MIN.spent + 5;
   const walk = { kind: 'move', id: 'walk', ms: 6e4, leftMs: 3e4 };

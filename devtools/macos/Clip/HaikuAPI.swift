@@ -74,7 +74,7 @@ enum HaikuAPI {
 
     static func parse(status: Int, data: Data) -> Outcome {
         guard let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-            return .failed("Phản hồi từ Anthropic không đọc được (HTTP \(status)).")
+            return .failed(L("Couldn't read the response from Anthropic (HTTP \(status)).", "Phản hồi từ Anthropic không đọc được (HTTP \(status))."))
         }
         guard status == 200 else {
             let message = (json["error"] as? [String: Any])?["message"] as? String ?? ""
@@ -82,7 +82,7 @@ enum HaikuAPI {
         }
         let stopReason = json["stop_reason"] as? String
         if stopReason == "refusal" {
-            return .failed("Claude từ chối dịch đoạn này.")
+            return .failed(L("Claude declined to translate this text.", "Claude từ chối dịch đoạn này."))
         }
         // Read blocks by type: Haiku 5.5 may put `thinking` blocks before the text.
         let blocks = json["content"] as? [[String: Any]] ?? []
@@ -92,18 +92,18 @@ enum HaikuAPI {
             .joined()
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else {
-            return .failed("Claude không trả về bản dịch.")
+            return .failed(L("Claude returned no translation.", "Claude không trả về bản dịch."))
         }
         return .translated(stopReason == "max_tokens" ? text + " …" : text)
     }
 
     static func hint(for status: Int) -> String {
         switch status {
-        case 401, 403: return "API key sai hoặc đã bị thu hồi."
-        case 429: return "Gửi quá nhiều yêu cầu hoặc hết hạn mức — thử lại sau."
-        case 400: return "Yêu cầu không hợp lệ."
-        case 500...599: return "Máy chủ Anthropic đang bận — thử lại sau."
-        default: return "Lỗi HTTP \(status)."
+        case 401, 403: return L("The API key is wrong or has been revoked.", "API key sai hoặc đã bị thu hồi.")
+        case 429: return L("Too many requests or quota used up — try again later.", "Gửi quá nhiều yêu cầu hoặc hết hạn mức — thử lại sau.")
+        case 400: return L("Invalid request.", "Yêu cầu không hợp lệ.")
+        case 500...599: return L("Anthropic's server is busy — try again later.", "Máy chủ Anthropic đang bận — thử lại sau.")
+        default: return L("HTTP error \(status).", "Lỗi HTTP \(status).")
         }
     }
 }

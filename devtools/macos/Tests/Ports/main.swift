@@ -3,6 +3,7 @@ import Foundation
 // Tests for the open-ports advice (Tools/PortAdvice.swift): pure rules, no live system.
 
 var failures = 0, checks = 0
+Lang.override = .vi   // the assertions below are the Vietnamese text; English is covered at the end
 func check(_ c: @autoclosure () -> Bool, _ m: String, line: Int = #line) {
     checks += 1
     if !c() { failures += 1; print("FAIL (line \(line)): \(m)") }
@@ -51,6 +52,13 @@ let lanDev = PortAdvice.assess(facts(port: 3100, local: false, uptime: 2 * day, 
 check(lanDev.level == .review && lanDev.reasons.contains { $0.hasPrefix("Mở ra cả mạng") }, "LAN dev server reviewed with reason")
 check(PortAdvice.assess(facts(uptime: nil)).level == .keep, "unknown age: no guess")
 check(PortAdvice.assess(facts(uptime: 4 * day)).reasons.contains("Không có kết nối nào lúc này."), "idle is stated")
+
+// English text.
+Lang.override = .en
+check(PortAdvice.duration(2 * day + 3 * 3600) == "2 days 3 h" && PortAdvice.duration(720) == "12 min" && PortAdvice.duration(40) == "40 s", "English duration")
+check(PortAdvice.assess(facts(uptime: nil)).reasons.contains("No connections right now."), "English reasons")
+check(PortAdvice.assess(facts(port: 4400, service: "x.y", uptime: 10 * day)).ifStopped.contains("launchd will start it again"), "English ifStopped")
+Lang.override = .vi
 
 print(failures == 0 ? "OK — \(checks) port checks passed" : "\(failures)/\(checks) port checks FAILED")
 exit(failures == 0 ? 0 : 1)

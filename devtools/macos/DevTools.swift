@@ -42,6 +42,14 @@ final class NowBridge: NSObject, WKScriptMessageHandlerWithReply {
     }
 }
 
+/// Page → app: `"en"` or `"vi"` from the panel's language button.
+final class LangBridge: NSObject, WKScriptMessageHandler {
+    var onPick: (Lang) -> Void = { _ in }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        if let l = (m.body as? String).flatMap(Lang.init(rawValue:)) { onPick(l) }
+    }
+}
+
 /// Page → app messages from the System tab.
 final class SysBridge: NSObject, WKScriptMessageHandler {
     var onOpen: () -> Void = {}
@@ -66,6 +74,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     let sys = SysBridge()
     let nowBridge = NowBridge()
     let portsBridge = PortsBridge()
+    let langBridge = LangBridge()
+    var ucc: WKUserContentController!
+    var nowUcc = WKUserContentController()
 
     // Claude quota from the NOW server, polled every 30 s (the server's own scan rhythm; asking more often
     // only returns the same numbers). Drawn next to CPU/RAM unless turned off in the right-click menu.
@@ -97,7 +108,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     // closed they are read every `closedEvery` seconds instead (0 = every refresh, -1 = not at all; default 10 s),
     // and read fresh the moment the panel or the menu opens.
     static let closedEveryKey = "closedNetDiskEvery"
-    static let closedChoices: [(TimeInterval, String)] = [(0, "Every Refresh"), (10, "Every 10 s"), (30, "Every 30 s"), (-1, "Only When Open")]
+    static let closedChoices: [(TimeInterval, () -> String)] = [(0, { L("Every Refresh", "Mỗi lần làm mới") }), (10, { L("Every 10 s", "Mỗi 10 giây") }),
+                                                                 (30, { L("Every 30 s", "Mỗi 30 giây") }), (-1, { L("Only When Open", "Chỉ khi mở bảng") })]
     var closedEvery: TimeInterval {
         get { (UserDefaults.standard.object(forKey: Self.closedEveryKey) as? Double).flatMap { v in Self.closedChoices.contains { $0.0 == v } ? v : nil } ?? 10 }
         set { UserDefaults.standard.set(newValue, forKey: Self.closedEveryKey) }
@@ -139,8 +151,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         buildMainMenu()
 
         // Replace navigator.clipboard with a native bridge (file:// pages have limited clipboard access in WebKit).
-        let ucc = WKUserContentController()
+        ucc = WKUserContentController()
         ucc.addScriptMessageHandler(clip, contentWorld: .page, name: "clip")
+        langBridge.onPick = { [weak self] in self?.setLanguage($0) }
+        ucc.add(langBridge, name: "lang")
         sys.onOpen = { [weak self] in self?.popover.performClose(nil); self?.openActivityMonitor() }
         sys.onPublicIP = { [weak self] in self?.lookUpPublicIP() }
         ucc.add(sys, name: "sys")
@@ -148,7 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         ucc.addScriptMessageHandler(portsBridge, contentWorld: .page, name: "ports")
         ucc.addScriptMessageHandler(RegexBridge(), contentWorld: .page, name: "rx")
         ucc.addScriptMessageHandler(ClipHistoryBridge(clipController), contentWorld: .page, name: "cliphist")
-        // Két (vault): names only cross into the page; values go from the keychain to the pasteboard.
+        // Vault: names only cross into the page; values go from the keychain to the pasteboard.
         let vault = VaultController(clip: clipController)
         vault.onChange = { [weak self] in self?.web.evaluateJavaScript("window.vaultLoad && vaultLoad()") }
         vault.onNotice = { [weak self] text in
@@ -157,12 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             self?.web.evaluateJavaScript("window.toast && toast(\(json)[0])")
         }
         ucc.addScriptMessageHandler(VaultBridge(vault), contentWorld: .page, name: "vault")
-        ucc.addUserScript(WKUserScript(source: """
-          Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
-            writeText: t => window.webkit.messageHandlers.clip.postMessage({ write: String(t) }),
-            readText: () => window.webkit.messageHandlers.clip.postMessage({ read: true })
-          }});
-          """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        installPageScripts()
         let cfg = WKWebViewConfiguration()
         cfg.userContentController = ucc
         cfg.websiteDataStore = .default()
@@ -194,7 +203,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
         // --selftest / --probe-now run as a second copy next to the real app: no second icon in the menu bar.
         // macOS saves isVisible under the item's autosave name, so a test copy hides its own name, never the real one's.
-        if selfTest || CommandLine.arguments.contains("--probe-now") || CommandLine.arguments.contains("--probe-tab") {
+        if selfTest || CommandLine.arguments.contains("--probe-now") || CommandLine.arguments.contains("--probe-tab") || CommandLine.arguments.contains("--probe-lang") {
             item.autosaveName = "devtools.test"
             item.isVisible = false
         } else {
@@ -211,6 +220,60 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     func applicationWillTerminate(_ n: Notification) { clipController.stop() }
 
+    // MARK: Language
+
+    /// Scripts that run before each page's own code: the clipboard bridge and the display language.
+    /// Re-installed on a language change, then the pages reload and pick the new value up.
+    func installPageScripts() {
+        let lang = Lang.current.rawValue
+        ucc.removeAllUserScripts()
+        ucc.addUserScript(WKUserScript(source: """
+          Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+            writeText: t => window.webkit.messageHandlers.clip.postMessage({ write: String(t) }),
+            readText: () => window.webkit.messageHandlers.clip.postMessage({ read: true })
+          }});
+          window.APP_LANG = '\(lang)'; document.documentElement.lang = '\(lang)';
+          """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // The NOW page keeps its own language in localStorage; set it before its modules read it.
+        nowUcc.removeAllUserScripts()
+        nowUcc.addUserScript(WKUserScript(source: "try { localStorage.setItem('now-lang', '\(lang)') } catch {}",
+                                          injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
+
+    func setLanguage(_ l: Lang) {
+        guard l != Lang.current else { return }
+        Lang.current = l
+        installPageScripts()
+        loaded = false
+        web.reload()   // the hash keeps the open tab
+        if let v = nowWeb, !v.isHidden { v.reload() }
+        refreshNowBadge()   // the tooltip and the AI header text come from NOW in the asked language
+    }
+
+    @objc func pickLanguage(_ sender: NSMenuItem) {
+        if let l = (sender.representedObject as? String).flatMap(Lang.init(rawValue:)) { setLanguage(l) }
+    }
+
+    func signalLabel(_ q: Signal) -> String {
+        switch q {
+        case .excellent: L("Excellent", "Rất tốt")
+        case .good: L("Good", "Tốt")
+        case .fair: L("Fair", "Khá")
+        case .weak: L("Weak", "Yếu")
+        case .poor: L("Poor", "Kém")
+        }
+    }
+
+    func languageItem() -> NSMenuItem {
+        let item = NSMenuItem(title: L("Language", "Ngôn ngữ"), action: nil, keyEquivalent: ""), sub = NSMenu()
+        for l in Lang.allCases {
+            let i = sub.addItem(withTitle: l.label, action: #selector(pickLanguage(_:)), keyEquivalent: "")
+            i.target = self; i.representedObject = l.rawValue; i.state = l == Lang.current ? .on : .off
+        }
+        item.submenu = sub
+        return item
+    }
+
     // MARK: NOW (Claude quota)
 
     func startNow() {
@@ -226,7 +289,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         NowClient.fetchBadge { [weak self] b in self?.nowBadge = b; self?.updateStatusImage(); self?.pushNowAlertToPage() }
     }
 
-    /// The AI section's rail badge and the awake-session count on its "Phiên" link (window.setAiAlert in index.html).
+    /// The AI section's rail badge and the awake-session count on its "Sessions" link (window.setAiAlert in index.html).
     func pushNowAlertToPage() {
         guard loaded else { return }
         let b = nowBadge
@@ -312,7 +375,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let left = Self.railWidth + Self.subnavWidth
         // The page header (index.html, .hero.pg, fixed height) stays visible above the NOW view.
         let v = WKWebView(frame: NSRect(x: left, y: 0, width: r.width - left, height: r.height - Self.heroHeight),
-                          configuration: WKWebViewConfiguration())
+                          configuration: { let c = WKWebViewConfiguration(); c.userContentController = nowUcc; return c }())
         v.autoresizingMask = [.width, .height]
         v.navigationDelegate = self
         v.setValue(false, forKey: "drawsBackground")
@@ -572,34 +635,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         sampleNetAndDiskIfStale()
         dashboardItem.menu?.removeItem(dashboardItem) // reuse the same view across menus
         m.addItem(dashboardItem)
-        m.addItem(withTitle: "Open Activity Monitor", action: #selector(openActivityMonitor), keyEquivalent: "")
+        m.addItem(withTitle: L("Open Activity Monitor", "Mở Activity Monitor"), action: #selector(openActivityMonitor), keyEquivalent: "")
         if let n = net {
             var line = "↓ \(Fmt.rate(rxRate))   ↑ \(Fmt.rate(txRate))"
-            if let w = n.wifi { line += "   ·   Wi-Fi \(w.rssi) dBm (\(Signal.of(rssi: w.rssi).rawValue))" }
+            if let w = n.wifi { line += "   ·   Wi-Fi \(w.rssi) dBm (\(signalLabel(Signal.of(rssi: w.rssi))))" }
             m.addItem(withTitle: line, action: nil, keyEquivalent: "").isEnabled = false
         }
         if let d = disk {
-            let line = "\(d.name): \(Fmt.bytes(Double(d.free))) free of \(Fmt.bytes(Double(d.total)))" + (smart.map { "  ·  SMART \($0)" } ?? "")
+            let line = "\(d.name): \(Fmt.bytes(Double(d.free))) \(L("free of", "trống trên")) \(Fmt.bytes(Double(d.total)))" + (smart.map { "  ·  SMART \($0)" } ?? "")
             m.addItem(withTitle: line, action: nil, keyEquivalent: "").isEnabled = false
         }
-        m.addItem(withTitle: "Open System Tab", action: #selector(openSystemTab), keyEquivalent: "")
-        let stats = m.addItem(withTitle: "Show CPU/RAM in Menu Bar", action: #selector(toggleShowStats), keyEquivalent: "")
+        m.addItem(withTitle: L("Open System Tab", "Mở tab Hệ thống"), action: #selector(openSystemTab), keyEquivalent: "")
+        let stats = m.addItem(withTitle: L("Show CPU/RAM in Menu Bar", "Hiện CPU/RAM trên thanh menu"), action: #selector(toggleShowStats), keyEquivalent: "")
         stats.state = showStats ? .on : .off
         m.addItem(scanSpeedItem())
         m.addItem(.separator())
-        m.addItem(withTitle: "Open NOW Tab", action: #selector(openNowTab), keyEquivalent: "")
-        m.addItem(withTitle: "Open NOW Dashboard in a Window", action: #selector(openNowWindow), keyEquivalent: "")
-        m.addItem(withTitle: "Restart NOW Server", action: #selector(restartNowServer), keyEquivalent: "")
-        let quota = m.addItem(withTitle: "Show Claude Quota in Menu Bar", action: #selector(toggleShowQuota), keyEquivalent: "")
+        m.addItem(withTitle: L("Open NOW Tab", "Mở tab NOW"), action: #selector(openNowTab), keyEquivalent: "")
+        m.addItem(withTitle: L("Open NOW Dashboard in a Window", "Mở bảng NOW trong cửa sổ riêng"), action: #selector(openNowWindow), keyEquivalent: "")
+        m.addItem(withTitle: L("Restart NOW Server", "Khởi động lại máy chủ NOW"), action: #selector(restartNowServer), keyEquivalent: "")
+        let quota = m.addItem(withTitle: L("Show Claude Quota in Menu Bar", "Hiện hạn mức Claude trên thanh menu"), action: #selector(toggleShowQuota), keyEquivalent: "")
         quota.state = showQuota ? .on : .off
         m.addItem(.separator())
-        m.addItem(withTitle: "Open  (⌃⌥T)", action: #selector(openFromMenu), keyEquivalent: "")
-        m.addItem(withTitle: "Reload", action: #selector(reload), keyEquivalent: "")
+        m.addItem(withTitle: L("Open  (⌃⌥T)", "Mở  (⌃⌥T)"), action: #selector(openFromMenu), keyEquivalent: "")
+        m.addItem(withTitle: L("Reload", "Tải lại"), action: #selector(reload), keyEquivalent: "")
         m.addItem(.separator())
-        let login = m.addItem(withTitle: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
+        m.addItem(languageItem())
+        let login = m.addItem(withTitle: L("Open at Login", "Mở cùng macOS"), action: #selector(toggleLogin), keyEquivalent: "")
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         m.addItem(.separator())
-        m.addItem(withTitle: "Quit Dev Tools", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        m.addItem(withTitle: L("Quit Dev Tools", "Thoát Dev Tools"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         for i in m.items where i.action != nil && i.action != #selector(NSApplication.terminate(_:)) { i.target = self }
         item.menu = m
         item.button?.performClick(nil)
@@ -608,16 +672,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     /// "Scan Speed" submenu: refresh interval, and how often network/disk are read while the panel is closed.
     func scanSpeedItem() -> NSMenuItem {
-        let item = NSMenuItem(title: "Scan Speed", action: nil, keyEquivalent: ""), sub = NSMenu()
-        sub.addItem(withTitle: "Refresh CPU & RAM", action: nil, keyEquivalent: "").isEnabled = false
+        let item = NSMenuItem(title: L("Scan Speed", "Tốc độ quét"), action: nil, keyEquivalent: ""), sub = NSMenu()
+        sub.addItem(withTitle: L("Refresh CPU & RAM", "Làm mới CPU và RAM"), action: nil, keyEquivalent: "").isEnabled = false
         for v in Self.statsIntervals {
-            let i = sub.addItem(withTitle: "Every \(Int(v)) s" + (v == 2 ? " (default)" : ""), action: #selector(setStatsInterval(_:)), keyEquivalent: "")
+            let i = sub.addItem(withTitle: L("Every \(Int(v)) s", "Mỗi \(Int(v)) giây") + (v == 2 ? L(" (default)", " (mặc định)") : ""), action: #selector(setStatsInterval(_:)), keyEquivalent: "")
             i.target = self; i.representedObject = v; i.state = v == statsInterval ? .on : .off; i.indentationLevel = 1
         }
         sub.addItem(.separator())
-        sub.addItem(withTitle: "Network & Disk While Closed", action: nil, keyEquivalent: "").isEnabled = false
+        sub.addItem(withTitle: L("Network & Disk While Closed", "Mạng và ổ đĩa khi đóng bảng"), action: nil, keyEquivalent: "").isEnabled = false
         for (v, title) in Self.closedChoices {
-            let i = sub.addItem(withTitle: title + (v == 10 ? " (default)" : ""), action: #selector(setClosedEvery(_:)), keyEquivalent: "")
+            let i = sub.addItem(withTitle: title() + (v == 10 ? L(" (default)", " (mặc định)") : ""), action: #selector(setClosedEvery(_:)), keyEquivalent: "")
             i.target = self; i.representedObject = v; i.state = v == closedEvery ? .on : .off; i.indentationLevel = 1
         }
         item.submenu = sub
@@ -672,11 +736,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         pushStatsToPage()
         pushNowAlertToPage()
         if let i = CommandLine.arguments.firstIndex(of: "--probe-now") { probeNow(w, png: CommandLine.arguments.dropFirst(i + 1).first); return }
+        if CommandLine.arguments.contains("--probe-lang") { probeLang(w); return }
         if let i = CommandLine.arguments.firstIndex(of: "--probe-tab") {
             let args = Array(CommandLine.arguments.dropFirst(i + 1))
             probeTab(w, tab: args.first ?? "sys", png: args.dropFirst().first); return
         }
         guard selfTest else { return }
+        // Static markup with no Vietnamese entry in VI_STATIC (index.html); brand words like CPU or JSON are expected here.
+        w.evaluateJavaScript("JSON.stringify({ lang: LANG, missing: STATIC_MISSING })") { r, e in print("i18n:", r ?? e as Any) }
         // Two samples (≥ 2 s) are needed before rates exist: push, then read back what the System tab shows.
         refreshStats()
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { [self] in
@@ -696,17 +763,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             print("selftest:", (try? r.get()) as Any)
             // Clipboard stack: the page's writeText above went through the pasteboard, so the watcher must have it.
             let titles = (clipController.snapshot()["items"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
-            print("clip:", titles.contains("devtools-selftest") ? "ghi được, tab Lịch sử có mục vừa chép" : "KHÔNG thấy mục vừa chép", "·", titles.count, "mục")
+            print("clip:", titles.contains("devtools-selftest") ? "recorded, the History tab has the new clip" : "the new clip is MISSING", "·", titles.count, "clips")
             NSPasteboard.general.clearContents()
             if let saved { NSPasteboard.general.setString(saved, forType: .string) }
             // Open ports: the advice for each listener, and a real HTTP probe from inside the bundle (ATS applies here).
             DispatchQueue.global().async {
                 let rows = Ports.list()
-                print("ports:", rows.count, "cổng ·", rows.filter { $0.dev }.map { "\($0.port) \(PortAdvice.assess($0.facts).level.rawValue)" }.joined(separator: ", "))
+                print("ports:", rows.count, "ports ·", rows.filter { $0.dev }.map { "\($0.port) \(PortAdvice.assess($0.facts).level.rawValue)" }.joined(separator: ", "))
                 Ports.probe(port: 4400) { r in
-                    print("probe 4400:", r["status"].map { "HTTP \($0)" } ?? "không trả lời (\(r["error"] ?? "-"))", r["title"] ?? "")
+                    print("probe 4400:", r["status"].map { "HTTP \($0)" } ?? "no answer (\(r["error"] ?? "-"))", r["title"] ?? "")
                     exit(0)
                 }
+            }
+        }
+    }
+    /// `DevTools --probe-lang`: press the panel's language button the way a click does (the page posts to the
+    /// `lang` handler), wait for the reload, print what both languages show, then restore the saved choice and quit.
+    var langProbe: (step: Int, saved: Any?) = (0, nil)
+    func probeLang(_ w: WKWebView) {
+        if langProbe.step == 0 { langProbe.saved = UserDefaults.standard.object(forKey: Lang.key) }
+        let js = "JSON.stringify({ lang: LANG, html: document.documentElement.lang, hash: location.hash, " +
+                 "tab: document.querySelector('#subnav a[data-tab=ts]').textContent.trim(), button: $('#langBtn').textContent, missing: STATIC_MISSING })"
+        w.evaluateJavaScript(js) { [self] r, e in
+            print("probe-lang \(langProbe.step):", r ?? e as Any, "· menu:", languageItem().title, "· native:", L("Copy", "Chép"))
+            if langProbe.step == 0 {
+                langProbe.step = 1
+                w.evaluateJavaScript("location.hash = '#json'; $('#langBtn').click()")
+            } else {
+                if let v = langProbe.saved { UserDefaults.standard.set(v, forKey: Lang.key) } else { UserDefaults.standard.removeObject(forKey: Lang.key) }
+                exit(0)
             }
         }
     }

@@ -15,12 +15,12 @@ app_target=arm64-apple-macos26.0 # menu bar app: the clipboard translator uses t
 swiftc -O -target $target -o "$tmp/run-tests" "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here/Tests/main.swift"
 "$tmp/run-tests"
 # Clipboard stack tests (Clip/, merged from ClipStack): private pasteboards, sample JSON, no network.
-swiftc -O -target $app_target -o "$tmp/run-clip-tests" "$here"/Clip/ClipStore.swift "$here"/Clip/ClipFilter.swift \
+swiftc -O -target $app_target -o "$tmp/run-clip-tests" "$here/Lang.swift" "$here"/Clip/ClipStore.swift "$here"/Clip/ClipFilter.swift \
   "$here"/Clip/ClipFormat.swift "$here"/Clip/ClipKind.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/HaikuAPI.swift "$here"/Clip/WordLookup.swift "$here"/Clip/VaultName.swift "$here"/Clip/SelectionDecode.swift \
   "$here/Tests/Clip/main.swift"
 "$tmp/run-clip-tests"
 # Open-ports advice (Tools/PortAdvice.swift): pure rules, no live system.
-swiftc -O -target $app_target -o "$tmp/run-port-tests" "$here"/Tools/PortAdvice.swift "$here/Tests/Ports/main.swift"
+swiftc -O -target $app_target -o "$tmp/run-port-tests" "$here/Lang.swift" "$here"/Tools/PortAdvice.swift "$here/Tests/Ports/main.swift"
 "$tmp/run-port-tests"
 
 # 1. Menu bar app (+ CPU/RAM and Claude quota in the status item, right-click dashboard)
@@ -34,7 +34,7 @@ enum NowConfig {
     static let port = "${NOW_PORT:-4400}"
 }
 SWIFT
-swiftc -O -target $app_target -o "$tmp/DevTools" "$here/main.swift" "$here/DevTools.swift" "$here"/Stats/*.swift \
+swiftc -O -target $app_target -o "$tmp/DevTools" "$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/Stats/*.swift \
   "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
   -framework AppKit -framework WebKit -framework Carbon \
   -framework CoreWLAN -framework IOKit -framework SystemConfiguration
