@@ -1,0 +1,344 @@
+/* Tab NOW của popover Dev Tools (popover.html). Nền, thẻ, chữ lấy đúng token của Dev Tools
+   (devtools/index.html) để tab này đứng cạnh các tab Thời gian, JSON, Hệ thống mà không
+   lộ ra là một trang khác. Màu trạng thái (--crit, --warn, --ok, --cheer, --later) giữ của
+   NOW: chúng mang luật bỏ phí, không phải trang trí. */
+body.dt-body {
+  --bg: #F2F3F5; --surface: #FFFFFF; --text: #1A1D21; --mute: #565F6B; --faint: #9AA2AD;
+  --line: #DADDE2; --border: #DADDE2; --rule: #ECEEF1; --hover: #F3F5F7;
+  --field: #F7F8FA; --acc: #0B7A83; --acc-ink: #fff;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  margin: 0; height: 100vh; overflow: hidden;
+  background: var(--bg); color: var(--text); font: 13.5px/1.5 var(--sans); -webkit-font-smoothing: antialiased;
+}
+[data-theme=dark] body.dt-body {
+  --bg: #17191C; --surface: #212429; --text: #E4E7EB; --mute: #949DA9; --faint: #5F6772;
+  --line: #32363C; --border: #32363C; --rule: #2A2E33; --hover: #292D33;
+  --field: #1B1E22; --acc: #3FB8C1; --acc-ink: #0A1B1D;
+}
+
+.dt-wait { margin: 0; padding: 24px; color: var(--mute); }
+/* Khít đúng khung popover (824×600): trang không cuộn. Hai cột cao bằng nhau, thẻ cuối mỗi
+   cột (.dt-fill) giãn ra lấp chỗ còn lại, và nếu nội dung của nó dài hơn thì chỉ thẻ đó cuộn. */
+.dt { box-sizing: border-box; height: 100vh; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+
+/* ── Đầu trang: tên, tình trạng lần quét, bốn con số nhịp làm việc ─────────────── */
+.dt-top { display: flex; align-items: center; gap: 10px; }
+.dt-noheader .dt-top { display: none; }
+.dt-title { margin: 0; display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 650; letter-spacing: .02em; }
+.dt-mark { color: var(--mute); font-size: 14px; }
+.dt-meta { color: var(--mute); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.dt-btn {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text);
+  font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;
+}
+.dt-btn:hover { background: var(--hover); }
+.dt-btn:active { transform: scale(.97); }
+.dt-btn span { color: var(--mute); }
+
+/* ── Hai cột: quản gia bên trái, cột phải là khung lớn — hạn mức hoặc việc tiếp theo, nút ⤢ đổi chỗ hai thẻ (popover.js nhớ lựa chọn) ─── */
+.dt-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--side, 330px) minmax(0, 1fr); gap: 12px; }
+.dt-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.dt-col > .dt-card { flex: none; }
+.dt-col > .dt-fill { flex: 1 1 0; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; }
+/* Thanh cuộn mảnh, chỉ hiện khi rê chuột vào thẻ; mép dưới mờ dần khi còn nội dung bên dưới
+   (popover.js gắn .more). Thanh cuộn xám thường trực giữa một thẻ hẹp thì to hơn chính nội dung. */
+.dt-fill { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.dt-fill:hover { scrollbar-color: var(--line) transparent; }
+.dt-fill::-webkit-scrollbar { width: 6px; }
+.dt-fill::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; }
+.dt-fill:hover::-webkit-scrollbar-thumb { background: var(--line); }
+.dt-fill.more {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 36px), transparent);
+}
+/* Bóng của thẻ đang bay từ chỗ cũ sang chỗ mới lúc bấm ⤢ (popover.js, swapCards). */
+.dt-ghost {
+  position: fixed; left: var(--gx); top: var(--gy); width: var(--gw); height: var(--gh);
+  z-index: 5; margin: 0; pointer-events: none; transform-origin: 0 0; overflow: hidden;
+}
+
+.dt-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  padding: 13px 15px 14px; display: flex; flex-direction: column; gap: 9px; min-width: 0;
+}
+.dt-h { margin: 0; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--mute); }
+.dt-count {
+  min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--rule); color: var(--text);
+  font: 600 11px/18px var(--mono); text-align: center;
+}
+.dt-none { margin: 0; color: var(--mute); font-size: 13px; }
+
+/* Chấm trạng thái: màu đi kèm chữ ngay bên cạnh, không đứng một mình. */
+.dt-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--tone-c, var(--later)); align-self: center; }
+
+/* ── Quản gia và thanh hạn mức ─────────────────────────────────────────────────────────────── */
+/* Khung cảnh quản gia giữ nền trời của nó: đó là nhân vật của NOW, không phải một thẻ số. */
+.dt-hero.mb-wrap { width: auto; padding: 12px 13px 12px; gap: 10px; overflow: hidden; }
+/* Thanh hạn mức của NOW cần ngữ cảnh .mb-wrap cho màu bậc; bỏ nền, lề và bề rộng của nó. */
+.mb-wrap.dt-flat { width: auto; padding: 0; background: none; gap: 9px; }
+
+/* ── Thẻ việc: một việc, một nút làm luôn ──────────────────────────────────── */
+.dt-tools { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.dt-swap { margin-left: 4px; font-size: 13px; color: var(--mute); }
+.dt-swap:hover { color: var(--text); }
+.dt-pager-n { color: var(--mute); font: 500 12px var(--mono); }
+.dt-icon {
+  position: relative; width: 24px; height: 24px; display: grid; place-items: center;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text);
+  font-size: 15px; line-height: 1; cursor: pointer;
+}
+.dt-icon::after { content: ""; position: absolute; inset: -6px; }
+.dt-icon:hover { background: var(--hover); }
+.dt-icon:active { transform: scale(.94); }
+
+.dt-task { gap: 10px; }
+/* Nội dung dài hơn thẻ thì THẺ cuộn; không để flex ép con co lại mà cắt mất chữ. */
+.dt-task > * { flex-shrink: 0; }
+.dt-task.tone-crit { --tone-c: var(--crit); }
+.dt-task.tone-warn { --tone-c: var(--warn); }
+.dt-task.tone-ok { --tone-c: var(--ok); }
+.dt-task.tone-later { --tone-c: var(--faint); }
+.dt-task-t { margin: 0; display: grid; grid-template-columns: 9px minmax(0, 1fr); column-gap: 9px; font-size: 14.5px; font-weight: 550; line-height: 1.45; }
+.dt-task-t .dt-dot { margin-top: 7px; align-self: start; }
+.dt-why { margin: 0 0 0 18px; color: var(--mute); font-size: 13px; }
+
+/* Quyết định: đủ tiêu đề, câu hỏi và cái nó đang chặn — không cắt, vì phải đọc hết mới chốt được. */
+.dt-dec {
+  margin-left: 18px; padding: 9px 11px; border-radius: 8px; background: var(--rule);
+  display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.45;
+}
+.dt-dec p { margin: 0; overflow-wrap: anywhere; }
+.dt-dec-t { font-weight: 600; color: var(--text); }
+.dt-dec-q { color: var(--text); }
+.dt-dec-b { color: var(--mute); }
+.dt-dec-b b { font-weight: 600; }
+
+.dt-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-left: 18px; }
+.dt-go {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 8px;
+  border: 1px solid var(--acc); background: var(--acc); color: var(--acc-ink);
+  font: 600 13px var(--sans); cursor: pointer; white-space: nowrap;
+}
+.dt-go:hover { background: color-mix(in srgb, var(--acc) 88%, var(--text)); }
+.dt-go:active { transform: scale(.97); }
+.dt-go:disabled { opacity: .45; cursor: default; transform: none; }
+button.dt-btn { margin-left: 0; cursor: pointer; font-family: var(--sans); }
+.dt-alt { padding: 6px 12px; }
+.dt-sm { padding: 2px 10px; font-size: 12.5px; }
+
+.dt-answer { display: flex; flex-direction: column; gap: 8px; margin-left: 18px; }
+.dt-answer .dt-acts { margin-left: 0; }
+.dt-in {
+  box-sizing: border-box; width: 100%; min-height: 54px; padding: 7px 10px; resize: vertical;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--field); color: var(--text); font: 13.5px/1.4 var(--sans);
+}
+.dt-in::placeholder { color: var(--faint); }
+.dt-in:focus { outline: 2px solid color-mix(in srgb, var(--acc) 55%, transparent); outline-offset: 0; border-color: var(--acc); }
+.dt-go:focus-visible, .dt-btn:focus-visible, .dt-icon:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+.dt-flash { margin: 0 0 0 18px; min-height: 0; color: var(--ok); font-size: 12.5px; }
+.dt-flash:empty { display: none; }
+
+/* ── Hạn mức: tên+% | thanh hết bề ngang | reset+nhãn; khung lớn thành ba cột ─────────── */
+/* Container là cả thẻ chứ không phải .dt-quota: khung lớn cần .dt-quota thành lưới cha cho subgrid. */
+.dt-card:has(> .dt-quota) { container-type: inline-size; }
+.dt-quota { gap: 20px; }
+.dt-quota .mb-agent { gap: 14px; }
+.dq-win { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; column-gap: 12px; align-items: baseline; }
+.dq-l, .dq-r { display: contents; }
+.dq-name { grid-column: 1; grid-row: 1; font-size: 13px; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dq-money { color: var(--faint); font-size: 11.5px; }
+.dq-used { grid-column: 2; grid-row: 1; justify-self: end; white-space: nowrap; }
+.dq-bar { grid-column: 1 / -1; grid-row: 2; }
+.dq-meta, .dq-issue { display: inline-flex; align-items: center; font-size: 11.5px; line-height: 1.4; white-space: nowrap; }
+.dq-meta { grid-column: 1; grid-row: 3; gap: 7px; color: var(--faint); min-width: 0; }
+.dq-issue { grid-column: 2; grid-row: 3; justify-self: end; gap: 6px; color: var(--mute); }
+.dq-issue.hot { color: var(--warn); }
+.dq-ic { display: inline-flex; color: var(--mute); }
+.dq-issue .dq-ic { color: inherit; }
+.dq-say { grid-column: 1 / -1; font-size: 11.5px; line-height: 1.4; color: var(--faint); }
+.dt-quota .qbar { --pad: 0; }
+/* Khung lớn: mọi hàng của mọi nhóm chung một lưới (subgrid), nên cột phải chỉ rộng bằng
+   nhãn dài nhất ĐANG CÓ, không phải một con số đặt trước cho ca xấu nhất; thanh vì thế dài
+   hết mức mà vẫn bằng nhau ở mọi hàng. */
+@container (min-width: 400px) {
+  .dt-quota { display: grid; grid-template-columns: 140px minmax(0, 1fr) minmax(56px, max-content); column-gap: 10px; row-gap: 20px; }
+  .dt-quota > *, .dt-quota .mb-agent > * { grid-column: 1 / -1; }
+  .dt-quota .mb-agent { display: grid; grid-template-columns: subgrid; row-gap: 14px; }
+  .dq-win { grid-template-columns: subgrid; align-items: center; }
+  .dq-l, .dq-r { display: flex; flex-direction: column; gap: 2px; min-width: 0; align-self: start; grid-row: 1; }
+  .dq-l { grid-column: 1; }
+  .dq-r { grid-column: 3; align-items: flex-end; }
+  .dq-name { white-space: normal; line-height: 1.3; }
+  .dq-meta { overflow: hidden; text-overflow: ellipsis; }
+  .dq-bar { grid-column: 2; grid-row: 1; }
+  .dq-say { grid-row: 2; }
+}
+/* Thẻ giãn mà cuộn thì tiêu đề vẫn đứng yên, để biết mình đang cuộn thứ gì. */
+.dt-fill > .dt-h { position: sticky; top: -13px; z-index: 1; margin: -13px -15px 0; padding: 13px 15px 6px; background: var(--surface); }
+
+/* ── Thẻ hover của hạn mức (popover.js dựng, nội dung từ .dq-card-src) ──────────────────── */
+/* Hàng đang rê nổi lên ngay (không chờ như thẻ), và giữ nổi khi thẻ của nó đang mở: người
+   đọc luôn biết thẻ đang nói về hàng nào. Theo hiệu ứng hover-lift của dm-web: hàng dịch
+   lên 4px, nền nhuộm theo màu hàng, bóng là lớp riêng chỉ đổi opacity (không animate
+   box-shadow). Nền và bóng tràn ra ngoài hàng nên không đổi lưới, không xô chữ. */
+.dq-win {
+  position: relative; isolation: isolate; cursor: default; outline: none;
+  transition: transform 150ms cubic-bezier(.2,0,0,1);
+}
+.dq-win::before, .dq-win::after {
+  content: ''; position: absolute; inset: -7px -10px; z-index: -1; border-radius: 9px;
+  pointer-events: none; /* nền nổi tràn ra ngoài hàng: không được bắt chuột của tiêu đề nhóm bên dưới */
+  opacity: 0; transition: opacity 150ms cubic-bezier(.2,0,0,1);
+}
+.dq-win::before {
+  background: color-mix(in srgb, var(--tone-c, var(--mute)) 9%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone-c, var(--mute)) 45%, transparent);
+}
+.dq-win::after { z-index: -2; box-shadow: 0 8px 20px rgb(0 0 0 / .35), 0 2px 6px rgb(0 0 0 / .25); }
+.dq-win:hover, .dq-win[aria-describedby] { transform: translateY(-4px); }
+.dq-win:hover::before, .dq-win[aria-describedby]::before,
+.dq-win:hover::after, .dq-win[aria-describedby]::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .dq-win:hover, .dq-win[aria-describedby] { transform: none; }
+}
+.dq-win:focus-visible::before { opacity: 1; box-shadow: inset 0 0 0 2px var(--accent, #7aa2ff); }
+.dq-card {
+  position: fixed; left: var(--qx, 0); top: var(--qy, 0); z-index: 80; width: 300px;
+  pointer-events: none; visibility: hidden; opacity: 0; transform: translateY(4px);
+  background: var(--panel, #1c1e22); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / .35); overflow: hidden;
+  font-size: 12px; line-height: 1.45; color: var(--text);
+  transition: opacity 100ms cubic-bezier(.3,0,.8,.15), transform 100ms cubic-bezier(.3,0,.8,.15), visibility 0s 100ms;
+}
+.dq-card.on {
+  visibility: visible; opacity: 1; transform: none;
+  transition: opacity 150ms cubic-bezier(.05,.7,.1,1), transform 150ms cubic-bezier(.05,.7,.1,1), visibility 0s;
+}
+@media (prefers-reduced-motion: reduce) { .dq-card, .dq-card.on { transform: none; } }
+.qc-h { padding: 8px 12px; font-weight: 600; font-size: 12.5px; background: var(--panel-2, #24272c); border-bottom: 1px solid var(--line-soft, var(--line)); box-shadow: inset 3px 0 0 var(--mute); }
+.qc-h.qc-crit { box-shadow: inset 3px 0 0 var(--crit); }
+.qc-h.qc-warn { box-shadow: inset 3px 0 0 var(--warn); }
+.qc-h.qc-ok { box-shadow: inset 3px 0 0 var(--ok); }
+.qc-h.qc-cheer { box-shadow: inset 3px 0 0 var(--cheer); }
+.qc-about { margin: 0; padding: 9px 12px 0; color: var(--text-2, var(--mute)); }
+.qc-bars { display: grid; gap: 5px; padding: 10px 12px 0; }
+.qc-bar { display: grid; grid-template-columns: 96px 1fr 38px; align-items: center; gap: 8px; }
+.qc-k { color: var(--mute); font-size: 11.5px; }
+.qc-track { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.qc-track i { display: block; height: 100%; width: var(--p); border-radius: 3px; background: var(--c, var(--mute)); }
+.qc-v { justify-self: end; font: 600 11px var(--mono); font-variant-numeric: tabular-nums; }
+.qc-pace { margin: 2px 0 0; color: var(--text); font-size: 11.5px; }
+.qc-icons, .qc-rows { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 10px 12px 0; padding-top: 9px; border-top: 1px solid var(--line-soft, var(--line)); }
+.qc-icons dt { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); }
+.qc-icons dt.hot, .qc-icons dd.hot { color: var(--warn); }
+.qc-icons dd, .qc-rows dd { margin: 0; text-align: right; white-space: nowrap; }
+.qc-rows dt { color: var(--mute); }
+.qc-rows dd { font: 600 11px var(--mono); font-variant-numeric: tabular-nums; }
+.qc-rows dd.warn { color: var(--warn); }
+.qc-rows dd.crit { color: var(--crit); }
+.dq-card > :last-child { margin-bottom: 11px; }
+
+/* ── Trang Phiên: một thẻ cuộn chiếm cả trang, nhóm theo dự án ──────────────────────── */
+.dt-page > .dt-fill { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.dt-sgroup + .dt-sgroup { margin-top: 16px; }
+.dt-sgroup-h { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--text); }
+.dt-stodo { display: flex; flex-direction: column; gap: 3px; width: 170px; min-width: 0; }
+.dt-stodo-h { display: flex; justify-content: space-between; font-size: 11px; color: var(--mute); }
+.dt-stodo-h b { font: 600 11px var(--mono); color: var(--text); }
+.dt-strack { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.dt-strack i { display: block; height: 100%; width: var(--p); background: var(--accent); }
+.dt-sdoing { font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-slist { list-style: none; margin: 2px -10px 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
+.dt-sess { border-top: 1px solid var(--line-soft, var(--line)); }
+.dt-sess:first-child { border-top: 0; }
+/* Cả hàng là nút. Rê: hàng nổi lên (hover-lift: dịch 2px, nền nhuộm, bóng là lớp riêng chỉ
+   đổi opacity), chữ "Mở ›" trượt vào từ phải. Bấm: lún nhẹ. Giảm chuyển động: chỉ đổi nền. */
+.dt-srow {
+  position: relative; isolation: isolate; width: 100%; box-sizing: border-box;
+  display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; align-items: center; gap: 12px;
+  margin: 0; padding: 8px 10px; border: 0; border-radius: 9px; background: none;
+  font: inherit; color: inherit; text-align: left;
+  transition: transform 150ms cubic-bezier(.2,0,0,1);
+}
+button.dt-srow { cursor: pointer; }
+.dt-srow::before, .dt-srow::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  opacity: 0; transition: opacity 150ms cubic-bezier(.2,0,0,1);
+}
+.dt-srow::before { background: var(--hover); box-shadow: inset 0 0 0 1px var(--line); }
+.dt-srow::after { z-index: -2; box-shadow: 0 6px 16px rgb(0 0 0 / .18), 0 1px 4px rgb(0 0 0 / .12); }
+button.dt-srow:hover, button.dt-srow:focus-visible { transform: translateY(-2px); }
+button.dt-srow:hover::before, button.dt-srow:hover::after,
+button.dt-srow:focus-visible::before, button.dt-srow:focus-visible::after { opacity: 1; }
+button.dt-srow:active { transform: translateY(0) scale(.995); transition-duration: 100ms; }
+button.dt-srow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dt-shint {
+  display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 500; color: var(--accent);
+  opacity: 0; transform: translateX(-6px);
+  transition: opacity 150ms cubic-bezier(.2,0,0,1), transform 150ms cubic-bezier(.2,0,0,1);
+}
+button.dt-srow:hover .dt-shint, button.dt-srow:focus-visible .dt-shint { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  button.dt-srow:hover, button.dt-srow:focus-visible, button.dt-srow:active { transform: none; }
+  .dt-shint { transform: none; }
+}
+.dt-sdot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.dt-sess.wait .dt-sdot { background: var(--warn); }
+.dt-sess.sleep .dt-sdot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.dt-sbody { display: flex; flex-direction: column; min-width: 0; }
+.dt-stitle { font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-sess.sleep .dt-stitle { color: var(--mute); }
+.dt-smeta { font-size: 11.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-sess.wait .dt-swhen { color: var(--warn); }
+.dt-sess.busy .dt-swhen { color: var(--accent); }
+.dt-smore { margin: 4px 0 0 30px; font-size: 11.5px; color: var(--faint); }
+
+/* ── Hai nút mở app ở đầu trang Phiên ──────────────────────────────────────────────── */
+.dt-apps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; flex: none; }
+.dt-app {
+  position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+  font: inherit; color: var(--text); text-align: left; cursor: pointer;
+  transition: transform 150ms cubic-bezier(.2,0,0,1), background-color 150ms cubic-bezier(.2,0,0,1), box-shadow 150ms cubic-bezier(.2,0,0,1);
+}
+.dt-app:hover { transform: translateY(-2px); background: var(--hover); box-shadow: 0 6px 16px rgb(0 0 0 / .16); }
+.dt-app:active { transform: scale(.98); transition-duration: 100ms; }
+.dt-app:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dt-app-ic { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; font-size: 20px; }
+.dt-app-ic svg { width: 24px; height: 24px; }
+.dt-app-b { display: flex; flex-direction: column; min-width: 0; }
+.dt-app-n { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; }
+.dt-app-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
+.dt-app.on .dt-app-dot { background: var(--accent); }
+.dt-app-s { font-size: 11.5px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-app-go { color: var(--faint); transition: transform 150ms cubic-bezier(.2,0,0,1), color 150ms; }
+.dt-app:hover .dt-app-go { color: var(--accent); transform: translate(2px, -2px); }
+@media (prefers-reduced-motion: reduce) { .dt-app:hover, .dt-app:active, .dt-app:hover .dt-app-go { transform: none; } }
+
+/* Tên nhóm Claude / Antigravity trong thẻ Hạn mức: bấm để mở app. Trông như nhãn, rê thì
+   thành nút: nền nhạt, chữ sáng lên, mũi tên ↗ trượt ra. */
+.dt-appname {
+  display: inline-flex; align-items: center; gap: 4px; margin: -3px -6px; padding: 3px 6px;
+  border: 0; border-radius: 6px; background: transparent; cursor: pointer; font-family: inherit;
+  transition: background-color 150ms cubic-bezier(.2,0,0,1), color 150ms cubic-bezier(.2,0,0,1);
+}
+.dt-appname-go { display: inline-flex; opacity: 0; transform: translate(-3px, 3px); transition: opacity 150ms cubic-bezier(.2,0,0,1), transform 150ms cubic-bezier(.2,0,0,1); }
+.dt-appname:hover, .dt-appname:focus-visible { background: var(--hover); color: var(--text); }
+.dt-appname:hover .dt-appname-go, .dt-appname:focus-visible .dt-appname-go { opacity: 1; transform: none; color: var(--accent); }
+.dt-appname:active { transform: scale(.97); }
+.dt-appname:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .dt-appname-go, .dt-appname:active { transform: none; } }
+
+/* Nguồn hạn mức chỉ còn ảnh chụp cũ: một dòng nhỏ dưới tên nhóm, kèm lối làm mới. */
+.dt-stale { display: flex; align-items: center; gap: 5px; margin: 2px 0 4px; font-size: 11.5px; color: var(--mute); }
+.dt-stale svg { flex: none; color: var(--faint); }
+.dt-stale-go {
+  margin: -2px -4px; padding: 2px 4px; border: 0; border-radius: 5px; background: none;
+  font: inherit; color: var(--accent); cursor: pointer; transition: background-color 150ms cubic-bezier(.2,0,0,1);
+}
+.dt-stale-go:hover { background: var(--hover); }
+.dt-stale-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

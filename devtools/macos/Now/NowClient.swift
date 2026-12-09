@@ -1,0 +1,113 @@
+import AppKit
+
+/// What the menu bar shows for NOW, taken as-is from the server's `/api/badge`.
+///
+/// The app knows no quota rule: text, tone and alert level are all decided by the server
+/// (now/src/badge.js), so the menu bar and the dashboard can never disagree.
+struct NowBadge {
+    var quotaText = "—"
+    var tip = "NOW: server not reachable"
+    /// The server answered.
+    var live = false
+    /// The answer is still current. A stale number looks exactly like a fresh one, so it is drawn dimmed.
+    var fresh = true
+    /// `dot` (amber dot), `bang` (red disc with "!") or `flood` (red disc, red text). Nil = nothing to flag.
+    var alertLevel: String?
+    /// Tooltip line for the alert, and NOW's note when it cannot read the data (fix included). For the rail badge.
+    var alertSay: String?
+    var note: String?
+    /// Claude sessions awake right now, for the count on the AI column's "Phiên" link.
+    var awake = 0
+    /// The 7-day window from /api/badge `quota.week`, for the AI page header: percent used, ms until it runs out
+    /// at the current pace (nil when it will not), and whether there is enough data to project.
+    var weekUsed: Double?
+    var weekExhaustMs: Double?
+    var weekKnown = false
+
+    var dim: Bool { !(live && fresh) }
+}
+
+/// Talks to the NOW server (now/server.js), which runs on its own under launchd.
+enum NowClient {
+    static let base = "http://localhost:\(NowConfig.port)"
+    static let serviceLabel = "io.github.archi-ai-labs.now-dash"
+
+    static func fetchBadge(_ done: @escaping (NowBadge) -> Void) {
+        var req = URLRequest(url: URL(string: "\(base)/api/badge?lang=\(Lang.current.rawValue)")!)
+        req.timeoutInterval = 4
+        URLSession.shared.dataTask(with: req) { data, _, _ in
+            var b = NowBadge()
+            if let data, let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+                if let q = root["quota"] as? [String: Any] {
+                    b.live = true
+                    b.quotaText = q["text"] as? String ?? "—"
+                    if let waste = q["waste"] as? Int, let binding = q["binding"] as? String {
+                        b.tip = L("Claude \(binding): \(waste)% projected waste", "Claude \(binding): bỏ phí dự phóng \(waste)%")
+                    } else {
+                        b.tip = L("Claude: usage rate not readable yet", "Claude: chưa đọc được nhịp tiêu")
+                    }
+                    if (q["stale"] as? Bool) == true { b.fresh = false; b.tip += L(" · stale numbers", " · số đã cũ") }
+                    if let note = q["note"] as? String, !note.isEmpty { b.tip += "\n\(note)"; b.note = note }
+                }
+                if let q = root["quota"] as? [String: Any], let wk = q["week"] as? [String: Any] {
+                    b.weekUsed = (wk["used"] as? NSNumber)?.doubleValue
+                    b.weekExhaustMs = (wk["exhaustInMs"] as? NSNumber)?.doubleValue
+                    b.weekKnown = (wk["known"] as? Bool) ?? false
+                }
+                if let w = root["work"] as? [String: Any], let n = w["awake"] as? Int { b.awake = n }
+                if let a = root["alert"] as? [String: Any], let level = a["level"] as? String {
+                    b.alertLevel = level
+                    if let say = a["say"] as? String, !say.isEmpty { b.tip += "\n\(say)"; b.alertSay = say }
+                }
+            }
+            DispatchQueue.main.async { done(b) }
+        }.resume()
+    }
+
+    /// True when the server answers `/api/ping`.
+    static func ping(_ done: @escaping (Bool) -> Void) {
+        var req = URLRequest(url: URL(string: "\(base)/api/ping")!)
+        req.timeoutInterval = 2
+        URLSession.shared.dataTask(with: req) { _, res, _ in
+            let ok = (res as? HTTPURLResponse)?.statusCode == 200
+            DispatchQueue.main.async { done(ok) }
+        }.resume()
+    }
+
+    /// Asks launchd to start the server if it is down (`now-dash --no-open` bootstraps the LaunchAgent).
+    static func ensureServer(then done: (() -> Void)? = nil) {
+        run("\(NowConfig.root)/bin/now-dash", ["--no-open"], then: done)
+    }
+
+    /// Restarts the server. Its first scan takes 4–6 s, so `done` runs after it can answer.
+    static func restartServer(then done: (() -> Void)? = nil) {
+        run("/bin/launchctl", ["kickstart", "-k", "gui/\(getuid())/\(serviceLabel)"]) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { done?() }
+        }
+    }
+
+    /// Full dashboard in its own window: the Safari web app when installed, else the default browser.
+    static func openDashboard(view: String? = nil) {
+        let url = URL(string: view.map { "\(base)/#\($0)" } ?? base)!
+        let webApp = NSHomeDirectory() + "/Applications/NOW.app"
+        if FileManager.default.fileExists(atPath: webApp) {
+            NSWorkspace.shared.open([url], withApplicationAt: URL(fileURLWithPath: webApp),
+                                    configuration: NSWorkspace.OpenConfiguration())
+        } else {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    private static func run(_ path: String, _ args: [String], then done: (() -> Void)?) {
+        DispatchQueue.global(qos: .utility).async {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: path)
+            p.arguments = args
+            p.standardOutput = FileHandle.nullDevice
+            p.standardError = FileHandle.nullDevice
+            try? p.run()
+            p.waitUntilExit()
+            DispatchQueue.main.async { done?() }
+        }
+    }
+}

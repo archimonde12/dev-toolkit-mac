@@ -69,7 +69,7 @@ final class DashboardView: NSView {
     private func drawHeader() {
         let y: CGFloat = 8
         text("CPU & RAM", at: NSPoint(x: Layout.pad + 2, y: y), font: .systemFont(ofSize: 13, weight: .bold))
-        var info = "\(coreCount) nhân"
+        var info = L("\(coreCount) cores", "\(coreCount) nhân")
         if let memory { info += " · \(Fmt.gb(memory.total)) RAM" }
         text(info, rightAt: bounds.width - Layout.pad - 2, y: y + 1,
              font: .systemFont(ofSize: 11, weight: .medium), color: .secondaryLabelColor)
@@ -96,9 +96,9 @@ final class DashboardView: NSView {
 
         let legendY = bar.maxY + 8
         let half = inner.width / 2
-        drawLegend("Người dùng", cpu.map { Fmt.percent($0.user) } ?? "–", color: Palette.user,
+        drawLegend(L("User", "Người dùng"), cpu.map { Fmt.percent($0.user) } ?? "–", color: Palette.user,
                    in: NSRect(x: inner.minX, y: legendY, width: half - 8, height: 14))
-        drawLegend("Hệ thống", cpu.map { Fmt.percent($0.system) } ?? "–", color: Palette.system,
+        drawLegend(L("System", "Hệ thống"), cpu.map { Fmt.percent($0.system) } ?? "–", color: Palette.system,
                    in: NSRect(x: inner.minX + half + 8, y: legendY, width: half - 8, height: 14))
     }
 
@@ -112,7 +112,7 @@ final class DashboardView: NSView {
         drawTitle("RAM", symbol: "memorychip", level: level, at: inner.origin)
         drawBigPercent(memory.map { Fmt.percent($0.usedPercent) } ?? "–", level: level, rightAt: inner.maxX, y: inner.minY - 4)
 
-        let usage = memory.map { "\(Fmt.gb($0.used)) / \(Fmt.gb($0.total)) đã dùng" } ?? "không đọc được"
+        let usage = memory.map { L("\(Fmt.gb($0.used)) / \(Fmt.gb($0.total)) used", "\(Fmt.gb($0.used)) / \(Fmt.gb($0.total)) đã dùng") } ?? L("unavailable", "không đọc được")
         text(usage, at: NSPoint(x: inner.minX, y: inner.minY + 22),
              font: .monospacedDigitSystemFont(ofSize: 11, weight: .regular), color: .secondaryLabelColor)
 
@@ -120,7 +120,7 @@ final class DashboardView: NSView {
         let bar = NSRect(x: inner.minX, y: inner.minY + 44, width: inner.width, height: 10)
         drawStackedBar(in: bar, shares: memory?.segments ?? [], colors: colors)
 
-        let names = ["App", "Wired", "Nén", "Cache"]
+        let names = ["App", "Wired", L("Compressed", "Nén"), "Cache"]
         let values = memory.map { [$0.app, $0.wired, $0.compressed, $0.cached].map(Fmt.gb) } ?? ["–", "–", "–", "–"]
         let half = inner.width / 2
         for i in 0..<4 {
@@ -155,7 +155,7 @@ final class DashboardView: NSView {
         text(title, at: NSPoint(x: origin.x + 19, y: origin.y), font: titleFont, color: .secondaryLabelColor)
 
         guard level != .normal else { return }
-        let label = level == .hot ? "Quá tải" : "Cao"
+        let label = level == .hot ? L("Overloaded", "Quá tải") : L("High", "Cao")
         let color = Palette.accent(level)
         let badgeFont = NSFont.systemFont(ofSize: 10, weight: .bold)
         let titleWidth = (title as NSString).size(withAttributes: [.font: titleFont]).width

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Cài server NOW thành LaunchAgent (io.github.archi-ai-labs.now-dash), đường dẫn ghim vào
+# chỗ repo đang đứng. Chạy lại bao nhiêu lần cũng được, kể cả sau khi dời repo.
+#
+# Từ khi gộp vào dev-toolkit-mac, NOW không còn app thanh menu riêng: icon quota và tab
+# NOW nằm trong Dev Tools (devtools/macos/build.sh gọi script này). Script này còn gỡ
+# "NOW Dashboard.app" cũ và mục đăng nhập của nó, để thanh menu không có hai icon cùng
+# đọc một server.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PORT="${NOW_PORT:-4400}"
+LAUNCH_AGENTS_DIR="$HOME/Library/LaunchAgents"
+SERVICE_LABEL="io.github.archi-ai-labs.now-dash"
+PLIST_DEST="$LAUNCH_AGENTS_DIR/$SERVICE_LABEL.plist"
+uid="$(id -u)"
+
+# ── Gỡ app thanh menu cũ ─────────────────────────────────────────────────────
+for old in io.github.archi-ai-labs.now-dash.menu dev.hoanluu.now-dash.menu dev.hoanluu.now-dash; do
+  launchctl bootout "gui/$uid/$old" 2>/dev/null || true
+  rm -f "$LAUNCH_AGENTS_DIR/$old.plist"
+done
+pkill -x now-dash-menu 2>/dev/null || true
+OLD_APP="$HOME/Applications/NOW Dashboard.app"
+if [[ -d "$OLD_APP" ]]; then
+  id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$OLD_APP/Contents/Info.plist" 2>/dev/null || true)"
+  if [[ "$id" == "io.github.archi-ai-labs.now-dash.launcher" || "$id" == "dev.hoanluu.now-dash.launcher" ]]; then
+    rm -rf "$OLD_APP"
+    echo "Đã gỡ app cũ: $OLD_APP"
+  fi
+fi
+
+# ── LaunchAgent ──────────────────────────────────────────────────────────────
+mkdir -p "$LAUNCH_AGENTS_DIR"
+sed -e "s|__ROOT__|$ROOT|g" -e "s|__HOME__|$HOME|g" -e "s|__PORT__|$PORT|g" \
+  "$ROOT/launchd/$SERVICE_LABEL.plist" >"$PLIST_DEST"
+plutil -lint "$PLIST_DEST" >/dev/null
+launchctl bootout "gui/$uid/$SERVICE_LABEL" 2>/dev/null || true
+# `bootout` trả về trước khi launchd tháo xong job; bootstrap chen vào lúc đó thì trượt im lặng.
+for _ in $(seq 1 40); do
+  launchctl print "gui/$uid/$SERVICE_LABEL" >/dev/null 2>&1 || break
+  sleep 0.25
+done
+echo "Đã cài LaunchAgent: $PLIST_DEST"
+
+NOW_PORT="$PORT" "$ROOT/bin/now-dash" --no-open \
+  || echo "Service chưa lên — log: ~/.now-dashboard/service.err.log" >&2
+
+if launchctl print-disabled "gui/$uid" 2>/dev/null | grep -q "\"$SERVICE_LABEL\" => disabled"; then
+  echo "⚠ macOS đang TẮT $SERVICE_LABEL — nó sẽ không tự lên khi đăng nhập." >&2
+  echo "  Bật lại: System Settings → General → Login Items → Allow in the Background," >&2
+  echo "  hoặc:    launchctl enable gui/$uid/$SERVICE_LABEL" >&2
+fi

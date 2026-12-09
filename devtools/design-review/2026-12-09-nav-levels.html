@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu chính và menu phụ trên kính: 3 phương án</title>
+<style>
+  :root{--ink:#1A1D21;--mute:#565F6B;--line:#DADDE2;--bg:#F2F3F5;--acc:#0B7A83}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 -apple-system,system-ui,sans-serif;color:var(--ink);background:#fff}
+  .wrap{max-width:1240px;margin:0 auto;padding:28px 24px 60px}
+  h1{margin:0;font-size:24px}
+  .lead{margin:6px 0 20px;color:var(--mute);max-width:75ch}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:20px}
+  figure{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  figcaption{padding:12px 14px 14px}
+  figcaption h2{margin:0 0 4px;font-size:16px}
+  figcaption p{margin:0;color:var(--mute);font-size:13px}
+  /* the "desktop" behind the popover: glass is simulated with blur over it */
+  .desk{position:relative;height:330px;background:linear-gradient(120deg,#ff6b4a 0 18%,#ffd23f 18% 36%,#3ec46d 36% 54%,#2f8cff 54% 72%,#9b5de5 72%)}
+  .pop{position:absolute;inset:14px;display:grid;grid-template-columns:52px 128px 1fr;border-radius:14px;overflow:hidden;box-shadow:0 18px 40px -10px #0008}
+  .glass{background:rgb(246 247 249 / .55);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8)}
+  .rail{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0}
+  .rail .logo{width:28px;height:28px;border-radius:8px;background:var(--acc);margin-bottom:6px}
+  .rail a{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;color:var(--mute)}
+  .rail a svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
+  .sub{display:flex;flex-direction:column;gap:2px;padding:12px 8px}
+  .sub .h{font:600 10.5px system-ui;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);padding:0 8px 6px}
+  .sub a{padding:6px 9px;border-radius:8px;font-weight:500}
+  .main{background:var(--bg);padding:12px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px}
+  .card small{color:var(--mute)}
+  /* A: rail glass, page column solid (as before F3) */
+  .A .rail a.on{background:rgb(26 29 33 / .13);color:var(--ink)}
+  .A .sub{background:#fff;border-right:1px solid var(--line)}
+  .A .sub a.on{background:#EEF0F2;font-weight:600}
+  /* B: both glass; rail is a denser, tinted strip with a seam; the page column is clear glass */
+  .B .rail{background:rgb(26 29 33 / .08);box-shadow:inset -1px 0 0 rgb(26 29 33 / .12)}
+  .B .rail a.on{background:var(--acc);color:#fff}
+  .B .sub a.on{background:rgb(255 255 255 / .7);font-weight:600;box-shadow:0 1px 2px rgb(0 0 0 / .08)}
+  .B .sub{box-shadow:inset -1px 0 0 rgb(26 29 33 / .1)}
+  /* C: rail stays dark solid (no F2), page column glass */
+  .C .rail{background:#1C1F24}
+  .C .rail a{color:#A9B0BA}
+  .C .rail a.on{background:#FFFFFF1F;color:#fff}
+  .C .sub a.on{background:rgb(26 29 33 / .1);font-weight:600}
+  .C .sub{box-shadow:inset -1px 0 0 rgb(26 29 33 / .1)}
+  .note{position:absolute;right:8px;bottom:5px;font:11px system-ui;color:#fff;text-shadow:0 1px 2px #000a}
+  .tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:#E3F3E8;color:#1b7a3a;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Menu chính và menu phụ trên kính: 3 phương án</h1>
+  <p class="lead">Bản hiện tại gộp rail và cột trang con thành một mảng kính liền, nên khó thấy đâu là menu chính. Mỗi phương án dưới đây tách hai cấp theo một cách. Hình là mô phỏng bằng CSS; kính thật do macOS vẽ.</p>
+  <div class="grid">
+
+    <figure class="A">
+      <div class="desk"><div class="pop">
+        <nav class="rail glass" aria-label="Menu chính"><span class="logo"></span>
+          <a class="on"><svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/></svg></a>
+          <a><svg viewBox="0 0 16 16"><path d="M1 8h3l2-5 3 10 2-5h4"/></svg></a>
+          <a><svg viewBox="0 0 16 16"><circle cx="8" cy="9" r="5"/></svg></a>
+          <a><svg viewBox="0 0 16 16"><rect x="4" y="2" width="8" height="12" rx="1.5"/></svg></a></nav>
+        <nav class="sub" aria-label="Menu phụ"><span class="h">Developer</span><a class="on">Time</a><a>JSON</a><a>Encode</a><a>Blockchain</a></nav>
+        <div class="main"><div class="card"><b>1796807748</b><br><small>Unix right now</small></div></div>
+      </div><span class="note">Mô phỏng bằng CSS</span></div>
+      <figcaption><h2>A · Chỉ rail là kính <span class="tag">Đơn giản nhất</span></h2>
+        <p>Rail kính như hiện tại; cột trang con quay về nền trắng có viền như trước F3. Hai cấp khác hẳn vật liệu. Giống Finder: một cột kính, phần còn lại đặc.</p></figcaption>
+    </figure>
+
+    <figure class="B">
+      <div class="desk"><div class="pop">
+        <nav class="rail glass" aria-label="Menu chính"><span class="logo"></span>
+          <a class="on"><svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/></svg></a>
+          <a><svg viewBox="0 0 16 16"><path d="M1 8h3l2-5 3 10 2-5h4"/></svg></a>
+          <a><svg viewBox="0 0 16 16"><circle cx="8" cy="9" r="5"/></svg></a>
+          <a><svg viewBox="0 0 16 16"><rect x="4" y="2" width="8" height="12" rx="1.5"/></svg></a></nav>
+        <nav class="sub glass" aria-label="Menu phụ"><span class="h">Developer</span><a class="on">Time</a><a>JSON</a><a>Encode</a><a>Blockchain</a></nav>
+        <div class="main"><div class="card"><b>1796807748</b><br><small>Unix right now</small></div></div>
+      </div><span class="note">Mô phỏng bằng CSS</span></div>
+      <figcaption><h2>B · Cả hai là kính, rail đậm hơn</h2>
+        <p>Rail phủ thêm một lớp tối nhẹ và có đường ngăn; mục đang chọn ở rail là ô màu nhấn đặc. Mục đang chọn ở cột trang con là viên sáng nổi lên. Giữ cảm giác kính nhiều nhất, nhưng thêm một màu nhấn cho trạng thái chọn.</p></figcaption>
+    </figure>
+
+    <figure class="C">
+      <div class="desk"><div class="pop">
+        <nav class="rail" aria-label="Menu chính"><span class="logo"></span>
+          <a class="on"><svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/></svg></a>
+          <a><svg viewBox="0 0 16 16"><path d="M1 8h3l2-5 3 10 2-5h4"/></svg></a>
+          <a><svg viewBox="0 0 16 16"><circle cx="8" cy="9" r="5"/></svg></a>
+          <a><svg viewBox="0 0 16 16"><rect x="4" y="2" width="8" height="12" rx="1.5"/></svg></a></nav>
+        <nav class="sub glass" aria-label="Menu phụ"><span class="h">Developer</span><a class="on">Time</a><a>JSON</a><a>Encode</a><a>Blockchain</a></nav>
+        <div class="main"><div class="card"><b>1796807748</b><br><small>Unix right now</small></div></div>
+      </div><span class="note">Mô phỏng bằng CSS</span></div>
+      <figcaption><h2>C · Rail tối như cũ, cột trang con là kính</h2>
+        <p>Giữ rail tối của lần thiết kế 01/12 (bỏ F2); chỉ cột trang con là kính. Tương phản giữa hai cấp mạnh nhất, nhưng rail tối không theo kiểu sidebar của macOS 27.</p></figcaption>
+    </figure>
+
+  </div>
+</div>
+</body>
+</html>

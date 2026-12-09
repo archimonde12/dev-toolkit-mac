@@ -1,0 +1,313 @@
+import AppKit
+
+// Minimal test runner (no XCTest / no packages): exits non-zero on any failure.
+
+var failures = 0
+var checks = 0
+Lang.override = .vi   // the assertions below are the Vietnamese text; English is covered at the end
+
+func check(_ condition: @autoclosure () -> Bool, _ message: String, line: Int = #line) {
+    checks += 1
+    if !condition() {
+        failures += 1
+        print("FAIL (line \(line)): \(message)")
+    }
+}
+
+// MARK: ClipStore
+
+do {
+    let store = ClipStore(capacity: 3)
+    check(store.isEmpty, "starts empty")
+    check(store.push("a"), "push a")
+    store.push("b")
+    store.push("c")
+    store.push("d")
+    check(store.items == ["d", "c", "b"], "capacity drops the oldest: \(store.items)")
+
+    store.push("b")
+    check(store.items == ["b", "d", "c"], "duplicate moves to top, no copy: \(store.items)")
+
+    check(!store.push(""), "empty ignored")
+    check(!store.push("  \n\t "), "whitespace-only ignored")
+    check(!store.push(String(repeating: "x", count: ClipStore.maxBytes + 1)), "oversize ignored")
+    check(store.push(String(repeating: "x", count: ClipStore.maxBytes)), "exactly max size accepted")
+    check(store.count == 3, "count stays at capacity")
+
+    store.clear()
+    store.push("1"); store.push("2"); store.push("3")       // ["3","2","1"]
+    store.moveToTop(2)
+    check(store.items == ["1", "3", "2"], "moveToTop: \(store.items)")
+    store.moveToTop(0)
+    store.moveToTop(99)
+    check(store.items == ["1", "3", "2"], "moveToTop no-op for 0 / out of range")
+
+    store.remove(at: 1)
+    check(store.items == ["1", "2"], "remove: \(store.items)")
+    store.remove(at: 99)
+    check(store.count == 2, "remove out of range is no-op")
+    check(store.item(at: 5) == nil, "item(at:) out of range is nil")
+
+    store.clear()
+    check(store.isEmpty, "clear")
+
+    check(ClipStore(capacity: 40).capacity == ClipStore.defaultCapacity, "default capacity")
+}
+
+// MARK: ClipFilter
+
+do {
+    check(ClipFilter.shouldRecord(types: ["public.utf8-plain-text", "NSStringPboardType"]), "plain text recorded")
+    check(ClipFilter.shouldRecord(types: []), "no types → allowed (then no string → nothing stored)")
+    for marker in ClipFilter.doNotRecordTypes {
+        check(!ClipFilter.shouldRecord(types: ["public.utf8-plain-text", marker]), "skip marker \(marker)")
+    }
+}
+
+// MARK: ClipFormat
+
+do {
+    check(ClipFormat.menuTitle("hello") == "hello", "simple title")
+    check(ClipFormat.menuTitle("  hello   world  ") == "hello world", "whitespace collapsed")
+    check(ClipFormat.menuTitle("\n\n  first\nsecond") == "first ⏎", "first non-blank line + multi-line mark")
+    check(ClipFormat.menuTitle(" \n\t ") == "(khoảng trắng)", "blank title")
+    let long = String(repeating: "a", count: 80)
+    check(ClipFormat.menuTitle(long) == String(repeating: "a", count: ClipFormat.menuTitleLimit) + "…", "title truncated")
+    check(ClipFormat.menuTitle("Tiếng Việt có dấu") == "Tiếng Việt có dấu", "unicode kept")
+    check(ClipFormat.preview("a\tb") == "a    b", "tabs expanded")
+
+// MARK: ClipKind
+
+check(ClipKind.of("https://example.com/a?b=1") == .link, "https link")
+check(ClipKind.of("  www.example.com \n") == .link, "www link, trimmed")
+check(ClipKind.of("see https://example.com") == .text, "sentence with link is text")
+check(ClipKind.of("an.nguyen+tag@mail.example.vn") == .email, "email")
+check(ClipKind.of("#1E90FF") == .color && ClipKind.of("#abc") == .color, "hex colours")
+check(ClipKind.of("#12345") != .color, "bad hex length is not a colour")
+check(ClipKind.of("1.250.000") == .number && ClipKind.of("+84 912 345 678") == .number
+      && ClipKind.of("-3,5") == .number && ClipKind.of("42%") == .number, "numbers")
+check(ClipKind.of("2024 là năm") == .text, "number followed by words is text")
+check(ClipKind.of("func a() { return 1 }") == .code, "braces → code")
+check(ClipKind.of("let a = 1;\nlet b = 2;") == .code, "semicolon lines → code")
+check(ClipKind.of("Dòng một.\nDòng hai.") == .paragraph, "multi-line prose → paragraph")
+check(ClipKind.of("Xin chào") == .text, "plain text")
+check(ClipKind.rgb("#ff0000").map { $0.red == 1 && $0.green == 0 && $0.blue == 0 } == true, "rgb #ff0000")
+check(ClipKind.rgb("#0f0").map { $0.green == 1 && $0.red == 0 } == true, "rgb short form")
+check(ClipKind.rgb("hello") == nil, "rgb of non-colour")
+check(ClipFormat.menuSubtitle("Xin chào") == "Văn bản · 8 ký tự", "subtitle single line")
+check(ClipFormat.menuSubtitle("a\nb") == "Đoạn văn · 2 dòng · 3 ký tự", "subtitle multi-line")
+    check(ClipFormat.preview(String(repeating: "z", count: 5000)).count == ClipFormat.previewLimit + 1, "preview capped")
+}
+
+// MARK: PasteboardWatcher (private, uniquely named pasteboard — the real clipboard is not touched)
+
+do {
+    let pasteboard = NSPasteboard(name: NSPasteboard.Name("local.clipstack.tests.\(UUID().uuidString)"))
+    defer { pasteboard.releaseGlobally() }
+
+    let store = ClipStore()
+    let watcher = PasteboardWatcher(pasteboard: pasteboard)
+    watcher.onText = { store.push($0) }
+
+    check(watcher.poll() == nil, "no change → nothing read")
+
+    pasteboard.clearContents()
+    pasteboard.setString("hello", forType: .string)
+    check(watcher.poll() == "hello", "change recorded")
+    check(store.items == ["hello"], "store got it")
+    check(watcher.poll() == nil, "same change not read twice")
+
+    let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+    pasteboard.clearContents()
+    pasteboard.declareTypes([.string, concealed], owner: nil)
+    pasteboard.setString("p@ssw0rd", forType: .string)
+    pasteboard.setData(Data(), forType: concealed)
+    check(watcher.poll() == nil, "password-manager clip skipped")
+    check(!store.items.contains("p@ssw0rd"), "password never stored")
+
+    watcher.write("mine")
+    check(pasteboard.string(forType: .string) == "mine", "write puts text on pasteboard")
+    check(watcher.poll() == nil, "own write not re-recorded")
+
+    watcher.isPaused = true
+    pasteboard.clearContents()
+    pasteboard.setString("while paused", forType: .string)
+    check(watcher.poll() == nil, "paused → skipped")
+    watcher.isPaused = false
+    check(watcher.poll() == nil, "change made while paused is not imported after resume")
+    check(!store.items.contains("while paused"), "paused clip never stored")
+
+    pasteboard.clearContents()
+    pasteboard.setData(Data([0x89, 0x50, 0x4E, 0x47]), forType: .png)
+    check(watcher.poll() == nil, "non-text clip ignored")
+
+    pasteboard.clearContents()
+    pasteboard.setString("after", forType: .string)
+    check(watcher.poll() == "after", "recording resumes")
+    check(store.items == ["after", "hello"], "final stack: \(store.items)")
+}
+
+// MARK: PasteboardWatcher.resync (translate feature's temporary ⌘C must not be recorded)
+
+do {
+    let pasteboard = NSPasteboard(name: NSPasteboard.Name("local.clipstack.tests.\(UUID().uuidString)"))
+    defer { pasteboard.releaseGlobally() }
+    let watcher = PasteboardWatcher(pasteboard: pasteboard)
+    pasteboard.clearContents()
+    pasteboard.setString("selected text", forType: .string)
+    pasteboard.clearContents()
+    pasteboard.setString("restored clipboard", forType: .string)
+    watcher.resync()
+    check(watcher.poll() == nil, "resync: copy + restore not recorded")
+    pasteboard.clearContents()
+    pasteboard.setString("next real copy", forType: .string)
+    check(watcher.poll() == "next real copy", "resync: later copies still recorded")
+}
+
+// MARK: HaikuAPI (offline: request building + fixture responses, no network)
+
+do {
+    let request = try! HaikuAPI.makeRequest(text: "Hello\nworld", apiKey: "sk-test")
+    check(request.url?.absoluteString == "https://api.anthropic.com/v1/messages", "endpoint")
+    check(request.httpMethod == "POST", "POST")
+    check(request.value(forHTTPHeaderField: "x-api-key") == "sk-test", "api key header")
+    check(request.value(forHTTPHeaderField: "anthropic-version") == "2026-10-21", "api version header")
+    let body = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data())) as? [String: Any] ?? [:]
+    check(body["model"] as? String == "claude-haiku-5-5", "model id")
+    check((body["output_config"] as? [String: Any])?["effort"] as? String == "low", "effort low")
+    check(body["temperature"] == nil && body["thinking"] == nil, "no temperature / thinking fields")
+    check((body["max_tokens"] as? Int ?? 0) >= 4000, "max_tokens has headroom")
+    let messages = body["messages"] as? [[String: Any]] ?? []
+    check(messages.count == 1 && messages[0]["content"] as? String == "Hello\nworld", "user text sent verbatim")
+    check((body["system"] as? String ?? "").contains("Vietnamese"), "system prompt")
+
+    func json(_ s: String) -> Data { Data(s.utf8) }
+    let ok = json(#"{"content":[{"type":"thinking","thinking":"","signature":"x"},{"type":"text","text":"  Xin chào  "}],"stop_reason":"end_turn"}"#)
+    check(HaikuAPI.parse(status: 200, data: ok) == .translated("Xin chào"), "text read by type, thinking skipped, trimmed")
+    let multi = json(#"{"content":[{"type":"text","text":"Dòng 1\n"},{"type":"text","text":"Dòng 2"}],"stop_reason":"end_turn"}"#)
+    check(HaikuAPI.parse(status: 200, data: multi) == .translated("Dòng 1\nDòng 2"), "text blocks joined")
+    let cut = json(#"{"content":[{"type":"text","text":"Một phần"}],"stop_reason":"max_tokens"}"#)
+    check(HaikuAPI.parse(status: 200, data: cut) == .translated("Một phần …"), "max_tokens marked")
+    let refusal = json(#"{"content":[],"stop_reason":"refusal","stop_details":{"type":"refusal","category":null}}"#)
+    check(HaikuAPI.parse(status: 200, data: refusal) == .failed("Claude từ chối dịch đoạn này."), "refusal handled")
+    let empty = json(#"{"content":[{"type":"thinking","thinking":""}],"stop_reason":"end_turn"}"#)
+    check(HaikuAPI.parse(status: 200, data: empty) == .failed("Claude không trả về bản dịch."), "no text block")
+    let unauthorized = json(#"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#)
+    if case .failed(let m) = HaikuAPI.parse(status: 401, data: unauthorized) {
+        check(m.hasPrefix("API key sai") && m.contains("invalid x-api-key"), "401 message: \(m)")
+    } else { check(false, "401 must fail") }
+    if case .failed(let m) = HaikuAPI.parse(status: 529, data: json(#"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#)) {
+        check(m.hasPrefix("Máy chủ Anthropic đang bận"), "529 message: \(m)")
+    } else { check(false, "529 must fail") }
+    if case .failed = HaikuAPI.parse(status: 200, data: json("not json")) {} else { check(false, "garbage must fail") }
+}
+
+// MARK: Haiku term notes + dictionary entries (pure text, no network, no dictionary needed)
+
+do {
+    let plain = HaikuAPI.splitTerms("Xin chào\nthế giới")
+    check(plain.translation == "Xin chào\nthế giới" && plain.terms.isEmpty, "no marker → translation only")
+    let withTerms = HaikuAPI.splitTerms("Khởi động môi trường.\n@@TERMS@@\nspin up :: khởi động nhanh\n- on the fly :: ngay lúc chạy\nrác không có dấu")
+    check(withTerms.translation == "Khởi động môi trường.", "translation before marker: \(withTerms.translation)")
+    check(withTerms.terms == [.init(term: "spin up", meaning: "khởi động nhanh"), .init(term: "on the fly", meaning: "ngay lúc chạy")],
+          "terms parsed, stray line dropped: \(withTerms.terms)")
+    let onlyMarker = HaikuAPI.splitTerms("@@TERMS@@\nx :: y")
+    check(onlyMarker.translation == "x :: y", "empty translation falls back to the reply without the marker: \(onlyMarker.translation)")
+    let many = HaikuAPI.splitTerms("T\n@@TERMS@@\n" + (1...9).map { "t\($0) :: m" }.joined(separator: "\n"))
+    check(many.terms.count == HaikuAPI.maxTerms, "terms capped at \(HaikuAPI.maxTerms)")
+    check(HaikuAPI.systemPrompt.contains(HaikuAPI.termsMarker), "prompt names the marker")
+
+    let setUp = DictEntry.parse("set up | ,set 'ʌp | động từ 1 yết lên; nêu lên 2 đưa ra (một thuyết) 3 thành lập; mở ▸ he wants to set up a business anh ấy muốn mở doanh nghiệp ▸ x y 4 thu xếp 5 chuẩn bị từ đồng nghĩa establish, found, launchtừ trái nghĩa abolish")
+    check(setUp?.head == "set up" && setUp?.ipa == ",set 'ʌp", "head + IPA: \(String(describing: setUp))")
+    check(setUp?.groups.first?.pos == "động từ" && setUp?.groups.first?.senses.count == DictEntry.maxSenses, "senses capped")
+    check(setUp?.groups.first?.senses[2] == .init(text: "thành lập; mở", example: "he wants to set up a business anh ấy muốn mở doanh nghiệp"),
+          "first example kept: \(String(describing: setUp?.groups.first?.senses))")
+    check(setUp?.synonyms == "establish, found, launch", "synonyms cut before antonyms: \(String(describing: setUp?.synonyms))")
+    let running = DictEntry.parse("running | 'rʌniη | danh từ 1 cuộc chạy đua 2 sự chạy tính từ 1 đang chạy ▸ a running jump cú nhảy 2 liên tục")
+    check(running?.groups.map(\.pos) == ["danh từ", "tính từ"], "two word classes: \(String(describing: running?.groups.map(\.pos)))")
+    let noIPA = DictEntry.parse("give up động từ 1 bỏ; từ bỏ ▸ give up hope từ bỏ hi vọng 2 ngưng")
+    check(noIPA?.head == "give up" && noIPA?.ipa == nil && noIPA?.groups.first?.senses.count == 2, "phrase without IPA: \(String(describing: noIPA))")
+    check(DictEntry.parse("ran | ran | 1 Resound widely. ▸ Pháo nổ ran Fire-crackers exploded.") == nil, "Vietnamese → English entry rejected")
+    check(DictEntry.parse("ngoại động từ 1 x") == nil, "no head word → nil")
+    let ngoai = DictEntry.parse("run | rʌn | ngoại động từ 1 điều hành")
+    check(ngoai?.groups.first?.pos == "ngoại động từ", "longest word class wins: \(String(describing: ngoai?.groups.first?.pos))")
+
+    check(WordLookup.isLookupCandidate("set up") && WordLookup.isLookupCandidate("ephemeral"), "1–3 words looked up")
+    check(!WordLookup.isLookupCandidate("out of the blue"), "4 words: translation only")
+    check(!WordLookup.isLookupCandidate("x") && !WordLookup.isLookupCandidate("v1.2") && !WordLookup.isLookupCandidate("https://a.b"), "not words")
+}
+
+// MARK: VaultName (Két: env-style names)
+
+do {
+    check(VaultName.normalize("  github-token ") == "GITHUB_TOKEN", "trim, upper case, dash → _")
+    check(VaultName.normalize("$db.prod url") == "DB_PROD_URL", "leading $ dropped, dot and space → _")
+    check(VaultName.isValid("GITHUB_TOKEN") && VaultName.isValid("_X1"), "valid names")
+    check(!VaultName.isValid("") && !VaultName.isValid("1TOKEN") && !VaultName.isValid("TÔKEN") && !VaultName.isValid("A=B"), "invalid names")
+    check(!VaultName.isValid(String(repeating: "A", count: VaultName.maxLength + 1)), "too long")
+    check(VaultName.problem("GITHUB_TOKEN") == nil, "no problem for a good name")
+    check(VaultName.problem("") != nil && VaultName.problem("9X")?.contains("số") == true, "problems are explained")
+    check(VaultKind.guess("GITHUB_TOKEN") == .token && VaultKind.guess("OPENAI_API_KEY") == .apiKey, "guess token, api key")
+    check(VaultKind.guess("DB_PASSWORD") == .password && VaultKind.guess("DATABASE_URL") == .connection, "guess password, connection")
+    check(VaultKind.guess("SSH_PRIVATE_KEY") == .privateKey && VaultKind.guess("STRIPE_SECRET") == .token, "private key beats KEY; SECRET → token")
+    check(VaultKind.guess("MONKEY") == .other, "whole words only: MONKEY is not a KEY")
+    check(VaultKind.of(stored: "password", name: "X_TOKEN") == [.password] && VaultKind.of(stored: nil, name: "X_TOKEN") == [.token], "stored kind wins, else guess")
+    check(VaultKind.encode([.token, .apiKey]) == "api-key,token", "several kinds, fixed order")
+    check(VaultKind.of(stored: "token, api-key,bogus", name: "X") == [.apiKey, .token], "parse several, skip unknown")
+    check(VaultKind.of(stored: "bogus", name: "DB_URL") == [.connection], "nothing known → guess")
+    // A vault value is written with the concealed marker, so the history must skip it.
+    check(!ClipFilter.shouldRecord(types: ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"]), "concealed value not recorded")
+}
+
+// MARK: SelectionDecode (translate hotkey decodes machine values instead of translating them)
+
+do {
+    let now = Date(timeIntervalSince1970: 1_796_000_000)
+    let hcm = TimeZone(identifier: "Asia/Ho_Chi_Minh")!
+    func dec(_ s: String) -> Decoded? { SelectionDecode.decode(s, now: now, zone: hcm) }
+
+    let ts = dec(" 1731200000 \n")
+    check(ts?.kind == "Timestamp (giây)", "seconds timestamp: \(String(describing: ts?.kind))")
+    check(ts?.copy == "2024-11-10 07:53:20 +07:00", "copies local time: \(String(describing: ts?.copy))")
+    check(ts?.rows.contains { $0.label == "UTC" && $0.value == "2024-11-10 00:53:20" } == true, "UTC row")
+    check(ts?.rows.contains { $0.label == "Tương đối" && $0.value.hasSuffix("trước") } == true, "relative row in the past")
+    check(dec("1731200000123")?.kind == "Timestamp (mili-giây)", "milliseconds")
+    check(dec("0912345678") == nil, "a phone number is not a time (year out of range)")
+    check(dec("12345") == nil, "short numbers are left to translation")
+
+    let oid = dec(#"ObjectId("673004000000000000000000")"#)
+    check(oid?.kind == "Mongo ObjectId" && oid?.copy == "2024-11-10 07:53:20 +07:00", "ObjectId creation time: \(String(describing: oid?.copy))")
+
+    // {"alg":"HS256","typ":"JWT"} . {"sub":"42","exp":1900000000}
+    let jwt = dec("Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiIsImV4cCI6MTkwMDAwMDAwMH0.c2ln")
+    check(jwt?.kind == "JWT", "JWT recognised")
+    check(jwt?.rows.first?.value.hasPrefix("Còn hạn") == true, "JWT still valid: \(String(describing: jwt?.rows.first))")
+    check(jwt?.rows.contains { $0.label == "sub · Chủ thể" && $0.value == "42" } == true, "claim with its Vietnamese name")
+    check(jwt?.copy.contains("\"sub\" : \"42\"") == true, "copies the pretty payload")
+
+    check(dec(#"{"b":1,"a":[1,2]}"#)?.kind == "JSON · 2 khoá", "JSON object")
+    check(dec(#"{"b":1,"a":"#) == nil, "broken JSON is not decoded")
+
+    let b64 = dec("eGluIGNow6Bv")
+    check(b64?.kind == "Base64" && b64?.copy == "xin chào", "Base64 text: \(String(describing: b64?.copy))")
+    check(dec("eyJhIjoxfQ==")?.kind == "Base64 · JSON", "Base64 that holds JSON")
+    check(dec("translation") == nil && dec("Hello world") == nil, "ordinary words still go to translation")
+    check(dec("internationalization") == nil, "a long word that decodes to binary is not Base64")
+
+    check(dec("a%20b%26c%3D%C4%91")?.copy == "a b&c=đ", "percent-encoding")
+    check(dec("100% sure") == nil, "a lone % is not percent-encoding")
+}
+
+// English text: the same functions with the language switched.
+Lang.override = .en
+check(ClipKind.link.label == "Link" && ClipKind.paragraph.label == "Paragraph", "English kind labels")
+check(ClipFormat.menuSubtitle("a\nb") .contains("2 lines") && ClipFormat.menuSubtitle("abc").hasSuffix("3 characters"), "English subtitle with plurals")
+check(VaultName.problem("") == "No name yet." && VaultKind.password.label == "Password", "English vault text")
+let enNow = Date(timeIntervalSince1970: 1_700_000_000)
+if let d = SelectionDecode.decode("1700000000", now: enNow.addingTimeInterval(7200), zone: TimeZone(identifier: "UTC")!) {
+    check(d.kind == "Timestamp (seconds)" && d.rows.contains { $0.label == "Relative" && $0.value == "2 hours ago" }, "English decode: \(d)")
+} else { check(false, "English decode returned nil") }
+Lang.override = .vi
+
+print(failures == 0 ? "OK — \(checks) checks passed" : "\(failures)/\(checks) checks FAILED")
+exit(failures == 0 ? 0 : 1)

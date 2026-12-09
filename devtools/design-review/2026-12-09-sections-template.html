@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Khảo sát giao diện: đề xuất sửa để duyệt</title>
+<!--
+  MẪU TRANG KHẢO SÁT (quy tắc consult-before-changing). Cách dùng:
+  1. Chép file này vào dự án, vd. design-review/2026-12-01-settings.html (ảnh chụp để cạnh, vd. design-review/shots/).
+  2. Chỉ sửa khối <script id="report" type="application/json"> bên dưới. Không sửa phần còn lại.
+  3. Mỗi mục: id (F1, F2…), where (trang · vùng), file (đường dẫn:dòng), rule (id quy tắc), rule_text (câu quy tắc),
+     strength ("must" | "should" | "bug"), basis ("rule" | "design-md" | "opinion"; mục ý kiến tối đa 5),
+     problem (đang sai gì, lời thường), proposal (sẽ sửa thế nào), effort ("nhỏ" | "vừa" | "lớn"),
+     before / after: { "img": "shots/f1-before.png" } hoặc { "html": "<button>…</button>", "css": "…" } hoặc { "text": "…" }.
+     Ngoài items: "not_checked": ["Trang Bảo mật: cần đăng nhập", …] — phần chưa kiểm được và vì sao (để [] nếu kiểm đủ).
+     "coverage": BẮT BUỘC, một dòng cho MỌI quy tắc [cố định] và [bắt buộc] trong RULES.md (kể cả quy tắc tưởng không liên quan):
+       { "rule": "entry-form-in-dialog", "status": "pass" | "fail" | "unchecked" | "n/a", "items": ["F3"], "note": "…" }
+       pass = đã đối chiếu, không lệch; fail = có lệch, "items" trỏ tới mục tương ứng (mọi fail phải có mục);
+       unchecked = chưa kiểm được, "note" nói vì sao; n/a = phạm vi không có thứ quy tắc nói tới, "note" nói vì sao.
+       Bảng này để lộ ra chỗ chưa kiểm, không để lặng lẽ bỏ sót một quy tắc bắt buộc.
+  4. Mở bằng trình duyệt. Người dùng chọn Duyệt / Bỏ / Cần bàn, ghi chú, rồi bấm "Chép kết quả" và dán lại cho Claude.
+  Chữ trong trang theo đúng quy tắc của skill: một ngôn ngữ, màu mang nghĩa (cam = chờ, đỏ chỉ cho lỗi), không dùng màu làm dấu hiệu duy nhất.
+-->
+<style>
+  :root { --ink: #111; --ink-2: #5c5c5c; --line: #d9d9d9; --wash: #f4f4f4; --warn: #8f5300; --warn-soft: #fdeccd; --good: #1b7a3a; --good-soft: #e3f3e8; --bad: #b3261e; --r: 10px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: #fff; font: 400 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 120px; }
+  h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+  .lead { margin: 6px 0 0; color: var(--ink-2); max-width: 75ch; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink-2); }
+  .meta b { color: var(--ink); }
+  .how { margin: 20px 0 0; padding: 12px 16px; background: var(--wash); border-radius: var(--r); font-size: 14px; }
+  .how ol { margin: 4px 0 0; padding-left: 20px; }
+  .filters { display: flex; gap: 8px; margin: 24px 0 12px; flex-wrap: wrap; }
+  .filters button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .item { border: 1px solid var(--line); border-radius: var(--r); margin: 0 0 20px; overflow: hidden; }
+  .item.d-approve { border-color: var(--good); }
+  .item.d-discuss { border-color: var(--warn); }
+  .ihead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 14px 16px 10px; }
+  .ihead h2 { margin: 0; font-size: 17px; }
+  .fid { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .badge { font-size: 12px; font-weight: 600; border-radius: 4px; padding: 1px 7px; border: 1px solid var(--line); }
+  .badge.must { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .badge.bug { color: var(--bad); border-color: var(--bad); }
+  .badge.basis { font-weight: 500; color: var(--ink-2); }
+  .badge.basis.opinion { border-style: dashed; }
+  .where { font-size: 13px; color: var(--ink-2); }
+  .where code { font-size: 12px; background: var(--wash); padding: 1px 5px; border-radius: 4px; }
+  .rule { margin: 0 16px; padding: 8px 12px; border-left: 3px solid var(--ink); font-size: 14px; }
+  .rule code { font-size: 12px; color: var(--ink-2); }
+  .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 14px 16px; }
+  .side h3 { margin: 0 0 6px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .side.now h3 { color: var(--ink-2); }
+  .side p { margin: 8px 0 0; font-size: 14px; }
+  .vis { border: 1px solid var(--line); border-radius: 8px; background: var(--wash); min-height: 120px; display: grid; place-items: center; overflow: hidden; }
+  .vis img { display: block; max-width: 100%; height: auto; }
+  .vis iframe { width: 100%; height: 180px; border: 0; background: #fff; }
+  .vis .txt { padding: 16px; font-size: 14px; color: var(--ink-2); white-space: pre-line; }
+  .decide { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-top: 1px solid var(--line); background: #fafafa; }
+  .seg { display: inline-flex; border: 1px solid var(--ink); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-left: 1px solid var(--ink); background: #fff; padding: 6px 14px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .seg button:first-child { border-left: 0; }
+  .seg button[aria-checked="true"].approve { background: var(--good-soft); color: var(--good); font-weight: 700; }
+  .seg button[aria-checked="true"].skip { background: var(--ink); color: #fff; font-weight: 700; }
+  .seg button[aria-checked="true"].discuss { background: var(--warn-soft); color: var(--warn); font-weight: 700; }
+  .effort { font-size: 13px; color: var(--ink-2); }
+  .note { flex: 1 1 260px; min-height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; resize: vertical; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--ink); }
+  .bar .in { max-width: 1180px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+  .count { font-size: 14px; }
+  .count .pend { color: var(--warn); background: var(--warn-soft); border-radius: 999px; padding: 2px 9px; font-weight: 700; }
+  .copy { margin-left: auto; border: 0; background: var(--ink); color: #fff; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; }
+  .copied { font-size: 13px; color: var(--good); }
+  .cov { margin: 28px 0 0; }
+  .cov h2 { margin: 0 0 4px; font-size: 18px; }
+  .cov .sum { margin: 0 0 10px; font-size: 14px; color: var(--ink-2); }
+  .cov table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .cov th, .cov td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  .cov th { font-size: 13px; color: var(--ink-2); font-weight: 600; }
+  .cov code { font-size: 12px; }
+  .st { white-space: nowrap; font-weight: 600; }
+  .st.pass { color: var(--good); }
+  .st.fail { color: var(--bad); }
+  .st.unchecked { color: var(--warn); }
+  .st.na { color: var(--ink-2); font-weight: 500; }
+  @media (max-width: 760px) { .cmp { grid-template-columns: 1fr; } .copy { margin-left: 0; } }
+</style>
+</head>
+<body>
+<!-- ===== DỮ LIỆU: Claude chỉ sửa khối này ===== -->
+<script id="report" type="application/json">
+{
+  "id": "devtools-sections-template-2026-12-09",
+  "title": "4 mục trên rail có cùng một template chưa",
+  "site": "Dev Tools (menu bar, macOS)",
+  "scope": "So Dev (Thời gian, JSON), AI (NOW), Máy (Hệ thống, Cổng đang mở), Clip (Lịch sử, Cài đặt) trên bản đã có cột phụ cho cả 4 mục: đầu trang, tên mục, cách báo cần chú ý, màu, tiêu đề thẻ. Đã ổn: rail và cột phụ giống nhau ở cả 4 mục; Dev, Máy, Clip cùng cỡ tiêu đề; nút hành động luôn ở góc phải đầu trang.",
+  "date": "09/12/2026",
+  "not_checked": [
+    "Ảnh chụp bằng --probe-tab và --probe-now (web view ngoài màn hình), chưa chụp panel thật đang mở",
+    "Mã hoá, Blockchain, Tạo mã chỉ đọc code (.phead giống JSON), chưa chụp",
+    "Chưa kiểm chế độ tối, Giảm chuyển động",
+    "Các quy tắc ngoài độ đồng bộ (form, trợ năng, cỡ chạm…) chưa soát"
+  ],
+  "coverage": [
+    {
+      "rule": "attention-is-warm",
+      "status": "pass",
+      "note": "Rail, Hệ thống, Cổng, Clip dùng cam/be cho cần chú ý; NOW lệch ở T4"
+    },
+    {
+      "rule": "contrast-aa",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "green-means-done",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "home-link-distinct",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "not-color-alone",
+      "status": "pass",
+      "note": "Badge rail đổi hình (tròn/vuông), nhãn có ⚠ hoặc !"
+    },
+    {
+      "rule": "red-means-danger",
+      "status": "fail",
+      "items": [
+        "T4"
+      ]
+    },
+    {
+      "rule": "control-placement",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "custom-dropdown",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "focus-return",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "gesture-has-alternative",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "keyboard-reachable",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "touch-target-size",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "visible-focus",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "icon-use",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "real-brand-logos",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "clear-breadcrumb",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "current-item",
+      "status": "pass",
+      "note": "Mục đang ở đánh dấu bằng nền trung tính ở cả 4 mục; T2 là góp ý về tên (ý kiến), không phải lỗi luật này"
+    },
+    {
+      "rule": "headings-in-order",
+      "status": "unchecked",
+      "note": "NOW không có h1 (đọc popover.html); chưa chạy kiểm tra trợ năng"
+    },
+    {
+      "rule": "key-control-prominent",
+      "status": "pass",
+      "note": "Nút hành động trang luôn ở góc phải đầu trang (Làm mới, Xoá hết, Mở dashboard)"
+    },
+    {
+      "rule": "sidebar-app-nav",
+      "status": "pass",
+      "note": "Rail + cột phụ có ở cả 4 mục sau thay đổi của phiên Máy"
+    },
+    {
+      "rule": "example-placeholder",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "one-ui-language",
+      "status": "pass",
+      "note": "Toàn tiếng Việt; NOW giữ tên riêng Claude, Gemini"
+    },
+    {
+      "rule": "aligned-form-grid",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "char-limit-counter",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "form-errors",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "form-submit",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "input-types",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "paste-and-autofill",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "required-mark-warm",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "confirm-changes",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "delete-on-item",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "unsaved-changes-guard",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "list-tools",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "analytics-order",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "entry-form-in-dialog",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "home-says-what-next",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "separate-staff-login",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "tab-own-content",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "clear-page-regions",
+      "status": "pass",
+      "note": "Rail, cột phụ, đầu trang, nội dung giống nhau ở cả 4 mục"
+    },
+    {
+      "rule": "content-earns-space",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "equal-height-cards",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "reflow-320",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "same-content-same-look",
+      "status": "fail",
+      "items": [
+        "T1",
+        "T3",
+        "T5"
+      ]
+    },
+    {
+      "rule": "allow-zoom",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "alt-text-for-meaning",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "illustration-beside-text",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "illustration-plays-once",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "no-fake-numbers",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "page-banner-always",
+      "status": "unchecked",
+      "note": "ngoài phạm vi độ đồng bộ, chưa soát"
+    },
+    {
+      "rule": "brand-before-build",
+      "status": "n/a",
+      "note": "Đã có logo, bảng màu"
+    },
+    {
+      "rule": "consult-before-changing",
+      "status": "pass",
+      "note": "Chế độ tư vấn: chưa sửa code"
+    },
+    {
+      "rule": "mock-options-on-reject",
+      "status": "n/a",
+      "note": "Chưa có góp ý chê"
+    },
+    {
+      "rule": "remove-exactly-what-asked",
+      "status": "n/a",
+      "note": "Không có yêu cầu bỏ"
+    },
+    {
+      "rule": "report-feedback-to-library",
+      "status": "n/a",
+      "note": "Chưa có lời sửa quy tắc"
+    }
+  ],
+  "items": [
+    {
+      "id": "T1",
+      "where": "Đầu trang · Thời gian, JSON, Hệ thống, Cổng, Clipboard, Cài đặt, NOW",
+      "file": "now/public/popover.css:27",
+      "rule": "same-content-same-look",
+      "rule_text": "Nội dung cùng loại cùng một cách trên mọi trang; đổi một trang thì đổi hết.",
+      "strength": "must",
+      "basis": "rule",
+      "effort": "vừa",
+      "problem": "Có 4 kiểu đầu trang cho cùng một vai trò. (1) .phead ở JSON, Mã hoá, Blockchain, Tạo mã; .sys-head ở Hệ thống, Cổng, Cài đặt; .clip-head ở Clipboard: ba lớp CSS khác tên nhưng nhìn giống nhau (icon 17 px + chữ 18 px đậm 650), cái này đã ổn. (2) Thời gian không có tiêu đề cỡ 18 px, chỉ có dòng nhỏ “Thời gian · Unix lúc này” trên số lớn. (3) NOW dùng ◈ thay icon của rail, chữ nhỏ hơn, lề trái 16 pt thay vì 20–24 pt. Nhìn lướt, trang AI không giống cùng một app.",
+      "proposal": "Gộp ba lớp thành một .phead: [icon của mục trong cột phụ, 17 px] [tiêu đề 18 px/650] [dòng phụ màu mute] … [nhãn trạng thái] [nút hành động bên phải]. Thời gian dùng .phead này ở trên, số lớn để ngay dưới. NOW (popover.css, chế độ nhúng) đổi đầu trang theo cùng cỡ chữ, cùng icon (nhịp tim) và lề 20 pt; khi chạy trong Dev Tools thì có thể ẩn đầu trang của NOW và để Dev Tools vẽ đầu trang chung.",
+      "before": {
+        "html": "<div class='r sm'><span class='i'><\/span><span class='t'>Thời gian<\/span><span class='m'>· Unix lúc này<\/span><\/div><div class='r'><span class='i'><\/span><span class='t'>Hệ thống<\/span><span class='m'>MacBook Pro…<\/span><\/div><div class='r'><span class='i'><\/span><span class='t'>Clipboard<\/span><span class='m'>0/40<\/span><span class='sp'><\/span><span class='a'>Xoá hết<\/span><\/div><div class='r sm'><span class='dia'>◈<\/span><span class='t'>NOW<\/span><span class='m'>3 phiên thức<\/span><span class='sp'><\/span><span class='a'>Mở dashboard ↗<\/span><\/div>",
+        "css": "body{margin:0;padding:12px 14px;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.r{display:flex;align-items:center;gap:7px;height:28px;margin:0 0 6px;padding:0 8px;border-radius:6px;background:#fff;box-shadow:0 0 0 1px #DADDE2}\n.i{width:12px;height:12px;border-radius:3px;background:#6B7480}.t{font-weight:650;font-size:14px}.m{color:#6B7480;font-size:11px}\n.sp{flex:1}.a{padding:2px 7px;border:1px solid #DADDE2;border-radius:6px;font-size:11px}\n.sm .t{font-size:11px;font-weight:600}.dia{font-size:12px;color:#6B7480}"
+      },
+      "after": {
+        "html": "<div class='r'><span class='i'><\/span><span class='t'>Thời gian<\/span><span class='m'>Unix lúc này<\/span><\/div><div class='r'><span class='i'><\/span><span class='t'>Hệ thống<\/span><span class='m'>MacBook Pro…<\/span><\/div><div class='r'><span class='i'><\/span><span class='t'>Lịch sử<\/span><span class='m'>0/40<\/span><span class='sp'><\/span><span class='a'>Xoá hết<\/span><\/div><div class='r'><span class='i'><\/span><span class='t'>Tổng quan<\/span><span class='m'>NOW · 3 phiên thức<\/span><span class='sp'><\/span><span class='a'>Mở dashboard ↗<\/span><\/div>",
+        "css": "body{margin:0;padding:12px 14px;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.r{display:flex;align-items:center;gap:7px;height:28px;margin:0 0 6px;padding:0 8px;border-radius:6px;background:#fff;box-shadow:0 0 0 1px #DADDE2}\n.i{width:12px;height:12px;border-radius:3px;background:#6B7480}.t{font-weight:650;font-size:14px}.m{color:#6B7480;font-size:11px}\n.sp{flex:1}.a{padding:2px 7px;border:1px solid #DADDE2;border-radius:6px;font-size:11px}\n.sm .t{font-size:11px;font-weight:600}.dia{font-size:12px;color:#6B7480}"
+      }
+    },
+    {
+      "id": "T2",
+      "where": "Tên mục · rail, đầu cột phụ, tiêu đề trang",
+      "file": "devtools/index.html:1681",
+      "rule": "current-item",
+      "rule_text": "Mỗi trang đánh dấu đúng một mục menu đang ở, bằng màu trung tính (nền, chữ đậm hơn), không tô màu nhấn.",
+      "strength": "should",
+      "basis": "opinion",
+      "effort": "nhỏ",
+      "problem": "Một chỗ có tới ba tên. Rail “Clip” → cột phụ “CLIPBOARD” → mục “Lịch sử” → tiêu đề “Clipboard”; mục “Cài đặt” → tiêu đề “Cài đặt clipboard”. Rail “AI” → mục “Tổng quan” → tiêu đề “NOW”. Rail “Dev” → cột phụ “LẬP TRÌNH”. Ở Máy thì khớp (Máy → MÁY → Hệ thống → Hệ thống). Tên mục đang sáng trong cột phụ không trùng tiêu đề trang nên khó chắc mình đang ở đâu.",
+      "proposal": "Luật một dòng: đầu cột phụ = nhãn rail viết đủ, tiêu đề trang = tên mục đang sáng trong cột phụ. Cụ thể: Dev → “Lập trình” (giữ, rail để “Dev” cho vừa 56 px); Clip → đầu cột “Clipboard”, tiêu đề “Lịch sử” và “Cài đặt”; AI → tiêu đề “Tổng quan”, chữ NOW chuyển xuống dòng phụ. Nhãn nhóm “Mở bảng NOW đầy đủ” trong cột AI viết theo kiểu chữ hoa nhỏ như đầu cột.",
+      "before": {
+        "text": "Clip → CLIPBOARD → Lịch sử → “Clipboard”\nClip → CLIPBOARD → Cài đặt → “Cài đặt clipboard”\nAI → AI → Tổng quan → “NOW”\nMáy → MÁY → Hệ thống → “Hệ thống”  ✓"
+      },
+      "after": {
+        "text": "Clip → CLIPBOARD → Lịch sử → “Lịch sử”\nClip → CLIPBOARD → Cài đặt → “Cài đặt”\nAI → AI → Tổng quan → “Tổng quan” · NOW\nMáy → MÁY → Hệ thống → “Hệ thống”"
+      }
+    },
+    {
+      "id": "T3",
+      "where": "Mọi chỗ báo “cần chú ý” · rail, cột phụ, đầu trang, dải cảnh báo",
+      "file": "devtools/index.html:70",
+      "rule": "same-content-same-look",
+      "rule_text": "Nội dung cùng loại cùng một cách trên mọi trang; đổi một trang thì đổi hết.",
+      "strength": "must",
+      "basis": "rule",
+      "effort": "vừa",
+      "problem": "Cùng một ý “có thứ cần chú ý” đang có 6 cách vẽ: ô vuông cam trên rail; đĩa tròn nâu trên icon “Cổng đang mở” (hình tròn là “nguy hiểm” theo luật rail, nên đọc nhầm, và chồng lên icon); nhãn nền be “⚠ 1 mục cần chú ý” ở Hệ thống; nhãn viền “! 5 xem lại” ở Cổng; dải be có nút ở Clip; vạch cam bên trái ở NOW. Mục “Hệ thống” trong cột phụ lại không có số dù trang báo 1 mục cần chú ý.",
+      "proposal": "Hai thành phần dùng chung. (a) Số đếm: đúng kiểu .rb của rail (cam vuông = cần chú ý, đỏ tròn = nguy hiểm), đặt cuối dòng trong cột phụ chứ không đè lên icon, có ở mọi mục có cảnh báo. (b) Nhãn trạng thái ở đầu trang: một .pill duy nhất với ⚠ cho cần chú ý, ⊗ cho nguy hiểm, chữ “N cần chú ý”. Dải có nút giữ lại cho việc người dùng phải làm (cấp quyền, token hết hạn), cùng màu và icon với nhãn.",
+      "before": {
+        "html": "<div class='row'><span class='k'>Rail<\/span><span class='sq'>1<\/span><\/div><div class='row'><span class='k'>Cột phụ<\/span><span class='disc'>5<\/span> Cổng đang mở<\/div><div class='row'><span class='k'>Hệ thống<\/span><span class='p1'>⚠ 1 mục cần chú ý<\/span><\/div><div class='row'><span class='k'>Cổng<\/span><span class='p2'>! 5 xem lại<\/span><\/div><div class='row'><span class='k'>Clip<\/span><span class='band'>⚠ Cần quyền Trợ năng… [Cấp quyền]<\/span><\/div><div class='row'><span class='k'>NOW<\/span><span class='note'>OAuth token đã hết hạn…<\/span><\/div>",
+        "css": "body{margin:0;padding:12px 14px;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.row{display:flex;align-items:center;gap:8px;margin:0 0 9px;font-size:11px}.k{width:64px;color:#6B7480}\n.p1{padding:2px 7px;border-radius:9px;background:#F6E7CC;color:#8A5A00;font-weight:650}\n.p2{padding:1px 7px;border-radius:9px;border:1px solid #C58A2A;color:#8A5A00;font-weight:650}\n.band{flex:1;padding:4px 8px;border-radius:6px;background:#EEE6DA}\n.note{padding-left:6px;border-left:2px solid #B4561E;color:#555}\n.disc{display:inline-grid;place-items:center;width:14px;height:14px;border-radius:99px;background:#8A4A10;color:#fff;font:700 9px system-ui}\n.sq{display:inline-grid;place-items:center;min-width:14px;height:14px;padding:0 3px;border-radius:4px;background:#E8A94A;color:#1C1F24;font:700 9px system-ui}\n.w{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:9px;background:#F6E7CC;color:#8A5A00;font-weight:650}"
+      },
+      "after": {
+        "html": "<div class='row'><span class='k'>Rail<\/span><span class='sq'>1<\/span><\/div><div class='row'><span class='k'>Cột phụ<\/span><span class='sq'>5<\/span> Cổng đang mở · <span class='sq'>1<\/span> Hệ thống<\/div><div class='row'><span class='k'>Hệ thống<\/span><span class='w'>⚠ 1 cần chú ý<\/span><\/div><div class='row'><span class='k'>Cổng<\/span><span class='w'>⚠ 5 cần chú ý<\/span><\/div><div class='row'><span class='k'>Clip<\/span><span class='w'>⚠ 1 cần chú ý<\/span> + dải có nút<\/div><div class='row'><span class='k'>NOW<\/span><span class='w'>⚠ 1 cần chú ý<\/span> + dải có nút<\/div>",
+        "css": "body{margin:0;padding:12px 14px;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.row{display:flex;align-items:center;gap:8px;margin:0 0 9px;font-size:11px}.k{width:64px;color:#6B7480}\n.p1{padding:2px 7px;border-radius:9px;background:#F6E7CC;color:#8A5A00;font-weight:650}\n.p2{padding:1px 7px;border-radius:9px;border:1px solid #C58A2A;color:#8A5A00;font-weight:650}\n.band{flex:1;padding:4px 8px;border-radius:6px;background:#EEE6DA}\n.note{padding-left:6px;border-left:2px solid #B4561E;color:#555}\n.disc{display:inline-grid;place-items:center;width:14px;height:14px;border-radius:99px;background:#8A4A10;color:#fff;font:700 9px system-ui}\n.sq{display:inline-grid;place-items:center;min-width:14px;height:14px;padding:0 3px;border-radius:4px;background:#E8A94A;color:#1C1F24;font:700 9px system-ui}\n.w{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:9px;background:#F6E7CC;color:#8A5A00;font-weight:650}"
+      }
+    },
+    {
+      "id": "T4",
+      "where": "AI (NOW) · Hạn mức",
+      "file": "now/public/lib/devtools-view.js:273",
+      "rule": "red-means-danger",
+      "rule_text": "Đỏ chỉ dành cho lỗi, nguy hiểm, xoá; không dùng đỏ để trang trí hay báo điều bình thường.",
+      "strength": "must",
+      "basis": "rule",
+      "effort": "nhỏ",
+      "problem": "Số 9%, 3.6%, 0% và thanh của chúng tô đỏ, nghĩa là “dùng ít, đang bỏ phí” (tone-crit theo verdictOf trong quota.js, có chủ đích: NOW coi bỏ phí là việc cần sửa). Tín hiệu này đúng ý NOW nhưng đụng luật đỏ chỉ cho nguy hiểm. Còn 94% (gần hết quota 7 ngày, thứ thật sự cần chú ý) lại tô tím. Mắt bạn sẽ đọc ba dòng đỏ là ba chỗ nguy hiểm, ngược với ý định và với badge vừa thêm trên rail.",
+      "proposal": "Dùng ít: màu chữ thường, thanh màu nhấn của app. Gần chạm trần (> 80%): cam cùng kiểu ⚠ của T3. Chạm trần: đỏ. Ý “bỏ phí” giữ ở dòng chữ phụ (“dự phóng 12% · bỏ phí 88%”) màu mute, không tô màu cả hàng. Thanh dùng màu phẳng như thanh RAM/SSD ở Máy, bỏ gradient tím.",
+      "before": {
+        "html": "<div class='q'><span>7 ngày<\/span><span class='tr'><i style='width:94%;background:linear-gradient(90deg,#E39BD8,#9B1FA8)'><\/i><\/span><span class='v' style='color:#9B1FA8'>94%<\/span><\/div><div class='q'><span>Fable<\/span><span class='tr'><i style='width:9%;background:#D8262A'><\/i><\/span><span class='v' style='color:#D8262A'>9%<\/span><\/div><div class='q'><span>Gemini<\/span><span class='tr'><i style='width:3.6%;background:#D8262A'><\/i><\/span><span class='v' style='color:#D8262A'>3.6%<\/span><\/div><div class='q'><span>Claude+GPT<\/span><span class='tr'><i style='width:1%;background:#D8262A'><\/i><\/span><span class='v' style='color:#D8262A'>0%<\/span><\/div>",
+        "css": "body{margin:0;padding:12px 14px;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.q{display:grid;grid-template-columns:70px 1fr 44px;align-items:center;gap:8px;margin:0 0 10px}\n.tr{height:7px;border-radius:4px;background:#E2E4E8;overflow:hidden}.tr i{display:block;height:100%}\n.v{text-align:right;font:700 12px ui-monospace,Menlo}"
+      },
+      "after": {
+        "html": "<div class='q'><span>7 ngày<\/span><span class='tr'><i style='width:94%;background:#E8A94A'><\/i><\/span><span class='v' style='color:#B4561E'>94%<\/span><\/div><div class='q'><span>Fable<\/span><span class='tr'><i style='width:9%;background:#0B7A83'><\/i><\/span><span class='v' style='color:#1A1D21'>9%<\/span><\/div><div class='q'><span>Gemini<\/span><span class='tr'><i style='width:3.6%;background:#0B7A83'><\/i><\/span><span class='v' style='color:#1A1D21'>3.6%<\/span><\/div><div class='q'><span>Claude+GPT<\/span><span class='tr'><i style='width:1%;background:#0B7A83'><\/i><\/span><span class='v' style='color:#1A1D21'>0%<\/span><\/div>",
+        "css": "body{margin:0;padding:12px 14px;font:12px -apple-system,system-ui;background:#F2F3F5;color:#1A1D21}.q{display:grid;grid-template-columns:70px 1fr 44px;align-items:center;gap:8px;margin:0 0 10px}\n.tr{height:7px;border-radius:4px;background:#E2E4E8;overflow:hidden}.tr i{display:block;height:100%}\n.v{text-align:right;font:700 12px ui-monospace,Menlo}"
+      }
+    },
+    {
+      "id": "T5",
+      "where": "Tiêu đề thẻ · Dev, Máy, NOW",
+      "file": "now/public/popover.css:62",
+      "rule": "same-content-same-look",
+      "rule_text": "Nội dung cùng loại cùng một cách trên mọi trang; đổi một trang thì đổi hết.",
+      "strength": "should",
+      "basis": "opinion",
+      "effort": "nhỏ",
+      "problem": "Tiêu đề thẻ có ba kiểu: Thời gian dùng ô icon 32 px + chữ đậm (“Timestamp và ngày giờ”); NOW dùng chữ xám thường (“Hạn mức”, “Việc tiếp theo”); Cài đặt clipboard và Cổng không có tiêu đề thẻ. Bo góc và viền thẻ của NOW cũng to hơn thẻ Dev một chút.",
+      "proposal": "Một kiểu tiêu đề thẻ: 13.5 px đậm 600 màu chữ chính, icon 17 px tuỳ chọn, không ô nền. Bo góc, viền, nền thẻ lấy chung một bộ biến (--card-r, --line, --surface) cho cả index.html và popover.css. Nhãn nhóm chữ hoa (CLAUDE, ANTIGRAVITY) đã giống đầu cột phụ, giữ nguyên.",
+      "before": {
+        "text": "Thời gian: [ô icon] Timestamp và ngày giờ (đậm)\nNOW: Hạn mức (xám, thường)\nCài đặt: (không có tiêu đề)"
+      },
+      "after": {
+        "text": "Mọi thẻ: [icon 17 px] Tiêu đề 13.5 px đậm\nThẻ chỉ một nội dung thì bỏ tiêu đề vì đầu trang đã nói"
+      }
+    }
+  ]
+}
+</script>
+<!-- ===== HẾT DỮ LIỆU ===== -->
+
+<div class="wrap">
+  <h1 id="title"></h1>
+  <p class="lead">Mỗi mục là một điểm chưa ổn của giao diện hiện tại, kèm đề xuất sửa đặt bên cạnh. Chưa có gì bị sửa: Claude chỉ sửa các mục bạn duyệt.</p>
+  <ul class="meta" id="meta"></ul>
+  <div class="how">
+    <b>Cách duyệt</b>
+    <ol>
+      <li>Xem từng mục: bên trái là hiện tại, bên phải là đề xuất.</li>
+      <li>Chọn <b>✓ Duyệt</b>, <b>✕ Bỏ</b> hoặc <b>? Cần bàn</b>; ghi chú nếu muốn sửa khác đi.</li>
+      <li>Bấm <b>Chép kết quả</b> ở thanh dưới, dán vào cuộc trò chuyện với Claude.</li>
+    </ol>
+  </div>
+  <div class="filters" role="group" aria-label="Lọc mục">
+    <button type="button" data-f="all" aria-pressed="true">Tất cả</button>
+    <button type="button" data-f="open" aria-pressed="false">Chưa quyết</button>
+    <button type="button" data-f="must" aria-pressed="false">Bắt buộc và lỗi</button>
+  </div>
+  <div id="items"></div>
+</div>
+
+<div class="bar" role="region" aria-label="Kết quả duyệt">
+  <div class="in">
+    <span class="count" id="count" role="status"></span>
+    <span class="copied" id="copied" role="status"></span>
+    <button type="button" class="copy" id="copy">Chép kết quả</button>
+  </div>
+</div>
+
+<script>
+const R = JSON.parse(document.getElementById("report").textContent);
+const KEY = "consult:" + R.id;
+const STRENGTH = { must: "Bắt buộc", should: "Nên", bug: "Lỗi" };
+const BASIS = { rule: "Theo quy tắc", "design-md": "Theo DESIGN.md", opinion: "Ý kiến của Claude" };
+const CHOICES = [["approve", "✓", "Duyệt"], ["skip", "✕", "Bỏ"], ["discuss", "?", "Cần bàn"]];
+const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+const state = Object.fromEntries(R.items.map((it) => [it.id, saved[it.id] || { d: "", note: "" }]));
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+let filter = "all";
+
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function vis(v, label) {
+  if (!v) return `<div class="vis"><div class="txt">Không có</div></div>`;
+  // lint-ui-allow image-dimensions ảnh chụp do Claude điền, không biết trước kích thước; khung .vis đã giữ chỗ (min-height)
+  if (v.img) return `<div class="vis"><img src="${esc(v.img)}" alt="${esc(label)}"></div>`;
+  if (v.html) {
+    const doc = `<!doctype html><meta charset="utf-8"><style>${v.css || ""}</style>${v.html}`;
+    return `<div class="vis"><iframe sandbox title="${esc(label)}" srcdoc="${esc(doc)}"></iframe></div>`;
+  }
+  return `<div class="vis"><div class="txt">${esc(v.text)}</div></div>`;
+}
+
+document.getElementById("title").textContent = "Khảo sát: " + R.title;
+document.title = "Khảo sát: " + R.title;
+document.getElementById("meta").innerHTML =
+  `<li>Trang: <b>${esc(R.site)}</b></li><li>Phạm vi: <b>${esc(R.scope)}</b></li><li>Ngày: <b>${esc(R.date)}</b></li><li><b>${R.items.length}</b> mục</li>`;
+
+function render() {
+  const box = document.getElementById("items");
+  box.innerHTML = R.items.filter((it) =>
+    filter === "all" || (filter === "open" && !state[it.id].d) || (filter === "must" && it.strength !== "should")
+  ).map((it) => {
+    const s = state[it.id];
+    return `<article class="item ${s.d ? "d-" + s.d : ""}" aria-labelledby="h-${esc(it.id)}">
+      <div class="ihead">
+        <h2 id="h-${esc(it.id)}"><span class="fid">${esc(it.id)}</span> · ${esc(it.where)}</h2>
+        <span class="badge ${esc(it.strength)}">${STRENGTH[it.strength] || esc(it.strength)}</span>
+        ${it.basis ? `<span class="badge basis ${esc(it.basis)}">${BASIS[it.basis] || esc(it.basis)}</span>` : ""}
+        <span class="where"><code>${esc(it.file)}</code></span>
+      </div>
+      <p class="rule">${esc(it.rule_text)} <code>${esc(it.rule)}</code></p>
+      <div class="cmp">
+        <div class="side now"><h3>Hiện tại</h3>${vis(it.before, it.id + " hiện tại")}<p>${esc(it.problem)}</p></div>
+        <div class="side"><h3>Đề xuất</h3>${vis(it.after, it.id + " đề xuất")}<p>${esc(it.proposal)}</p></div>
+      </div>
+      <div class="decide">
+        <div class="seg" role="radiogroup" aria-label="Quyết định cho ${esc(it.id)}">
+          ${CHOICES.map(([k, g, t]) => `<button type="button" role="radio" class="${k}" data-id="${esc(it.id)}" data-d="${k}" aria-checked="${s.d === k}" tabindex="${s.d === k || (!s.d && k === "approve") ? 0 : -1}"><span aria-hidden="true">${g}</span>${t}</button>`).join("")}
+        </div>
+        <span class="effort">Công sửa: ${esc(it.effort)}</span>
+        <textarea class="note" data-id="${esc(it.id)}" rows="1" placeholder="VD: giữ font cũ, chỉ đổi màu" aria-label="Ghi chú cho ${esc(it.id)}">${esc(s.note)}</textarea>
+      </div>
+    </article>`;
+  }).join("") || `<p>Không còn mục nào khớp bộ lọc.</p>`;
+  const cov = R.coverage || [];
+  const ST = { pass: ["✓", "Đạt"], fail: ["✕", "Vi phạm"], unchecked: ["◷", "Chưa kiểm"], "n/a": ["–", "Không áp dụng"] };
+  if (cov.length) {
+    const nOf = (k) => cov.filter((c) => c.status === k).length;
+    box.insertAdjacentHTML("beforeend", `<section class="cov" aria-labelledby="cov-h"><h2 id="cov-h">Quy tắc bắt buộc đã đối chiếu (${cov.length})</h2>
+      <p class="sum">✓ ${nOf("pass")} đạt · ✕ ${nOf("fail")} vi phạm · ◷ ${nOf("unchecked")} chưa kiểm · – ${nOf("n/a")} không áp dụng</p>
+      <table><thead><tr><th scope="col">Quy tắc</th><th scope="col">Kết quả</th><th scope="col">Ghi chú</th></tr></thead><tbody>
+      ${cov.map((c) => { const [g, t] = ST[c.status] || ["?", esc(c.status)]; return `<tr><td><code>${esc(c.rule)}</code></td>
+        <td><span class="st ${c.status === "n/a" ? "na" : esc(c.status)}"><span aria-hidden="true">${g}</span> ${t}${(c.items || []).length ? " · " + c.items.map(esc).join(", ") : ""}</span></td>
+        <td>${esc(c.note || "")}</td></tr>`; }).join("")}
+      </tbody></table></section>`);
+  } else box.insertAdjacentHTML("beforeend", `<section class="how" aria-labelledby="cov-h"><b id="cov-h">Chưa có bảng đối chiếu quy tắc bắt buộc</b><p style="margin:4px 0 0">Báo cáo này chưa cho biết quy tắc bắt buộc nào đã được kiểm. Nhờ Claude điền "coverage" trước khi duyệt.</p></section>`);
+  const nc = R.not_checked || [];
+  if (nc.length) box.insertAdjacentHTML("beforeend", `<section class="how" aria-labelledby="nc-h"><b id="nc-h">Chưa kiểm được</b><ul>${nc.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>`);
+  count();
+}
+
+function count() {
+  const n = (d) => R.items.filter((it) => state[it.id].d === d).length;
+  const open = R.items.length - n("approve") - n("skip") - n("discuss");
+  document.getElementById("count").innerHTML =
+    `${open ? `<span class="pend">◷ ${open} chưa quyết</span> · ` : ""}✓ ${n("approve")} duyệt · ✕ ${n("skip")} bỏ · ? ${n("discuss")} cần bàn`;
+}
+
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-d]");
+  if (b) { const s = state[b.dataset.id]; s.d = s.d === b.dataset.d ? "" : b.dataset.d; save(); render(); document.querySelector(`[data-id="${CSS.escape(b.dataset.id)}"][data-d="${b.dataset.d}"]`)?.focus(); return; }
+  const f = ev.target.closest("[data-f]");
+  if (f) { filter = f.dataset.f; document.querySelectorAll("[data-f]").forEach((x) => x.setAttribute("aria-pressed", x === f)); render(); }
+});
+document.addEventListener("keydown", (ev) => {
+  const b = ev.target.closest?.("[role=radio]");
+  if (!b || !["ArrowRight", "ArrowLeft"].includes(ev.key)) return;
+  ev.preventDefault();
+  const all = [...b.parentElement.children];
+  const n = all[(all.indexOf(b) + (ev.key === "ArrowRight" ? 1 : -1) + all.length) % all.length];
+  n.click();
+});
+document.addEventListener("input", (ev) => {
+  const t = ev.target.closest("textarea[data-id]");
+  if (t) { state[t.dataset.id].note = t.value; save(); }
+});
+document.getElementById("copy").addEventListener("click", async () => {
+  const pick = (d) => R.items.filter((it) => state[it.id].d === d);
+  const line = (it) => it.id + (state[it.id].note ? ` (${state[it.id].note})` : "");
+  const open = R.items.filter((it) => !state[it.id].d);
+  const text = [
+    `Kết quả khảo sát: ${R.title} (${R.id})`,
+    `Duyệt: ${pick("approve").map(line).join("; ") || "không"}`,
+    `Bỏ: ${pick("skip").map(line).join("; ") || "không"}`,
+    `Cần bàn: ${pick("discuss").map(line).join("; ") || "không"}`,
+    open.length ? `Chưa quyết: ${open.map((it) => it.id).join(", ")}` : "",
+  ].filter(Boolean).join("\n");
+  const msg = document.getElementById("copied");
+  try { await navigator.clipboard.writeText(text); msg.textContent = "Đã chép. Dán vào cuộc trò chuyện với Claude."; }
+  catch { msg.textContent = ""; prompt("Chép đoạn này:", text); }
+});
+render();
+</script>
+</body>
+</html>
