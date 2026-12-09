@@ -71,7 +71,8 @@ final class PanelRowView: NSView {
     let value: String
     var onCopy: ((String) -> Void)?
     private let icon = NSImageView()
-    private var hover = false { didSet { needsDisplay = true } }
+    private var hover = false { didSet { needsDisplay = true; refreshIcon() } }
+    private var justCopied = false
     private var tracking: NSTrackingArea?
 
     init(index: Int, label: String, value: String, width: CGFloat) {
@@ -82,9 +83,11 @@ final class PanelRowView: NSView {
         key.lineBreakMode = .byTruncatingTail
         key.toolTip = index <= 9 ? L("\(label) · press \(index) to copy", "\(label) · phím \(index) để chép") : label
         let val = TranslatePanel.wrapping(value, size: 13, mono: true, width: width - 112 - 16 - 46)
+        val.isSelectable = false   // the whole row is the copy target: a click must not start a text selection
         icon.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)
         icon.contentTintColor = TranslatePanel.Palette.quiet
         icon.symbolConfiguration = .init(pointSize: 12, weight: .regular)
+        icon.isHidden = true   // shown on hover: the row itself says it can be copied
         for v in [key, val, icon] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; addSubview(v) }
         NSLayoutConstraint.activate([
             key.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
@@ -118,16 +121,21 @@ final class PanelRowView: NSView {
         layer?.backgroundColor = hover ? TranslatePanel.Palette.hover.cgColor : NSColor.clear.cgColor
     }
     override func mouseUp(with event: NSEvent) { copyNow() }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+    private func refreshIcon() { icon.isHidden = !(hover || justCopied) }
     override func accessibilityPerformPress() -> Bool { copyNow(); return true }
 
     /// Copies and shows a green tick for 1.2 s (copy-confirm), right where the user looked.
     func copyNow() {
         onCopy?(value)
+        justCopied = true; refreshIcon()
         icon.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: L("Copied", "Đã chép"))
         icon.contentTintColor = TranslatePanel.Palette.ok
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-            self?.icon.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)
-            self?.icon.contentTintColor = TranslatePanel.Palette.quiet
+            guard let self else { return }
+            self.justCopied = false; self.refreshIcon()
+            self.icon.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)
+            self.icon.contentTintColor = TranslatePanel.Palette.quiet
         }
     }
 }

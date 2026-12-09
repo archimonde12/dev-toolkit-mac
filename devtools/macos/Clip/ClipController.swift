@@ -82,6 +82,15 @@ final class ClipController: NSObject {
             self?.store.push(translation)
             self?.watcher.write(translation)
         }
+        // Apple ⇄ Claude Haiku in the panel header: remember the choice and translate the same text again.
+        translatePanel.onEngine = { [weak self] engine, source in
+            guard let self else { return }
+            self.engine = engine
+            Task { await self.translate(source) }
+        }
+        translatePanel.onOpen = { [weak self] decoded, source in
+            self?.onOpenTool?(Self.tool(for: decoded.kind), source)
+        }
         observeLockAndSleep()
 
     }
@@ -94,6 +103,8 @@ final class ClipController: NSObject {
     var onChange: (() -> Void)?
     /// Called before a clip chosen in the popover is pasted: the popover must close and give focus back.
     var onPickFromPage: (() -> Void)?
+    /// "Open in Dev Tools" in the ⌃⇧T panel: which page tool fits the decoded value (ts, jwt, json, b64, url) and the value.
+    var onOpenTool: ((String, String) -> Void)?
 
     /// What the Clip tab shows. The history crosses into the page only while it asks for it.
     func snapshot() -> [String: Any] {
@@ -168,6 +179,21 @@ final class ClipController: NSObject {
             translatePanel.showDecoded(source: source, decoded)
             return
         }
+        await translate(source)
+    }
+
+    /// The page tool for a decoded kind. Kinds are labels (some bilingual): their stable prefixes decide.
+    static func tool(for kind: String) -> String {
+        if kind.hasPrefix("Timestamp") || kind.hasPrefix("Mongo") { return "ts" }
+        if kind.hasPrefix("JWT") { return "jwt" }
+        if kind.hasPrefix("Base64") { return "b64" }
+        if kind.hasPrefix("JSON") { return "json" }
+        return "url"
+    }
+
+    /// Translates `source` with the current engine into the panel (also used when the engine is switched there).
+    private func translate(_ source: String) async {
+        let engine = self.engine
         translatePanel.showLoading(source: source, engine: engine, entry: WordLookup.lookup(source))
         do {
             switch engine {

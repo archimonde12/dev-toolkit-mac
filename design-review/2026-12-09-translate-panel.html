@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bảng ⌃⇧T: 3 phương án bố cục</title>
+<style>
+:root{--ink:#17191C;--mute:#565F6B;--line:#DADDE2;--wash:#F4F5F7;--acc:#0B7A83}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:14.5px/1.55 -apple-system,system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 24px 80px}
+h1{margin:0;font-size:26px}
+.lead{margin:6px 0 0;color:var(--mute);max-width:80ch}
+.now{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0 0}
+.now img{width:100%;border:1px solid var(--line);border-radius:10px}
+.now figcaption{font-size:12.5px;color:var(--mute);margin-top:4px}
+.opt{margin:44px 0 0}
+.opt h2{margin:0;font-size:19px;display:flex;gap:10px;align-items:baseline}
+.opt h2 b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--ink);color:#fff;font-size:15px}
+.opt .one{margin:4px 0 14px;color:var(--mute);max-width:90ch}
+.pair{display:grid;grid-template-columns:repeat(2,500px);gap:24px;align-items:start}
+.notes{margin-top:14px;font-size:13.5px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.notes h3{margin:0 0 4px;font-size:13.5px}.notes ul{margin:0;padding-left:18px}
+@media (max-width:1080px){.pair{grid-template-columns:500px}.notes{grid-template-columns:1fr}}
+
+/* ===== shared panel tokens (proposal) ===== */
+.p{width:500px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px #0000001f,0 22px 50px -14px #00000052;overflow:hidden;font:13px/1.45 -apple-system,system-ui,sans-serif;color:#17191C}
+.p *{box-sizing:border-box}
+.i{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{all:unset;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:7px;color:#565F6B;cursor:pointer}
+.ib:hover{background:#0000000d;color:#17191C}
+.ib:focus-visible,.bt:focus-visible,.row:focus-visible{outline:2px solid #0B7A83;outline-offset:1px}
+.bt{all:unset;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:7px;border:1px solid #D3D7DC;background:#fff;font-weight:500;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.bt:hover{background:#F3F5F7}
+.bt.pri{background:#0B7A83;border-color:#0B7A83;color:#fff}
+.bt.pri:hover{background:#096A72}
+.m{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.kbd{font:11px -apple-system,system-ui;border:1px solid #D3D7DC;border-bottom-width:2px;border-radius:4px;padding:0 4px;color:#565F6B;background:#fff}
+.lbl{font-size:10.5px;font-weight:650;letter-spacing:.04em;color:#565F6B;text-transform:none}
+.row{all:unset;display:grid;grid-template-columns:118px minmax(0,1fr) 28px;gap:10px;align-items:center;padding:6px 8px 6px 12px;border-radius:8px;cursor:pointer;width:100%}
+.row:hover{background:#F3F5F7}
+.row .k{font-size:12px;color:#565F6B}
+.row .v{font:13px ui-monospace,"SF Mono",Menlo,monospace;overflow-wrap:anywhere}
+.row .c{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;color:#8A929C}
+.row:hover .c{color:#0B7A83;background:#0B7A8314}
+.row.ok .c{color:#237040}
+.pos{color:#0B7A83;font-weight:650;font-size:11.5px}
+.ex{color:#3C4249;font-style:italic;font-size:12.5px;padding-left:16px}
+
+/* ===== A: header band + section cards ===== */
+.A .hd{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;color:#fff}
+.A.tr .hd{background:linear-gradient(100deg,#0B6F78,#127F8A 60%,#1C8E95)}
+.A.dc .hd{background:linear-gradient(100deg,#3B3F98,#4A4FB0 60%,#5A5FBE)}
+.A .hd .t{font-weight:650;font-size:13px;display:flex;align-items:center;gap:7px}
+.A .hd .s{font-size:12px;opacity:.85}
+.A .hd .sp{flex:1}
+.A .hd .ib{color:#ffffffd9}.A .hd .ib:hover{background:#ffffff26;color:#fff}
+.A .seg{display:inline-flex;background:#ffffff26;border-radius:7px;padding:2px}
+.A .seg span{padding:2px 9px;border-radius:5px;font-size:11.5px;font-weight:600;color:#ffffffcc}
+.A .seg span.on{background:#fff;color:#0B6F78}
+.A .bd{padding:12px;display:flex;flex-direction:column;gap:10px;background:#F6F7F9}
+.A .card{background:#fff;border-radius:10px;box-shadow:0 0 0 1px #E3E6EA;padding:10px 12px}
+.A .ch{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.A .ch .sp{flex:1}
+.A .src{color:#3C4249}
+.A .main{box-shadow:0 0 0 1.5px #0B7A83;}
+.A.dc .main{box-shadow:0 0 0 1.5px #4A4FB0}
+.A .big{font-size:17px;font-weight:600;line-height:1.35}
+.A .ft{display:flex;align-items:center;gap:8px;padding:9px 12px;border-top:1px solid #ECEEF1;background:#fff}
+.A .ft .sp{flex:1}.A .ft .h{font-size:11px;color:#565F6B}
+.A .list{margin:0 -8px}
+
+/* ===== B: tabs inside the panel ===== */
+.B .hd{display:flex;align-items:center;gap:10px;padding:12px 12px 0 16px}
+.B .src{flex:1;min-width:0;font-size:12.5px;color:#3C4249;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.B .badge{font-size:11px;font-weight:650;padding:2px 8px;border-radius:99px;background:#E4F2F3;color:#0B6F78;white-space:nowrap}
+.B.dc .badge{background:#E9EAF8;color:#3B3F98}
+.B .hero{padding:10px 16px 12px;display:flex;gap:10px;align-items:flex-start}
+.B .hero .big{flex:1;font-size:19px;font-weight:650;line-height:1.3}
+.B .hero .big.m{font-size:17px}
+.B .tabs{display:flex;gap:2px;margin:0 12px;border-bottom:1px solid #ECEEF1}
+.B .tabs span{padding:7px 10px;font-size:12.5px;font-weight:500;color:#565F6B;border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;gap:6px;align-items:center}
+.B .tabs span.on{color:#17191C;font-weight:650;border-color:#0B7A83}
+.B.dc .tabs span.on{border-color:#4A4FB0}
+.B .tabs .n{font-size:10.5px;background:#EEF0F2;border-radius:99px;padding:0 6px;color:#565F6B}
+.B .bd{padding:8px 8px 10px}
+.B .ft{display:flex;gap:6px;align-items:center;padding:9px 12px;border-top:1px solid #ECEEF1;background:#FAFAFB}
+.B .ft .sp{flex:1}
+
+/* ===== C: result first + action bar ===== */
+.C{display:grid;grid-template-columns:4px 1fr}
+.C .bar{background:#0B7A83}.C.dc .bar{background:#4A4FB0}
+.C .in{min-width:0}
+.C .hd{display:flex;align-items:center;gap:8px;padding:10px 10px 0 16px}
+.C .chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:650;color:#0B6F78}
+.C.dc .chip{color:#3B3F98}
+.C .hd .sp{flex:1}
+.C .big{padding:6px 16px 2px;font-size:20px;font-weight:650;line-height:1.3}
+.C .big.m{font-size:18px}
+.C .sub{padding:0 16px 10px;font-size:12.5px;color:#565F6B}
+.C .acts{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 12px}
+.C .sec{border-top:1px solid #ECEEF1;padding:8px 8px 8px}
+.C .sec .lbl{display:block;padding:2px 8px 4px}
+.C .det{padding:2px 8px 4px}
+.C .ft{display:flex;gap:12px;padding:7px 16px;border-top:1px solid #ECEEF1;background:#FAFAFB;font-size:11px;color:#565F6B}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3 10.5V3.5a1 1 0 0 1 1-1h6.5"/></symbol>
+  <symbol id="spk" viewBox="0 0 16 16"><path d="M2.5 6h2.5l3.5-3v10L5 10H2.5z"/><path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.75 3.75a6 6 0 0 1 0 8.5"/></symbol>
+  <symbol id="pin" viewBox="0 0 16 16"><path d="M10 1.75 14.25 6l-2.5 1-3 3 .5 3L8 14.25 1.75 8 3 6.75l3 .5 3-3z"/><path d="M4.5 11.5 1.75 14.25"/></symbol>
+  <symbol id="x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="open" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5 7 9M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+  <symbol id="tr" viewBox="0 0 16 16"><path d="M2 3.5h6M5 2v1.5M3.5 3.5c.5 2.5 2.5 4.5 4.5 5M6.5 3.5c-.5 2.5-2.5 4.5-4.5 5.5M8.5 14l3-7 3 7M9.5 11.75h4"/></symbol>
+  <symbol id="clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+  <symbol id="ai" viewBox="0 0 16 16"><path d="M7 1.75l1.3 3.45L11.75 6.5 8.3 7.8 7 11.25 5.7 7.8 2.25 6.5 5.7 5.2z"/></symbol>
+  <symbol id="book" viewBox="0 0 16 16"><path d="M2.5 3a1 1 0 0 1 1-1h9v11h-9a1 1 0 0 0-1 1zM2.5 14V3M5.5 5h4"/></symbol>
+  <symbol id="chk" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></symbol>
+</svg>
+<div class="wrap">
+  <h1>Bảng ⌃⇧T: 3 phương án bố cục</h1>
+  <p class="lead">Bảng hiện tại xếp chồng mọi phần bằng cùng một kiểu chữ, không có nút nào, muốn chép phải nhớ ↩ hoặc ⌘C. Ba phương án dưới đây đều thêm nút chép cho từng phần và từng dòng, nghe phát âm, đổi bộ dịch ngay trong bảng, ghim bảng, và mở kết quả trong Dev Tools. Khác nhau ở cách chia phần. Mỗi phương án có hai trạng thái: dịch một từ, và giải mã một timestamp.</p>
+  <div class="now">
+    <figure style="margin:0"><img src="shots/panel-word-now.png" alt="Bảng hiện tại khi dịch từ deprecated: các phần Gốc, Bản dịch, Từ điển, Giải thích từ khó xếp chồng, không có nút"><figcaption>Hiện tại · dịch một từ</figcaption></figure>
+    <figure style="margin:0"><img src="shots/panel-decode-now.png" alt="Bảng hiện tại khi giải mã timestamp: 6 cặp nhãn và giá trị xếp chồng, không có nút chép"><figcaption>Hiện tại · giải mã timestamp</figcaption></figure>
+  </div>
+
+  <!-- ================= A ================= -->
+  <section class="opt">
+    <h2><b>A</b>Dải màu đầu bảng + phần thành thẻ</h2>
+    <p class="one">Dải đầu có màu theo loại việc (xanh ngọc = dịch, chàm = giải mã), chứa công cụ của cả bảng. Mỗi phần là một thẻ riêng, kết quả chính có viền màu. Dòng giải mã có nút chép ở cuối.</p>
+    <div class="pair">
+      <div class="p A tr">
+        <div class="hd"><span class="t"><svg class="i"><use href="#tr"/></svg>Anh → Việt</span>
+          <span class="seg"><span>Apple</span><span class="on">Claude Haiku</span></span><span class="sp"></span>
+          <button class="ib" title="Ghim bảng (không tự đóng)" aria-label="Ghim bảng"><svg class="i"><use href="#pin"/></svg></button>
+          <button class="ib" title="Đóng (Esc)" aria-label="Đóng"><svg class="i"><use href="#x"/></svg></button></div>
+        <div class="bd">
+          <div class="card"><div class="ch"><span class="lbl">Gốc · 1 từ</span><span class="sp"></span><button class="ib" aria-label="Nghe phát âm"><svg class="i"><use href="#spk"/></svg></button></div><div class="src">deprecated</div></div>
+          <div class="card main"><div class="ch"><span class="lbl">Bản dịch · 0,8 giây</span><span class="sp"></span><button class="bt pri"><svg class="i"><use href="#copy"/></svg>Chép</button></div><div class="big">không còn được khuyến dùng</div></div>
+          <div class="card"><div class="ch"><svg class="i" style="color:#565F6B"><use href="#book"/></svg><span class="lbl">Từ điển Lạc Việt</span><span class="sp"></span><button class="ib" aria-label="Chép từ điển"><svg class="i"><use href="#copy"/></svg></button></div>
+            <div><b>deprecate</b> <span style="color:#565F6B">/'deprikeit/</span> <button class="ib" aria-label="Nghe" style="width:22px;height:22px;vertical-align:middle"><svg class="i" style="width:13px"><use href="#spk"/></svg></button></div>
+            <div class="pos">ngoại động từ</div><div>1. phản đối; không tán thành</div><div class="ex">deprecate war phản đối chiến tranh</div></div>
+          <div class="card"><div class="ch"><span class="lbl">Giải thích từ khó</span></div><div><b>deprecated</b>&nbsp; tính năng cũ, sắp bị gỡ</div></div>
+        </div>
+        <div class="ft"><span class="h"><span class="kbd">↩</span> chép bản dịch · <span class="kbd">Esc</span> đóng</span></div>
+      </div>
+      <div class="p A dc">
+        <div class="hd"><span class="t"><svg class="i"><use href="#clock"/></svg>Giải mã</span><span class="s">Timestamp (giây)</span><span class="sp"></span>
+          <button class="ib" title="Mở trong Dev Tools" aria-label="Mở trong Dev Tools"><svg class="i"><use href="#open"/></svg></button>
+          <button class="ib" title="Ghim bảng" aria-label="Ghim bảng"><svg class="i"><use href="#pin"/></svg></button>
+          <button class="ib" title="Đóng (Esc)" aria-label="Đóng"><svg class="i"><use href="#x"/></svg></button></div>
+        <div class="bd">
+          <div class="card"><div class="ch"><span class="lbl">Gốc</span></div><div class="src m">1731200000</div></div>
+          <div class="card main"><div class="ch"><span class="lbl">Giờ của bạn · Asia/Ho_Chi_Minh</span><span class="sp"></span><button class="bt pri"><svg class="i"><use href="#copy"/></svg>Chép</button></div><div class="big m">2024-11-10 07:53:20 +07:00</div><div style="color:#565F6B;font-size:12.5px">Chủ Nhật · 2 năm trước</div></div>
+          <div class="card"><div class="list">
+            <button class="row"><span class="k">UTC</span><span class="v">2024-11-10 00:53:20</span><span class="c"><svg class="i"><use href="#copy"/></svg></span></button>
+            <button class="row ok"><span class="k">ISO 8601</span><span class="v">2024-11-10T00:53:20.000Z</span><span class="c"><svg class="i"><use href="#chk"/></svg></span></button>
+            <button class="row"><span class="k">Unix mili-giây</span><span class="v">1731200000000</span><span class="c"><svg class="i"><use href="#copy"/></svg></span></button>
+          </div></div>
+        </div>
+        <div class="ft"><span class="h"><span class="kbd">↩</span> chép giờ của bạn · <span class="kbd">1</span>–<span class="kbd">4</span> chép dòng · <span class="kbd">Esc</span> đóng</span></div>
+      </div>
+    </div>
+    <div class="notes"><div><h3>Hợp khi</h3><ul><li>Muốn nhìn là biết ngay đang dịch hay giải mã (màu dải đầu).</li><li>Muốn mọi thứ hiện đủ, không phải bấm thêm.</li></ul></div>
+      <div><h3>Đánh đổi</h3><ul><li>Bảng dài hơn hiện tại khoảng 15% vì có khoảng đệm giữa các thẻ.</li><li>Màu dải đầu là màu trang trí (ngoại lệ "banner" của quy tắc 90% trung tính).</li></ul></div></div>
+  </section>
+
+  <!-- ================= B ================= -->
+  <section class="opt">
+    <h2><b>B</b>Kết quả to ở trên + tab cho phần phụ</h2>
+    <p class="one">Gốc thu thành một dòng nhỏ. Kết quả chính nằm to ngay dưới, nút chép cạnh nó. Từ điển, Từ khó (hoặc các định dạng giờ khác) vào tab bên dưới, mỗi lúc một tab. Thanh nút ở đáy.</p>
+    <div class="pair">
+      <div class="p B tr">
+        <div class="hd"><span class="src">deprecated</span><span class="badge">Anh → Việt · Haiku</span><button class="ib" aria-label="Ghim bảng"><svg class="i"><use href="#pin"/></svg></button></div>
+        <div class="hero"><div class="big">không còn được khuyến dùng</div><button class="bt pri"><svg class="i"><use href="#copy"/></svg>Chép</button></div>
+        <div class="tabs"><span class="on"><svg class="i" style="width:13px"><use href="#book"/></svg>Từ điển</span><span>Từ khó <span class="n">1</span></span></div>
+        <div class="bd" style="padding:10px 16px 12px">
+          <div><b>deprecate</b> <span style="color:#565F6B">/'deprikeit/</span></div>
+          <div class="pos">ngoại động từ</div><div>1. phản đối; không tán thành</div><div class="ex">deprecate war phản đối chiến tranh</div>
+          <div>2. (cổ) cầu nguyện cho khỏi (tai nạn)</div></div>
+        <div class="ft"><button class="bt"><svg class="i"><use href="#spk"/></svg>Nghe</button><button class="bt"><svg class="i"><use href="#ai"/></svg>Dịch lại bằng Apple</button><span class="sp"></span><button class="ib" aria-label="Đóng"><svg class="i"><use href="#x"/></svg></button></div>
+      </div>
+      <div class="p B dc">
+        <div class="hd"><span class="src m">1731200000</span><span class="badge">Timestamp (giây)</span><button class="ib" aria-label="Ghim bảng"><svg class="i"><use href="#pin"/></svg></button></div>
+        <div class="hero"><div><div class="big m">2024-11-10 07:53:20 +07:00</div><div style="color:#565F6B;font-size:12.5px">Chủ Nhật · 2 năm trước · giờ của bạn</div></div><button class="bt pri"><svg class="i"><use href="#copy"/></svg>Chép</button></div>
+        <div class="tabs"><span class="on">Định dạng khác <span class="n">3</span></span><span>Gốc</span></div>
+        <div class="bd">
+          <button class="row"><span class="k">UTC</span><span class="v">2024-11-10 00:53:20</span><span class="c"><svg class="i"><use href="#copy"/></svg></span></button>
+          <button class="row"><span class="k">ISO 8601</span><span class="v">2024-11-10T00:53:20.000Z</span><span class="c"><svg class="i"><use href="#copy"/></svg></span></button>
+          <button class="row"><span class="k">Unix mili-giây</span><span class="v">1731200000000</span><span class="c"><svg class="i"><use href="#copy"/></svg></span></button></div>
+        <div class="ft"><button class="bt"><svg class="i"><use href="#open"/></svg>Mở trong Dev Tools</button><span class="sp"></span><button class="ib" aria-label="Đóng"><svg class="i"><use href="#x"/></svg></button></div>
+      </div>
+    </div>
+    <div class="notes"><div><h3>Hợp khi</h3><ul><li>Phần lớn lần mở chỉ để lấy kết quả chính rồi chép.</li><li>Muốn bảng gọn, chiều cao ổn định.</li></ul></div>
+      <div><h3>Đánh đổi</h3><ul><li>Từ điển và từ khó phải bấm tab mới thấy.</li><li>Ít màu nhất trong ba phương án, chỉ có huy hiệu và gạch dưới tab.</li></ul></div></div>
+  </section>
+
+  <!-- ================= C ================= -->
+  <section class="opt">
+    <h2><b>C</b>Kết quả trước, hành động thành hàng nút, chi tiết bên dưới</h2>
+    <p class="one">Viền màu bên trái báo loại việc. Kết quả chính to, ngay dưới là một hàng nút hành động. Các phần chi tiết đi sau, cách nhau bằng đường kẻ; dòng nào cũng chép được.</p>
+    <div class="pair">
+      <div class="p C tr"><div class="bar"></div><div class="in">
+        <div class="hd"><span class="chip"><svg class="i"><use href="#tr"/></svg>Anh → Việt · Claude Haiku</span><span class="sp"></span><button class="ib" aria-label="Ghim bảng"><svg class="i"><use href="#pin"/></svg></button><button class="ib" aria-label="Đóng"><svg class="i"><use href="#x"/></svg></button></div>
+        <div class="big">không còn được khuyến dùng</div>
+        <div class="sub">deprecated · 1 từ · 0,8 giây</div>
+        <div class="acts"><button class="bt pri"><svg class="i"><use href="#copy"/></svg>Chép bản dịch</button><button class="bt"><svg class="i"><use href="#spk"/></svg>Nghe</button><button class="bt"><svg class="i"><use href="#ai"/></svg>Dịch bằng Apple</button></div>
+        <div class="sec"><span class="lbl">Từ điển Lạc Việt</span><div class="det"><b>deprecate</b> <span style="color:#565F6B">/'deprikeit/</span><div class="pos">ngoại động từ</div><div>1. phản đối; không tán thành</div><div class="ex">deprecate war phản đối chiến tranh</div></div></div>
+        <div class="sec"><span class="lbl">Giải thích từ khó</span><div class="det"><b>deprecated</b>&nbsp; tính năng cũ, sắp bị gỡ</div></div>
+        <div class="ft"><span><span class="kbd">↩</span> chép</span><span><span class="kbd">Esc</span> đóng</span></div>
+      </div></div>
+      <div class="p C dc"><div class="bar"></div><div class="in">
+        <div class="hd"><span class="chip"><svg class="i"><use href="#clock"/></svg>Giải mã · Timestamp (giây)</span><span class="sp"></span><button class="ib" aria-label="Ghim bảng"><svg class="i"><use href="#pin"/></svg></button><button class="ib" aria-label="Đóng"><svg class="i"><use href="#x"/></svg></button></div>
+        <div class="big m">2024-11-10 07:53:20 +07:00</div>
+        <div class="sub">1731200000 · Chủ Nhật · 2 năm trước</div>
+        <div class="acts"><button class="bt pri"><svg class="i"><use href="#copy"/></svg>Chép giờ của bạn</button><button class="bt"><svg class="i"><use href="#open"/></svg>Mở trong Dev Tools</button></div>
+        <div class="sec"><span class="lbl">Định dạng khác</span>
+          <button class="row"><span class="k">UTC</span><span class="v">2024-11-10 00:53:20</span><span class="c"><svg class="i"><use href="#copy"/></svg></span></button>
+          <button class="row"><span class="k">ISO 8601</span><span class="v">2024-11-10T00:53:20.000Z</span><span class="c"><svg class="i"><use href="#copy"/></svg></span></button>
+          <button class="row"><span class="k">Unix mili-giây</span><span class="v">1731200000000</span><span class="c"><svg class="i"><use href="#copy"/></svg></span></button></div>
+        <div class="ft"><span><span class="kbd">↩</span> chép</span><span><span class="kbd">1</span>–<span class="kbd">3</span> chép dòng</span><span><span class="kbd">Esc</span> đóng</span></div>
+      </div></div>
+    </div>
+    <div class="notes"><div><h3>Hợp khi</h3><ul><li>Muốn thấy đủ chi tiết nhưng kết quả chính vẫn nổi nhất.</li><li>Muốn các tiện ích (nghe, đổi bộ dịch, mở Dev Tools) nằm thành hàng nút dễ thấy.</li></ul></div>
+      <div><h3>Đánh đổi</h3><ul><li>Màu chỉ ở viền trái và chữ loại việc, nhẹ hơn A.</li><li>Từ điển dài thì bảng cuộn.</li></ul></div></div>
+  </section>
+</div>
+</body>
+</html>

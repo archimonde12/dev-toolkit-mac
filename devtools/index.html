@@ -4678,15 +4678,27 @@ function palAnswers(q) {
   }
   return r;
 }
+/* Vault entries by name, note or type. Names and notes only reach the page (vault list needs no unlock);
+   ↩ asks the app to copy the value, which goes through Touch ID like the Copy button on the Vault page.
+   "vault" or "két" alone lists every entry; "vault git" narrows it. */
+function palVault(q) {
+  const m = q.trim().match(/^(?:vault|k[ée]t)(?:\s+(.*))?$/i), all = !!m, f = vaultFold(m ? (m[1] || '') : q.trim());
+  if (!PAL.vault?.length || (!all && !f)) return [];
+  return PAL.vault.filter(e => !f || vaultFold([e.name, e.note, ...e.kinds.map(k => VAULT_KIND[k]?.[0] || '')].join(' ')).includes(f))
+    .sort((a, b) => a.name.localeCompare(b.name)).slice(0, all ? 20 : 8)
+    .map(e => ({ title: e.name, sub: [e.kinds.map(k => (VAULT_KIND[k] || VAULT_KIND.other)[0]).join(', '), e.note].filter(Boolean).join(' · '),
+      icon: (VAULT_KIND[e.kinds[0]] || VAULT_KIND.other)[1], key: L('Copy', 'Chép'), run: () => vaultSend({ copy: e.name }) }));
+}
 function palRender() {
   const q = palQ.value, f = fold(q.trim());
-  const ans = palAnswers(q);
+  const ans = palAnswers(q), vault = palVault(q);
   const tools = palTools().filter(x => !f || fold(x.title + ' ' + x.sub).includes(f));
-  PAL.items = [...ans, ...tools.slice(0, q.trim() ? 8 : 40)];
+  PAL.items = [...ans, ...vault, ...tools.slice(0, q.trim() ? 8 : 40)];
   PAL.act = 0;
   let html = '', i = 0;
   const li = x => { const k = i++; return `<li role="option" id="pal-${k}" data-i="${k}" aria-selected="${k === 0}"><span class="chip"><svg class="i" aria-hidden="true"><use href="#${x.icon || 'i-search'}"/></svg></span><span><span class="t">${esc(x.title)}</span>${x.sub ? `<span class="s">${esc(clip(String(x.sub).replace(/\s*\n\s*/g, ' ⏎ '), 90))}</span>` : ''}</span><span class="k">${x.key ? esc(x.key) + ' ↩' : ''}</span></li>` };
   if (ans.length) html += `<li class="h" role="presentation">${q.trim() ? L('Results', 'Kết quả') : L('Quick actions', 'Làm nhanh')}</li>` + ans.map(li).join('');
+  if (vault.length) html += `<li class="h" role="presentation">${L('Vault · ↩ copies after Touch ID', 'Két · ↩ chép sau khi qua Touch ID')}</li>` + vault.map(li).join('');
   if (tools.length) html += `<li class="h" role="presentation">${L('Tools', 'Công cụ')}</li>` + tools.slice(0, q.trim() ? 8 : 40).map(li).join('');
   if (!PAL.items.length) html = `<li class="none" role="presentation">` + L(`No match for "${esc(q.trim())}". Try: <code>uuid 5</code>, <code>now</code>, <code>sha256 text</code>, <code>b64 text</code>, or paste a timestamp, JWT, JSON, cron or curl command.`, `Không có gì khớp "${esc(q.trim())}". Thử: <code>uuid 5</code>, <code>now</code>, <code>sha256 chữ</code>, <code>b64 chữ</code>, hoặc dán một timestamp, JWT, JSON, cron, lệnh curl.`) + `</li>`;
   palList.innerHTML = html;
@@ -4703,6 +4715,11 @@ function palRun(i) { const x = PAL.items[i]; if (!x || !x.key) return; palClose(
 function palOpen() {
   if (!palEl.hidden) return;
   PAL.back = document.activeElement;
+  // Vault names for palVault: fetched fresh each time, so an entry added a moment ago is found.
+  PAL.vault = [];
+  if (vaultBridge()) vaultBridge().postMessage('list').then(v => { PAL.vault = v || []; if (!palEl.hidden && palQ.value.trim()) palRender() }).catch(() => {});
+  // The NOW view is a native web view drawn over the page: hide it while the palette is open, or it covers the list.
+  PAL.now = nowLive || nowBusy; if (PAL.now) nowSleep();
   palEl.hidden = false; $('#palBack').hidden = false;
   palQ.value = ''; palRender(); palQ.focus();
   if (!REDUCE.matches) palEl.animate([{ opacity: 0, transform: 'translateX(-50%) scale(.97)' }, { opacity: 1, transform: 'translateX(-50%)' }], { duration: cssMs('--dur-md'), easing: cssVar('--ease-in') });
@@ -4710,7 +4727,7 @@ function palOpen() {
 function palClose(restore = true) {
   if (palEl.hidden) return;
   $('#palBack').hidden = true;
-  leave(palEl, () => { palEl.hidden = true });
+  leave(palEl, () => { palEl.hidden = true; if (PAL.now) { PAL.now = false; nowWake() } });   // back to NOW if still on its tab
   if (restore && PAL.back?.isConnected) PAL.back.focus();
 }
 palQ.addEventListener('input', palRender);
@@ -4741,6 +4758,19 @@ $('#palBtn').onclick = palOpen;
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); palEl.hidden ? palOpen() : palClose() }
 });
+
+/* "Open in Dev Tools" from the ⌃⇧T panel: the app passes the tool that fits the decoded value and the value itself. */
+window.openFromApp = (tool, value) => {
+  if (tool === 'json') {
+    goTab('json'); jin.value = value; jvalidate();
+    if (J.parsed) { jin.value = ser(J.parsed.v, INDENT[state.indent]); jvalidate(); setJTab('viewer') } else setJTab('text');
+    return;
+  }
+  if (tool === 'b64' || tool === 'url') $(tool === 'b64' ? '#b64Mode' : '#urlMode').querySelector('[data-v=dec]')?.click();   // decode direction
+  const T = { ts: ['ts', '#tIn', t2d], jwt: ['enc', '#jwtIn', jwt], b64: ['enc', '#b64In', b64], url: ['enc', '#urlIn', urlc] };
+  const [tab, input, fn] = T[tool] || T.ts;
+  palOpenTool(tab, input, value, fn);   // jwt() strips a leading Bearer itself
+};
 
 /* init */
 const prefilled = !LS.get('dt.t', ''); tIn.value = LS.get('dt.t', '') || Math.floor(Date.now() / 1000);

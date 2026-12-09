@@ -214,6 +214,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         // The Clip tab repaints itself when a new clip arrives; picking a clip closes the panel and hands focus back for the paste.
         clipController.onChange = { [weak self] in self?.web.evaluateJavaScript("window.clipLoad && clipLoad()") }
         clipController.onPickFromPage = { [weak self] in self?.popover.performClose(nil); NSApp.hide(nil) }
+        // ⌃⇧T panel › Open in Dev Tools: open the panel on the tool that fits, with the value filled in.
+        clipController.onOpenTool = { [weak self] tool, value in self?.openTool(tool, value) }
         startStats()
         startNow()
     }
@@ -732,6 +734,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         guard w === web else { return }
         loaded = true
         if let t = pendingTab { pendingTab = nil; switchTab(t) }
+        if let js = pendingJS { pendingJS = nil; web.evaluateJavaScript(js) }
         if popover.isShown { w.evaluateJavaScript("nowPanelShown(true)") }
         pushStatsToPage()
         pushNowAlertToPage()
@@ -860,6 +863,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
     }
     func switchTab(_ t: String) { web.evaluateJavaScript("setTab('\(t)')") }
+
+    /// Fills a page tool with a value (window.openFromApp in index.html). The value goes in as a JSON string literal.
+    func openTool(_ tool: String, _ value: String) {
+        guard let data = try? JSONSerialization.data(withJSONObject: [tool, value]), let args = String(data: data, encoding: .utf8) else { return }
+        show()
+        let js = "window.openFromApp && openFromApp(...\(args))"
+        if loaded { web.evaluateJavaScript(js) } else { pendingJS = js }
+    }
+    var pendingJS: String?
 
     @objc func closePopover() { popover.performClose(nil) }
 
