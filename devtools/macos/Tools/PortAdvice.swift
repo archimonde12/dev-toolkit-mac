@@ -76,6 +76,7 @@ enum PortAdvice {
         }
 
         // A dev server started from a folder in your home.
+        // index.html (PV_FLAG) matches these sentences to emphasize the deciding ones: change both together.
         var reasons: [String] = []
         let idle = f.connections == 0
         let age = f.uptime ?? 0

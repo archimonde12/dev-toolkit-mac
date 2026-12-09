@@ -1,0 +1,110 @@
+<!DOCTYPE html><html lang=vi><head><meta charset=utf-8><title>Mẫu header theo từng trang, bản 6</title><style>
+:root{--ink:#1A1D21;--mute:#565F6B;--faint:#9AA2AD;--line:#DADDE2;--grid:#D5D9DF;--acc:#0B7A83;--warn:#B8740F;--warn-bg:#F6E7CC;--warn-ink:#8A5A00;
+ --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box}body{margin:0;background:#E4E6EA;font:13px/1.45 var(--sans);color:var(--ink)}
+.intro{max-width:880px;margin:24px auto 4px;padding:0 4px}.intro h1{font-size:18px;margin:0 0 6px}.intro li{color:var(--mute);margin:0 0 4px}
+.sec{max-width:880px;margin:22px auto 0;padding:0 4px}.sec>h2{font-size:14px;margin:0 0 8px}
+.frame{width:824px;margin:0 0 10px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.hero{position:relative;overflow:hidden;padding:16px 20px 14px;background:#fff}
+.ill{position:absolute;right:0;top:0;width:320px;height:100%;color:var(--grid);pointer-events:none;
+ -webkit-mask-image:linear-gradient(90deg,transparent,#000 55%);mask-image:linear-gradient(90deg,transparent,#000 55%)}
+.hero h1{position:relative;margin:0;font-size:12.5px;font-weight:500;color:var(--mute)}
+.hero h1 b{color:var(--ink);font-weight:650}
+.top{position:absolute;right:16px;top:12px;display:flex;gap:6px;z-index:2}
+.btn{font:500 11.5px var(--sans);padding:3px 10px;border:1px solid var(--line);border-radius:7px;background:#fff}
+.chip{display:inline-flex;align-items:center;font:650 10.5px/1 var(--sans);padding:5px 8px;border-radius:9px;background:var(--warn-bg);color:var(--warn-ink)}
+.big{position:relative;display:block;margin:4px 0 6px;font:650 40px/1.1 var(--mono);letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.big{color:color-mix(in srgb,var(--h) 85%,#1A1D21)}
+.big.tail{color:var(--ink)}.big b{font-weight:inherit;color:var(--acc)}
+.big small{font:500 15px var(--sans);letter-spacing:0;color:var(--mute);margin-left:6px}
+.big.warn{color:var(--warn)}
+.sub{position:relative;display:flex;gap:16px;flex-wrap:wrap;align-items:baseline;color:var(--mute);font-size:12.5px}
+.s2 b{font:500 12.5px var(--mono);color:var(--ink)}
+.s2.warn b{color:var(--warn);font-weight:650}
+.ctx{color:var(--faint)}
+</style></head><body>
+<div class=intro><h1>Header theo từng trang, bản 6</h1>
+<ul><li>Nền trắng như Thời gian, mỗi trang một hoạ tiết xám nhạt riêng ở góc phải.</li>
+<li>Màu như bản gốc: số màu chữ thường, chỉ phần đang chạy (vd 2 số cuối của Unix) mang màu nhấn của app. Số cần chú ý chuyển cam. Không dùng đỏ.</li>
+<li>Một số chính to (40 px) như Unix ở Thời gian, mang màu riêng của trang; 1–2 số phụ nhỏ ở dòng dưới giữ màu chữ thường.</li>
+<li>Số của Hệ thống, Cổng, Tổng quan lấy từ máy bạn sáng nay; các trang khác là số minh hoạ.</li></ul></div>
+<div class=sec><h2>Dev</h2>
+<div class=frame><section class=hero style='--h:#0B7A83'>
+<svg class=ill><defs><pattern id=pts width=14 height=14 patternUnits=userSpaceOnUse><circle cx='2' cy='2' r='1.2' fill='currentColor'/></pattern></defs><rect width=100% height=100% fill='url(#pts)'/></svg>
+<div class=top><span class=btn>Hiện mili-giây</span></div>
+<h1><b>Thời gian</b> · Unix</h1>
+<span class='big  tail'>1796796<b>096</b><small></small></span>
+<div class=sub><span class='s2 '>Giờ VN <b>13:01:36</b> +07</span><span class='s2 '>UTC <b>06:01:36</b></span><span class=ctx>lúc này</span></div></section></div>
+<div class=frame><section class=hero style='--h:#2F6FD0'>
+<svg class=ill><defs><pattern id=pjson width=44 height=30 patternUnits=userSpaceOnUse><text x='4' y='20' font-family='Menlo' font-size='15' fill='currentColor'>{ }</text></pattern></defs><rect width=100% height=100% fill='url(#pjson)'/></svg>
+<div class=top></div>
+<h1><b>JSON</b> · Khoá</h1>
+<span class='big '>128<small></small></span>
+<div class=sub><span class='s2 '>Kích thước <b>4,2</b> KB</span><span class='s2 '>Độ sâu <b>6</b> cấp</span><span class=ctx>vừa dán</span></div></section></div>
+<div class=frame><section class=hero style='--h:#5B57D6'>
+<svg class=ill><defs><pattern id=penc width=40 height=16 patternUnits=userSpaceOnUse><text x='2' y='12' font-family='Menlo' font-size='10' fill='currentColor'>1011 0</text></pattern></defs><rect width=100% height=100% fill='url(#penc)'/></svg>
+<div class=top></div>
+<h1><b>Mã hoá</b> · Loại</h1>
+<span class='big '>JWT<small></small></span>
+<div class=sub><span class='s2 '>Hết hạn <b>2</b> giờ nữa</span><span class=ctx>nhận ra JWT</span></div></section></div>
+<div class=frame><section class=hero style='--h:#0E8FA8'>
+<svg class=ill><defs><pattern id=pchain width=52 height=28 patternUnits=userSpaceOnUse><rect x='3' y='8' width='16' height='12' rx='3' stroke='currentColor' fill='none' stroke-width='1.1'/><rect x='29' y='8' width='16' height='12' rx='3' stroke='currentColor' fill='none' stroke-width='1.1'/><path d='M19 14h10' stroke='currentColor' fill='none' stroke-width='1.1'/></pattern></defs><rect width=100% height=100% fill='url(#pchain)'/></svg>
+<div class=top></div>
+<h1><b>Blockchain</b> · Địa chỉ</h1>
+<span class='big '>TLa2f6…ay5wYjU7<small></small></span>
+<div class=sub><span class='s2 '>Mạng <b>TRON</b></span><span class=ctx>địa chỉ ví</span></div></section></div>
+<div class=frame><section class=hero style='--h:#C0479B'>
+<svg class=ill><defs><pattern id=pgen width=40 height=34 patternUnits=userSpaceOnUse><path d='M12 6l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' stroke='currentColor' fill='none' stroke-width='1.1'/><circle cx='31' cy='26' r='1.6' fill='currentColor'/></pattern></defs><rect width=100% height=100% fill='url(#pgen)'/></svg>
+<div class=top><span class=btn>Tạo lại</span></div>
+<h1><b>Tạo mã</b> · Vừa tạo</h1>
+<span class='big '>3f9c…77b0<small></small></span>
+<div class=sub><span class='s2 '>Kiểu <b>UUID v4</b></span><span class=ctx>bấm để chép</span></div></section></div>
+</div>
+<div class=sec><h2>AI</h2>
+<div class=frame><section class=hero style='--h:#7A4FD0'>
+<svg class=ill><defs><pattern id=pnow width=96 height=22 patternUnits=userSpaceOnUse><path d='M0 11h30l5-7 6 14 5-10 4 3h46' stroke='currentColor' fill='none' stroke-width='1.1' stroke-linejoin='round'/></pattern></defs><rect width=100% height=100% fill='url(#pnow)'/></svg>
+<div class=top><span class=chip>⚠ Token hết hạn</span><span class=btn>Mở dashboard ↗</span></div>
+<h1><b>Tổng quan</b> · Quota 7 ngày</h1>
+<span class='big warn'>94<small>%</small></span>
+<div class=sub><span class='s2 warn'>Cạn sau <b>~8</b> giờ</span><span class='s2 '>Phiên thức <b>3</b></span><span class=ctx>NOW · quét vừa xong</span></div></section></div>
+<div class=frame><section class=hero style='--h:#4F5FD8'>
+<svg class=ill><defs><pattern id=psess width=36 height=26 patternUnits=userSpaceOnUse><path d='M6 8l5 5-5 5M15 18h9' stroke='currentColor' fill='none' stroke-width='1.1' stroke-linecap='round'/></pattern></defs><rect width=100% height=100% fill='url(#psess)'/></svg>
+<div class=top></div>
+<h1><b>Phiên</b> · Đang thức</h1>
+<span class='big '>3<small>phiên</small></span>
+<div class=sub><span class='s2 warn'>Chờ bạn <b>1</b> · 17 giờ</span><span class=ctx>Claude Code</span></div></section></div>
+</div>
+<div class=sec><h2>Máy</h2>
+<div class=frame><section class=hero style='--h:#2E9A5E'>
+<svg class=ill><defs><pattern id=psys width=60 height=44 patternUnits=userSpaceOnUse><path d='M0 10h18l8 8h20M30 44V30l8-8h22M6 44V30' stroke='currentColor' fill='none' stroke-width='1.1'/><circle cx='46' cy='18' r='2' stroke='currentColor' fill='none' stroke-width='1.1'/><circle cx='6' cy='30' r='2' fill='currentColor'/></pattern></defs><rect width=100% height=100% fill='url(#psys)'/></svg>
+<div class=top><span class=chip>⚠ 1 cần chú ý</span></div>
+<h1><b>Hệ thống</b> · CPU</h1>
+<span class='big '>25<small>%</small></span>
+<div class=sub><span class='s2 warn'>RAM <b>83</b> %</span><span class='s2 '>SSD trống <b>113</b> GB</span><span class=ctx>MacBook Pro M1 Pro · đã chạy 2 ngày 17 giờ</span></div></section></div>
+<div class=frame><section class=hero style='--h:#13897A'>
+<svg class=ill><defs><pattern id=pports width=56 height=40 patternUnits=userSpaceOnUse><circle cx='10' cy='10' r='3' stroke='currentColor' fill='none' stroke-width='1.1'/><circle cx='42' cy='16' r='3' stroke='currentColor' fill='none' stroke-width='1.1'/><circle cx='22' cy='34' r='3' stroke='currentColor' fill='none' stroke-width='1.1'/><path d='M13 11l26 4M40 19L25 32M11 13l9 18' stroke='currentColor' fill='none' stroke-width='1.1'/></pattern></defs><rect width=100% height=100% fill='url(#pports)'/></svg>
+<div class=top><span class=btn>↻ Làm mới</span></div>
+<h1><b>Cổng đang mở</b> · Đang mở</h1>
+<span class='big '>6<small>cổng</small></span>
+<div class=sub><span class='s2 warn'>Cần xem lại <b>5</b></span><span class=ctx>do bạn chạy</span></div></section></div>
+</div>
+<div class=sec><h2>Kho</h2>
+<div class=frame><section class=hero style='--h:#D08A12'>
+<svg class=ill><defs><pattern id=pclip width=72 height=56 patternUnits=userSpaceOnUse><rect x='8' y='9' width='34' height='24' rx='4' stroke='currentColor' fill='none' stroke-width='1.1'/><rect x='12' y='5' width='34' height='24' rx='4' fill='#fff' stroke='currentColor' stroke-width='1.1'/><path d='M18 13h18M18 18h12' stroke='currentColor' fill='none' stroke-width='1.1' stroke-linecap='round'/></pattern></defs><rect width=100% height=100% fill='url(#pclip)'/></svg>
+<div class=top><span class=chip>⚠ Cần quyền Trợ năng</span><span class=btn>Tạm dừng ghi</span></div>
+<h1><b>Lịch sử</b> · Đang giữ</h1>
+<span class='big '>12<small>/ 40</small></span>
+<div class=sub><span class='s2 '>Ghi <b>đang ghi</b></span><span class=ctx>các mục đã chép</span></div></section></div>
+<div class=frame><section class=hero style='--h:#B0652A'>
+<svg class=ill><defs><pattern id=pvault width=40 height=40 patternUnits=userSpaceOnUse><circle cx='20' cy='16' r='6' stroke='currentColor' fill='none' stroke-width='1.1'/><path d='M20 22v8' stroke='currentColor' fill='none' stroke-width='1.1' stroke-linecap='round'/></pattern></defs><rect width=100% height=100% fill='url(#pvault)'/></svg>
+<div class=top><span class=btn>Thêm…</span></div>
+<h1><b>Két</b> · Đang cất</h1>
+<span class='big '>7<small>mục</small></span>
+<div class=sub><span class='s2 '>Tự khoá <b>1</b> phút</span><span class=ctx>khoá trong Keychain</span></div></section></div>
+<div class=frame><section class=hero style='--h:#A07C2C'>
+<svg class=ill><defs><pattern id=pset width=48 height=30 patternUnits=userSpaceOnUse><path d='M4 9h14M28 9h16M4 21h4M18 21h26' stroke='currentColor' fill='none' stroke-width='1.1' stroke-linecap='round'/><circle cx='23' cy='9' r='3' stroke='currentColor' fill='none' stroke-width='1.1'/><circle cx='13' cy='21' r='3' stroke='currentColor' fill='none' stroke-width='1.1'/></pattern></defs><rect width=100% height=100% fill='url(#pset)'/></svg>
+<div class=top></div>
+<h1><b>Cài đặt</b> · Dịch bằng</h1>
+<span class='big '>Haiku<small></small></span>
+<div class=sub><span class='s2 '>Giữ tối đa <b>40</b> mục</span><span class=ctx>kho chép</span></div></section></div>
+</div><div style='height:40px'></div></body></html>

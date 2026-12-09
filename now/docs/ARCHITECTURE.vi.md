@@ -117,9 +117,9 @@ src/collect/editors.js thư mục Cursor/VS Code đang mở
 src/collect/git.js     nhánh, độ lệch, file bẩn, worktree phụ
 src/collect/tasks.js   todo của từng phiên
 src/lib/pb.js          bộ đọc protobuf mức dây, không cần .proto
-src/pet.js             sổ xu của quản gia nuôi được: 1 xu = $1 tiêu ước tính, cộng theo
-                       NGÀY nên làm mới trang không đẻ xu; bảng giá hàng hoá; cơn đói
-                       tính từ mốc cho ăn. Chốt vào ~/.now-dashboard/pet.json
+src/pet.js             sổ xu của quản gia: 1 xu = $1 tiêu ước tính, cộng theo NGÀY nên
+                       làm mới trang không đẻ xu; bảng giá đồ trang trí; mốc nghỉ.
+                       Chốt vào ~/.now-dashboard/pet.json
 public/app.js          khung: định tuyến, phím tắt, ngăn kéo, giữ cuộn qua mỗi lượt vẽ; bỏ
                        qua lượt vẽ #view trùng HTML, hoãn lượt vẽ khi tab khuất
 public/lib/dom.js      template html/esc/raw; mount() là chỗ duy nhất ghi HTML, dời style
@@ -137,7 +137,7 @@ public/lib/surface.js  tên và ký hiệu của từng bề mặt làm việc
 public/lib/tabs.js     tab của màn Token: trạng thái sống ngoài DOM, nhớ qua localStorage
 public/lib/pixel.js    phép vẽ pixel lưới 4px + chấm bóng theo hướng nắng, dùng chung cho
                        quản gia và đồ vật (tách riêng để hai bên khỏi nhập vòng)
-public/lib/pet.js      hình đồ ăn / đồ trang trí + thanh đói. Mã món phải khớp bảng giá ở
+public/lib/pet.js      hình đồ trang trí + mặt đồng hồ tập trung. Mã món phải khớp bảng giá ở
                        src/pet.js — test/pet.test.js canh đúng chỗ khớp ấy
 public/styles.css      hệ thiết kế HUD (tokens, khung góc, thanh đo)
 public/views/          7 màn, mỗi màn một file — trừ views/tools.js là nửa Cursor +

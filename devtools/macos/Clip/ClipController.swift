@@ -171,7 +171,7 @@ final class ClipController: NSObject {
                 translatePanel.showResult(try await appleTranslator.translate(source))
             case .haiku:
                 guard let key = KeyStore.read() else {
-                    throw TranslateError(message: "Chưa có API key: tab Clip › Dịch bằng › Nhập API key")
+                    throw TranslateError(message: "Chưa có API key: Kho › Cài đặt › Claude Haiku › Nhập API key")
                 }
                 let reply = try await haikuClient.translate(source, apiKey: key)
                 translatePanel.showResult(reply.translation, terms: reply.terms)
@@ -218,7 +218,7 @@ final class ClipController: NSObject {
         guard KeyStore.save(key) else {
             return showAlert("Không lưu được vào Keychain", "Thử lại, hoặc kiểm tra Keychain Access.")
         }
-        forgetCopiedSecret(key)
+        forgetCopied(key)
     }
 
     @objc private func deleteAPIKey() {
@@ -226,8 +226,13 @@ final class ClipController: NSObject {
         if engine == .haiku { engine = .apple }
     }
 
-    /// The key was most likely copied from a browser, so it sits in the stack and on the clipboard: remove it from both.
-    private func forgetCopiedSecret(_ secret: String) {
+    /// The pasteboard was written outside the watcher (the vault): treat it as seen, record nothing.
+    func markPasteboardSeen() { watcher.resync() }
+
+    /// A secret (API key, vault value) was most likely copied from a browser, so it sits in the stack and on
+    /// the clipboard: remove it from both.
+    func forgetCopied(_ copied: String) {
+        let secret = copied.trimmingCharacters(in: .whitespacesAndNewlines)
         while let index = store.items.firstIndex(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines) == secret }) {
             store.remove(at: index)
         }

@@ -38,10 +38,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:13.5px/1.5 var(--sans);-webkit-font-smoothing:antialiased;
-  display:grid;grid-template-columns:56px 0px minmax(0,1fr);overflow:hidden}
-/* sidebar-collapse: content slides with the column edge. .ready comes after the first paint, so nothing slides at load. */
-body.ready{transition:grid-template-columns var(--dur-md) var(--ease-std)}
-body[data-grp=dev]{grid-template-columns:56px 148px minmax(0,1fr)}
+  display:grid;grid-template-columns:56px 160px minmax(0,1fr);overflow:hidden}
 button,select,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 [hidden]{display:none!important}
@@ -59,26 +56,37 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 .ng[hidden]{display:none}
 .ng+.ng{margin-top:6px;padding-top:9px;border-top:1px solid #FFFFFF24;width:40px}
 .ng-l{font:600 9.5px var(--sans);letter-spacing:.04em;color:var(--rail-ink);line-height:1}
-/* second column: the tools of the Dev group (AI and Máy have one page each, so they get no column) */
-.subnav{display:flex;flex-direction:column;gap:2px;min-width:0;padding:14px 8px;background:var(--surface);border-right:1px solid var(--line);min-height:0;overflow:hidden auto;white-space:nowrap;
-  visibility:hidden}
-.subnav > *{opacity:0}
-body.ready .subnav{transition:visibility 0s var(--dur-md)}
-body.ready .subnav > *{transition:opacity var(--dur-xs) var(--ease-out)}   /* labels fade before the column closes */
-body[data-grp=dev] .subnav{visibility:visible;transition:none}
-body[data-grp=dev] .subnav > *{opacity:1}
-body.ready[data-grp=dev] .subnav > *{transition:opacity var(--dur-sm) var(--ease-in) var(--dur-xs)}   /* and come back once it is open */
+/* second column: the pages of the group picked in the rail. Every group has one, so the column never opens or closes.
+   160px here = DevTools.subnavWidth (the NOW view is placed right of it). */
+.subnav{display:flex;flex-direction:column;gap:2px;min-width:0;padding:14px 8px;background:var(--surface);border-right:1px solid var(--line);min-height:0;overflow:hidden auto;white-space:nowrap}
 .subnav-h{font:600 10.5px var(--sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mute);padding:0 8px 8px}
 .subnav a{display:flex;align-items:center;gap:9px;height:34px;padding:0 10px;border-radius:8px;color:var(--ink);text-decoration:none;font:500 13px var(--sans)}
 .subnav a svg{width:16px;height:16px;flex:none;color:var(--mute)}
 .subnav a:hover{background:var(--chip)}
 .subnav a[aria-current=page]{background:var(--chip);color:var(--ink);font-weight:600}
 .subnav a[aria-current=page] svg{color:var(--ink)}
+/* A count on a column link sits on its icon's corner, like the rail badges: the label keeps its full width. */
+.subnav a{position:relative}
+.subnav a .cnt{position:absolute;left:21px;top:3px;display:flex}
+.subnav a .cnt .pv{padding:0 4px;font:700 10px/14px var(--mono);min-width:15px;height:15px;justify-content:center;box-sizing:border-box;border-width:0;box-shadow:0 0 0 2px var(--surface)}
+.subnav a .cnt .pv.review{background:var(--warn);color:var(--surface)}
+.subnav a .cnt .pv.live{background:var(--acc);color:var(--acc-ink)}
+.subnav-sep{font:600 10.5px var(--sans);color:var(--faint);padding:14px 10px 4px;display:flex;align-items:center;gap:4px}
+.subnav a.ext{height:30px;font-weight:450;color:var(--mute)}
+.subnav a.ext::after{content:"↗";margin-left:auto;color:var(--faint);font-size:12px}
 .nav a{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;color:var(--rail-ink);text-decoration:none;transition:background var(--dur-sm) var(--ease-std),color var(--dur-sm) var(--ease-std)}
 .nav a svg{width:18px;height:18px}
 .nav a:hover{background:var(--rail-hover);color:#fff}
 .nav a[aria-current=page]{background:var(--rail-on);color:#fff}
 .nav a:focus-visible{outline-color:#fff}
+/* Rail badge: how many things in that section need you. Red disc = something dangerous, orange square =
+   needs attention (two shapes, not only two colours); the name bubble spells out what they are. */
+.nav a .rb{position:absolute;top:2px;right:1px;min-width:16px;height:16px;padding:0 4px;display:grid;place-items:center;box-sizing:border-box;
+  font:700 10px/1 var(--sans);font-variant-numeric:tabular-nums;color:#fff;box-shadow:0 0 0 2px var(--rail);pointer-events:none;
+  animation:rbIn var(--dur-sm) var(--ease-in)}
+.nav a .rb.bad{background:#C9302C;border-radius:99px}
+.nav a .rb.warn{background:#E8A94A;color:#1C1F24;border-radius:4px}
+@keyframes rbIn{from{opacity:0;transform:scale(.6)}}
 /* name bubble on hover / focus */
 .nav a::after{content:attr(aria-label);position:absolute;left:calc(100% + 10px);top:50%;transform:translate(-4px,-50%);padding:4px 9px;border-radius:7px;
   background:#2A2E34;color:#fff;font:500 12px var(--sans);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity var(--dur-sm) var(--ease-in),transform var(--dur-sm) var(--ease-in);box-shadow:0 4px 14px #0000003d}
@@ -113,8 +121,8 @@ body.ready[data-grp=dev] .subnav > *{transition:opacity var(--dur-sm) var(--ease
 /* page */
 :root{--ok:#237040;--warn:#96590A;--bad:#C2362B;--ok-bg:#2E8A4F17;--warn-bg:#B7700B1C;--bad-bg:#C2362B17;--info:var(--mute)}
 @media (prefers-color-scheme:dark){:root{--ok:#5CC487;--warn:#E8A94A;--bad:#FF7A6E;--ok-bg:#5CC4871C;--warn-bg:#E8A94A21;--bad-bg:#FF7A6E1F}}
-#sys{padding:18px 22px 40px}
-body[data-tab=sys] #sys{display:block}
+#sys,#ports,#clipset{padding:18px 22px 40px}
+body[data-tab=sys] #sys,body[data-tab=ports] #ports,body[data-tab=clipset] #clipset{display:block}
 /* ---------- Clip (clipboard stack, history from the app, RAM only) ----------
    Two panes that fit the 600 px panel: a compact list (only it scrolls) and the chosen clip in full. */
 body[data-tab=clip] #clip{display:flex}
@@ -160,6 +168,62 @@ body[data-tab=clip] #clip{display:flex}
 .clip-foot .grp{display:flex;align-items:center;gap:6px}
 .clip-foot .sep{width:1px;height:16px;background:var(--line)}
 .clip-foot .help{flex-basis:100%;margin:0}
+/* ---------- Két (vault): names from the keychain, values never reach the page ---------- */
+body[data-tab=vault] #vault{display:flex}
+#vault{height:100%;flex-direction:column;gap:10px;padding:16px 20px 14px;box-sizing:border-box}
+#vaultN{font:600 11.5px var(--mono);color:var(--mute);padding:1px 7px;border-radius:99px;background:var(--rule)}
+#vaultN:empty{display:none}
+/* One hue per kind of secret. None of them is red, orange, green or the teal accent: those already mean
+   danger, attention, done and "clickable" here. The label always sits next to the colour (not-color-alone). */
+:root{--k-api:#3352D6;--k-token:#7A3FC4;--k-pass:#B0286E;--k-conn:#0A6E9E;--k-pkey:#6E6500;--k-other:var(--mute)}
+@media (prefers-color-scheme:dark){:root{--k-api:#8EA2FF;--k-token:#C09BFF;--k-pass:#F383BD;--k-conn:#62BCE8;--k-pkey:#D3C45A}}
+[data-k=api-key]{--kc:var(--k-api)}[data-k=token]{--kc:var(--k-token)}[data-k=password]{--kc:var(--k-pass)}
+[data-k=connection]{--kc:var(--k-conn)}[data-k=private-key]{--kc:var(--k-pkey)}[data-k=other]{--kc:var(--k-other)}
+.vault-kd{display:inline-flex;align-items:center;gap:4px;padding:1px 7px 1px 5px;border-radius:99px;font:600 11px/1.5 var(--sans);white-space:nowrap;
+  color:var(--kc);background:color-mix(in srgb,var(--kc) 13%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--kc) 22%,transparent)}
+.vault-kd .i{width:12px;height:12px;color:currentColor}
+/* Row 1: search alone. Row 2: sort and "+ Thêm bộ lọc" (a list of kinds with colour and count). Row 3, only while
+   filtering: the kinds that are on, as removable chips. An item shows when it has any of them (OR, as is usual). */
+.vault-bar{display:flex;align-items:center;gap:8px;min-height:28px}
+.vault-bar .dd-btn{height:28px;font-size:12.5px}
+.vault-bar .dd-btn .lead{width:13px;height:13px;margin:0;color:var(--mute)}
+.vault-bar[hidden]{display:none}
+.vault-sep{width:1px;height:18px;background:var(--line);flex:none}
+.vault-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:-2px}   /* own row, only while filtering */
+#vaultChips > *{flex:none;white-space:nowrap}   /* id beats the chips' all:unset */
+.vault-chips .vault-kd{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:2px 9px 2px 7px;border-radius:99px;cursor:pointer;
+  font:600 12px var(--sans);color:var(--kc);background:color-mix(in srgb,var(--kc) 11%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--kc) 28%,transparent);
+  transition:background var(--dur-sm,.12s) ease,color var(--dur-sm,.12s) ease}
+.vault-chips .vault-kd:hover{background:color-mix(in srgb,var(--kc) 20%,transparent)}
+.vault-chips .vault-kd:active{transform:scale(.97)}
+.vault-chips .vault-kd:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.vault-chips .x{font-size:13px;line-height:1;opacity:.75}
+.vault-chips:empty{display:none}
+.vault-chips .all{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;min-height:24px;padding:1px 10px;border-radius:99px;cursor:pointer;
+  font:600 11.5px var(--sans);color:var(--ink);background:var(--rule);box-shadow:inset 0 0 0 1px var(--line)}
+.vault-chips .all:hover{background:var(--hover)}
+.vault-chips .all:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.vault-bar #vaultAddFilter.on{border-color:var(--ink)}
+.vault-menu li .vault-kd .i{visibility:visible}
+.vault-menu li .n{margin-left:auto;padding-left:16px;font:600 11px var(--mono);color:var(--mute)}
+.vault-chips .clear{all:unset;cursor:pointer;font-size:12px;color:var(--mute);text-decoration:underline;padding:4px 6px;border-radius:6px}
+.vault-chips .clear:focus-visible{outline:2px solid var(--acc)}
+.vault-menu li{gap:8px}
+.vault-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;list-style:none;margin:0;padding:4px;border-radius:11px;background:var(--surface);border:1px solid var(--line)}
+.vault-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 6px 7px 10px;border-radius:7px}
+.vault-row:hover,.vault-row:focus-within{background:var(--hover)}
+.vault-row .tx{min-width:0;display:flex;flex-direction:column;gap:2px}
+.vault-row .l1{display:flex;align-items:center;gap:6px;min-width:0}
+.vault-row .nm{font:600 12.5px/1.4 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.vault-row .kds{display:flex;gap:4px;flex:none}
+.vault-row .sub{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vault-row .act{display:flex;align-items:center;gap:4px}
+.btn.icon-only{padding:1px 5px;min-width:24px;min-height:24px;justify-content:center}
+.vault-empty{padding:28px 12px;text-align:center;color:var(--mute);font-size:12.5px}
+.vault-empty .btn{margin-top:10px}
+.vault-help{margin:0;font-size:11.5px}
+#clipset .clip-foot{flex-direction:column;align-items:flex-start;gap:14px;padding:16px 18px}
+#clipset .clip-foot .sep{display:none}
 .sys-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;color:var(--mute);font-size:12.5px}
 .sys-head h1{margin:0;font-size:18px;font-weight:650;letter-spacing:-.015em;color:var(--ink);display:flex;align-items:center;gap:8px}
 .sys-head h1 .i{width:17px;height:17px;color:var(--mute)}
@@ -357,12 +421,12 @@ kbd{font:12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;b
 
 .view{display:none;animation:viewIn var(--dur-md) var(--ease-in)}   /* page-crossfade: pages are peers, so fade only, no slide */
 @keyframes viewIn{from{opacity:0}}
-body[data-tab=ts] #ts,body[data-tab=enc] #enc,body[data-tab=gen] #gen{display:block}
+body[data-tab=ts] #ts,body[data-tab=enc] #enc,body[data-tab=chain] #chain,body[data-tab=gen] #gen{display:block}
 body[data-tab=json] #json{display:flex}
 /* NOW tab: the app lays its own web view (now/public/popover.html, served by now/server.js) over this area.
    An iframe cannot show it: WebKit leaves an http frame inside this file:// page blank. The page here only
    carries the states shown before that view is up: loading, and server down. */
-body[data-tab=now] #now{display:block;height:100%}
+body[data-tab=now] #now,body[data-tab=nowsess] #now{display:block;height:100%}
 .now-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:var(--mute)}
 .now-state p{margin:0;max-width:44ch}
 .now-acts{display:flex;gap:8px}
@@ -380,6 +444,19 @@ body[data-tab=now] #now{display:block;height:100%}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 20px 24px;align-items:start}
 .cards > .tool{display:none}
 .cards > .tool.on{display:block}
+.cards > .tool.wide{grid-column:1/-1}
+.ts-two{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.25fr);gap:14px;align-items:start}
+.ts-side{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ts-side .lab{margin:0}
+.ts-side .help{margin:0}
+.ts-arrow{align-self:center;display:grid;place-items:center;width:28px;height:28px;border-radius:99px;background:var(--hover);color:var(--mute);margin-top:12px}
+.ts-zone{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute)}
+.ts-acts{margin-top:12px;align-items:center}
+.ts-tip{margin:0}
+@container (max-width:560px){.ts-two{grid-template-columns:1fr}.ts-arrow{transform:rotate(90deg);margin:0;justify-self:start}}
+/* A result row in a narrow card: label above the value, never one character per line. */
+.tool{container-type:inline-size}
+@container (max-width:440px){.row{grid-template-columns:1fr;gap:2px}.row .hint{display:none}.tool .zrow .cpv{grid-column:1}}
 .cards > .tool.solo{grid-column:1 / -1}
 .tool{position:relative;background:var(--surface);border-radius:12px;box-shadow:var(--shadow);padding:14px 16px 16px;min-width:0}
 h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;display:flex;align-items:center;gap:9px}
@@ -406,6 +483,33 @@ h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;displ
 .hero-sub{position:relative;display:flex;gap:14px;align-items:center;flex-wrap:wrap;color:var(--mute);font-size:12.5px}
 .hero-sub span{font-family:var(--mono);font-size:12.5px}
 .ts-sub{padding:12px 20px 0}
+
+
+/* ---------- page header (one per page, same shape as the Timestamp hero) ----------
+   One big number in the page's own colour, 1–2 small ones under it, a grey pattern of its own on the right.
+   Fixed height: the NOW view (native, DevTools.swift heroHeight) starts right below it. */
+:root{--hero-h:120px}
+.hero.pg{height:var(--hero-h);box-sizing:border-box;flex:none;padding:16px 20px 14px}
+.hero.pg .ill{width:320px}
+.hero.pg h1 b{transition:none}
+.hero-top{position:absolute;right:16px;top:12px;z-index:2;display:flex;gap:6px;align-items:center}
+.hero-big{position:relative;display:block;margin:4px 0 6px;max-width:calc(100% - 300px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font:650 40px/1.1 var(--mono);letter-spacing:-.035em;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--pg,var(--ink)) 85%,var(--ink))}
+.hero-big small{font:500 14px var(--sans);letter-spacing:0;color:var(--mute);margin-left:6px}
+.hero-big.word{font-family:var(--sans);font-size:32px;letter-spacing:-.02em}
+.hero-big.empty{font:500 22px/44px var(--sans);letter-spacing:0;color:var(--faint)}
+.hero-big.warn{color:var(--warn)}.hero-big.bad,.hero-big.err{color:var(--bad)}
+.hero.pg .hero-sub{gap:16px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap}
+.hero.pg .hero-sub span{font-family:var(--sans)}
+.hero.pg .hs b{font:500 12.5px var(--sans);color:var(--ink)}.hero.pg .hs b.n{font-family:var(--mono)}
+.hero.pg .hs.warn b{color:var(--warn);font-weight:650}.hero.pg .hs.bad b{color:var(--bad);font-weight:650}
+.hero.pg .hc{color:var(--faint);overflow:hidden;text-overflow:ellipsis}
+#h-json{--pg:#2F6FD0}#h-enc{--pg:#5B57D6}#h-chain{--pg:#0E8FA8}#h-gen{--pg:#C0479B}#h-now{--pg:#7A4FD0}
+#h-sys{--pg:#2E9A5E}#h-ports{--pg:#13897A}#h-clip{--pg:#2B7FA8}#h-vault{--pg:#5E6E9A}#h-clipset{--pg:#6F7F2E}
+@media (prefers-color-scheme:dark){.hero-big{color:color-mix(in srgb,var(--pg,var(--ink)) 70%,#fff)}}
+#sys>.hero.pg,#ports>.hero.pg,#clipset>.hero.pg{margin:-18px -22px 16px}
+#clip>.hero.pg,#vault>.hero.pg{margin:-16px -20px 2px}
+#json>.hero.pg{margin:0 -20px}
 
 /* ---------- tool internals ---------- */
 .line{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
@@ -437,9 +541,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .zrow .cpv{all:unset;box-sizing:border-box;grid-column:2 / 4;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;cursor:pointer;border-radius:6px;padding:2px 4px;margin:-2px -4px}
 .zrow .cpv:focus-visible{outline:2px solid var(--acc)}
 .cards > .tool:not(.solo) .row{grid-template-columns:104px minmax(0,1fr) auto;gap:10px}
-.ports{margin-top:14px}
-.ports .card-h{font-size:13px;flex-wrap:wrap}
-.ports .card-h .btn{margin-left:auto}
+#ports .sys-head .btn{margin-left:auto}
 .ports-sum{display:flex;gap:6px;flex-wrap:wrap}
 .pv{display:inline-flex;align-items:center;gap:5px;font:600 11.5px var(--sans);padding:1px 8px 1px 6px;border-radius:99px;white-space:nowrap;border:1px solid transparent}
 .pv b{font:700 11px var(--mono);width:12px;text-align:center}
@@ -459,13 +561,47 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .pr-main .sub{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pr .act{min-width:62px;text-align:right}
 .pr .act .btn.confirm{color:var(--warn);border-color:var(--warn)}
-.pr-d{padding:2px 14px 12px 88px;font-size:12.5px}
-.pr-d dl{display:grid;grid-template-columns:118px minmax(0,1fr);gap:5px 12px;margin:0}
-.pr-d dt{color:var(--mute)}
-.pr-d dd{margin:0;min-width:0;overflow-wrap:anywhere}
-.pr-d ul{margin:0;padding-left:16px}
-.pr-d code{font:12px var(--mono);background:var(--field);padding:1px 5px;border-radius:4px}
-.pr-d .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.pr-d{padding:4px 14px 14px 88px;font-size:12.5px;display:grid;gap:12px;container-type:inline-size}
+/* 1. The verdict: what to do and why, the one block colored by level. */
+.pd-verdict{border-left:3px solid var(--line);background:var(--field);border-radius:0 8px 8px 0;padding:9px 12px 10px}
+.lv-keep .pd-verdict{border-left-color:var(--ok)}
+.lv-review .pd-verdict{border-left-color:var(--warn)}
+.lv-close .pd-verdict{border-left-color:var(--warn);background:var(--warn-bg)}
+.pd-vh{display:flex;align-items:center;gap:7px;font-weight:700;font-size:13.5px;color:var(--ink)}
+.lv-keep .pd-vh{color:var(--ok)}
+.lv-review .pd-vh,.lv-close .pd-vh{color:var(--warn)}
+.pd-vh b{font:700 11px var(--mono);min-width:18px;height:18px;padding:0 3px;border-radius:99px;display:grid;place-items:center;background:currentColor;box-sizing:border-box}
+.pd-vh b span{color:var(--surface)}
+.pd-why{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;color:var(--mute)}
+.pd-why li{position:relative;padding-left:14px}
+.pd-why li::before{content:"";position:absolute;left:3px;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--faint)}
+.pd-why li.flag{color:var(--ink)}
+.pd-why b,.pd-if b,.pd-facts dd b{font-weight:700;color:var(--ink)}
+.pd-why li.flag b{color:var(--warn)}
+.pd-why li.flag::before{background:var(--warn)}
+.pd-if{margin:9px 0 0;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);color:var(--ink)}
+.pd-if span{display:block;font-size:11.5px;font-weight:700;color:var(--ink);margin-bottom:1px}
+/* 2. Facts, quieter: two small groups. */
+.pd-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pd-facts section{background:var(--field);border:1px solid var(--rule);border-radius:8px;padding:9px 11px 10px}
+.pd-facts h4{display:flex;align-items:center;gap:6px;margin:0 0 7px;font:650 12px var(--sans);color:var(--ink)}
+.pd-facts h4 .i{width:13px;height:13px;color:var(--acc)}
+.pd-facts dl{display:grid;grid-template-columns:96px minmax(0,1fr);gap:5px 10px;margin:0;font-size:12px;align-items:baseline}
+.pd-facts dt{color:var(--mute);white-space:nowrap}
+.pd-facts dd{margin:0;min-width:0;overflow-wrap:anywhere;color:var(--ink);font-weight:500}
+.pd-facts dd .soft{color:var(--mute);font-weight:400}
+.pd-facts dd.num{font:500 12px var(--mono)}
+.tg{display:inline-flex;align-items:center;padding:0 7px;border-radius:99px;font:600 11.5px/1.6 var(--sans);white-space:nowrap}
+.tg.ok{color:var(--ok);background:var(--ok-bg)}
+.tg.warn{color:var(--warn);background:var(--warn-bg)}
+.tg.acc{color:var(--acc);background:var(--acc-soft)}
+.tg.mute{color:var(--mute);background:var(--hover);font-weight:500}
+.tg.mono{font:600 11px/1.7 var(--mono)}
+@container (max-width:520px){.pd-facts{grid-template-columns:1fr}}
+/* 3. The command, as code. */
+.pd-k{display:block;font-size:12px;font-weight:650;color:var(--ink);margin-bottom:5px}
+.pd-cmd code{display:block;font:11.5px/1.5 var(--mono);background:var(--field);border:1px solid var(--rule);border-left:3px solid var(--acc);padding:6px 9px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.pr-d .acts{display:flex;gap:6px;flex-wrap:wrap}
 .ports .none{margin:0 0 8px;color:var(--mute);font-size:13px}
 #portsAll{margin-top:8px}
 @media (prefers-reduced-motion:reduce){.pr-main .nm .chev{transition:none}}
@@ -586,7 +722,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 @media (max-width:600px){
   body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
   .rail{flex-direction:row;padding:6px 10px;gap:4px;overflow-x:auto}
-  .logo{margin:0 6px 0 0}.nav,.ng{flex-direction:row}.ng-l{display:none}.ng+.ng{margin:0;padding:0 0 0 4px;border-top:0;border-left:1px solid #FFFFFF24;width:auto}body[data-grp=dev] .subnav{display:none}.rail .sp,.mini{display:none}
+  .logo{margin:0 6px 0 0}.nav,.ng{flex-direction:row}.ng-l{display:none}.ng+.ng{margin:0;padding:0 0 0 4px;border-top:0;border-left:1px solid #FFFFFF24;width:auto}.subnav{display:none}.rail .sp,.mini{display:none}
   .nav a::after{display:none}
   .cards{grid-template-columns:1fr;padding:12px 12px 20px}.ring{display:none}
   #json{padding:0 12px 12px}
@@ -636,13 +772,32 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <symbol id="i-unlock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.8-1"/></symbol>
   <symbol id="i-pulse" viewBox="0 0 16 16"><path d="M1.5 8.5h3l2-5 3 9 2-4h3"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v2.5H11"/></symbol>
-  <symbol id="i-tron" viewBox="0 0 16 16"><path d="M2 2.5 14 5 8 14.25 2 2.5ZM2 2.5l6.5 5L14 5M8.5 7.5 8 14.25"/></symbol>
+  <symbol id="i-chain" viewBox="0 0 16 16"><path d="M8 1.75 13.5 4.9v6.2L8 14.25 2.5 11.1V4.9L8 1.75Z"/><path d="M2.5 4.9 8 8l5.5-3.1M8 8v6.25"/></symbol>
+<symbol id="i-tron" viewBox="0 0 16 16"><path d="M2 2.5 14 5 8 14.25 2 2.5ZM2 2.5l6.5 5L14 5M8.5 7.5 8 14.25"/></symbol>
   <symbol id="i-regex" viewBox="0 0 16 16"><path d="M10.5 2v6M8 3.5l5 3M8 6.5l5-3"/><rect x="2.5" y="10" width="3.5" height="3.5" rx=".75"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.75 4.25h10.5M6.25 4.25V2.75h3.5v1.5M4 4.25l.6 8.6c.05.7.6 1.15 1.25 1.15h4.3c.65 0 1.2-.45 1.25-1.15l.6-8.6M6.75 7v4.25M9.25 7v4.25"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 16 16"><path d="M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.75 13.25 5.5 5.75 13H3v-2.75l7.5-7.5Z"/></symbol>
   <symbol id="i-clip" viewBox="0 0 16 16"><rect x="3" y="2.75" width="10" height="11.5" rx="1.75"/><path d="M6 2.75V2.5c0-.55.45-1 1-1h2c.55 0 1 .45 1 1v.25M5.75 7h4.5M5.75 9.75h3"/></symbol>
   <symbol id="i-term" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M4.5 6.25l2 1.75-2 1.75M8.25 10h3.25"/></symbol>
   <symbol id="i-apps" viewBox="0 0 16 16"><rect x="2.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="2.25" y="9.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="9.25" width="4.5" height="4.5" rx="1"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2.5 4.5h6M12 4.5h1.5M2.5 11.5h1.5M7.5 11.5h6"/><circle cx="10.25" cy="4.5" r="1.75"/><circle cx="5.75" cy="11.5" r="1.75"/></symbol>
   <symbol id="i-chip" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.75v2.25M9.5 1.75v2.25M6.5 12v2.25M9.5 12v2.25M1.75 6.5H4M1.75 9.5H4M12 6.5h2.25M12 9.5h2.25"/></symbol>
 </svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <pattern id="pat-json" width="44" height="30" patternUnits="userSpaceOnUse"><text x="4" y="20" font-family="ui-monospace,Menlo" font-size="15" fill="var(--grid)">{ }</text></pattern>
+  <pattern id="pat-enc" width="40" height="16" patternUnits="userSpaceOnUse"><text x="2" y="12" font-family="ui-monospace,Menlo" font-size="10" fill="var(--grid)">1011 0</text></pattern>
+  <pattern id="pat-chain" width="52" height="28" patternUnits="userSpaceOnUse"><g fill="none" stroke="var(--grid)" stroke-width="1.1"><rect x="3" y="8" width="16" height="12" rx="3"/><rect x="29" y="8" width="16" height="12" rx="3"/><path d="M19 14h10"/></g></pattern>
+  <pattern id="pat-gen" width="40" height="34" patternUnits="userSpaceOnUse"><path d="M12 6l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="none" stroke="var(--grid)" stroke-width="1.1"/><circle cx="31" cy="26" r="1.6" fill="var(--grid)"/></pattern>
+  <pattern id="pat-now" width="96" height="22" patternUnits="userSpaceOnUse"><path d="M0 11h30l5-7 6 14 5-10 4 3h46" fill="none" stroke="var(--grid)" stroke-width="1.1" stroke-linejoin="round"/></pattern>
+  <pattern id="pat-sess" width="36" height="26" patternUnits="userSpaceOnUse"><path d="M6 8l5 5-5 5M15 18h9" fill="none" stroke="var(--grid)" stroke-width="1.1" stroke-linecap="round"/></pattern>
+  <pattern id="pat-sys" width="60" height="44" patternUnits="userSpaceOnUse"><g fill="none" stroke="var(--grid)" stroke-width="1.1"><path d="M0 10h18l8 8h20M30 44V30l8-8h22M6 44V30"/><circle cx="46" cy="18" r="2"/></g><circle cx="6" cy="30" r="2" fill="var(--grid)"/></pattern>
+  <pattern id="pat-ports" width="56" height="40" patternUnits="userSpaceOnUse"><g fill="none" stroke="var(--grid)" stroke-width="1.1"><circle cx="10" cy="10" r="3"/><circle cx="42" cy="16" r="3"/><circle cx="22" cy="34" r="3"/><path d="M13 11l26 4M40 19L25 32M11 13l9 18"/></g></pattern>
+  <pattern id="pat-clip" width="72" height="56" patternUnits="userSpaceOnUse"><g fill="none" stroke="var(--grid)" stroke-width="1.1"><rect x="8" y="9" width="34" height="24" rx="4"/><rect x="12" y="5" width="34" height="24" rx="4" fill="var(--surface)"/><path d="M18 13h18M18 18h12" stroke-linecap="round"/></g></pattern>
+  <pattern id="pat-vault" width="40" height="40" patternUnits="userSpaceOnUse"><g fill="none" stroke="var(--grid)" stroke-width="1.1"><circle cx="20" cy="16" r="6"/><path d="M20 22v8" stroke-linecap="round"/></g></pattern>
+  <pattern id="pat-clipset" width="48" height="30" patternUnits="userSpaceOnUse"><g fill="none" stroke="var(--grid)" stroke-width="1.1"><path d="M4 9h14M28 9h16M4 21h4M18 21h26" stroke-linecap="round"/><circle cx="23" cy="9" r="3"/><circle cx="13" cy="21" r="3"/></g></pattern>
+</defs></svg>
 <nav class="rail" aria-label="Công cụ">
   <span class="logo" aria-hidden="true">{ }</span>
   <div class="nav">
@@ -652,8 +807,8 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <a href="#now" data-grp="ai" id="navNow" aria-label="AI: dự án và phiên Claude"><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg></a></div>
     <div class="ng" id="ngSys" hidden><span class="ng-l" aria-hidden="true">Máy</span>
       <a href="#system" data-grp="sys" id="navSys" aria-label="Máy: hệ thống"><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg></a></div>
-    <div class="ng" id="ngClip" hidden><span class="ng-l" aria-hidden="true">Clip</span>
-      <a href="#clip" data-grp="clip" aria-label="Clipboard: các mục đã chép"><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg></a></div>
+    <div class="ng" id="ngClip" hidden><span class="ng-l" aria-hidden="true">Kho</span>
+      <a href="#clip" data-grp="clip" aria-label="Kho: lịch sử chép và Két"><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg></a></div>
   </div>
   <span class="sp"></span>
   <button class="mini" id="mini" hidden aria-label="Mở tab Hệ thống">
@@ -663,11 +818,19 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   </button>
 </nav>
 <nav class="subnav" id="subnav" aria-label="Công cụ lập trình">
-  <span class="subnav-h">Lập trình</span>
-  <a href="#timestamp" data-tab="ts"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Thời gian</a>
-  <a href="#json" data-tab="json"><svg class="i" aria-hidden="true"><use href="#i-json"/></svg>JSON</a>
-  <a href="#encode" data-tab="enc"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Mã hoá</a>
-  <a href="#generate" data-tab="gen"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Tạo mã</a>
+  <span class="subnav-h" id="subnavH">Lập trình</span>
+  <a href="#timestamp" data-tab="ts" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Thời gian</a>
+  <a href="#json" data-tab="json" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-json"/></svg>JSON</a>
+  <a href="#encode" data-tab="enc" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Mã hoá</a>
+  <a href="#chain" data-tab="chain" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-chain"/></svg>Blockchain</a>
+  <a href="#generate" data-tab="gen" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Tạo mã</a>
+  <a href="#now" data-tab="now" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg>Tổng quan</a>
+  <a href="#sessions" data-tab="nowsess" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Phiên<span class="cnt" id="sessNav"></span></a>
+  <a href="#system" data-tab="sys" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg>Hệ thống</a>
+  <a href="#ports" data-tab="ports" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Cổng đang mở<span class="cnt" id="portsNav"></span></a>
+  <a href="#clip" data-tab="clip" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>Lịch sử</a>
+  <a href="#vault" data-tab="vault" data-g="clip" id="navVault" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Két</a>
+  <a href="#clip-settings" data-tab="clipset" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>Cài đặt</a>
 </nav>
 <div class="content" id="content">
 
@@ -691,40 +854,36 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <div class="phead ts-sub"><div class="subtabs" role="tablist" aria-label="Công cụ thời gian"></div></div>
   <div class="cards">
 
-  <section class="tool" data-group="convert" data-glabel="Chuyển đổi" data-gicon="i-swap">
-    <h2><span class="chip"><svg class="i"><use href="#i-clock"/></svg></span>Timestamp sang ngày</h2>
-    <label class="lab" for="tIn">Timestamp hoặc ObjectId</label>
-    <form class="line" id="tForm" autocomplete="off">
-      <input class="inp wide" id="tIn" placeholder="VD: 1731200000" spellcheck="false" aria-label="Timestamp">
-      <button class="btn pri">Đổi</button>
-      <button type="button" class="btn" id="tNow"><svg class="i"><use href="#i-now"/></svg>Bây giờ</button>
-      <button type="button" class="btn" id="tClear"><svg class="i"><use href="#i-x"/></svg>Xoá</button>
-    </form>
-    <p class="help">Tự nhận giây, mili-giây, micro-giây, nano-giây theo độ dài. ObjectId 24 ký tự cho ra thời điểm tạo.</p>
+  <section class="tool wide" data-group="convert" data-glabel="Chuyển đổi" data-gicon="i-swap">
+    <h2><span class="chip"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></span>Timestamp và ngày giờ</h2>
+    <div class="ts-two">
+      <form class="ts-side" id="tForm" autocomplete="off">
+        <label class="lab" for="tIn">Timestamp</label>
+        <input class="inp" id="tIn" placeholder="VD: 1731200000" spellcheck="false">
+        <p class="help">Giây, mili-giây, micro-giây, nano-giây tự nhận theo độ dài. Dán Mongo ObjectId hay ngày dạng chữ cũng được.</p>
+        <button hidden>Đổi</button>
+      </form>
+      <span class="ts-arrow" aria-hidden="true"><svg class="i"><use href="#i-swap"/></svg></span>
+      <form class="ts-side" id="dForm" autocomplete="off">
+        <span class="lab" id="dLab">Ngày giờ</span>
+        <div class="dt" role="group" aria-labelledby="dLab">
+          <label class="f y">Năm<input id="dY" inputmode="numeric"></label><span class="sep">-</span>
+          <label class="f">Tháng<input id="dMo" inputmode="numeric"></label><span class="sep">-</span>
+          <label class="f">Ngày<input id="dD" inputmode="numeric"></label>
+          <label class="f gap">Giờ<input id="dH" inputmode="numeric"></label><span class="sep">:</span>
+          <label class="f">Phút<input id="dMi" inputmode="numeric"></label><span class="sep">:</span>
+          <label class="f">Giây<input id="dS" inputmode="numeric"></label>
+        </div>
+        <div class="ts-zone"><span>theo</span><select class="sel" id="dZone" aria-label="Các ô ngày giờ tính theo múi giờ"><option value="local">Giờ địa phương</option><option value="utc">UTC</option></select></div>
+        <button hidden>Đổi</button>
+      </form>
+    </div>
+    <div class="line ts-acts">
+      <button type="button" class="btn" id="tNow"><svg class="i" aria-hidden="true"><use href="#i-now"/></svg>Bây giờ</button>
+      <button type="button" class="btn" id="tClear"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Xoá</button>
+      <span class="help ts-tip">Gõ ở bên nào, bên kia tự đổi theo.</span>
+    </div>
     <div class="result" id="tOut"></div>
-  </section>
-
-  <section class="tool" data-group="convert">
-    <h2><span class="chip"><svg class="i"><use href="#i-cal"/></svg></span>Ngày sang timestamp</h2>
-    <form class="line" id="dForm" autocomplete="off">
-      <div class="dt">
-        <label class="f y">Năm<input id="dY" inputmode="numeric"></label><span class="sep">-</span>
-        <label class="f">Tháng<input id="dMo" inputmode="numeric"></label><span class="sep">-</span>
-        <label class="f">Ngày<input id="dD" inputmode="numeric"></label>
-        <label class="f gap">Giờ<input id="dH" inputmode="numeric"></label><span class="sep">:</span>
-        <label class="f">Phút<input id="dMi" inputmode="numeric"></label><span class="sep">:</span>
-        <label class="f">Giây<input id="dS" inputmode="numeric"></label>
-      </div>
-      <select class="sel" id="dZone" aria-label="Múi giờ"><option value="local">Giờ địa phương</option><option value="utc">UTC</option></select>
-      <button class="btn pri">Đổi</button>
-      <button type="button" class="btn" id="dNow"><svg class="i"><use href="#i-now"/></svg>Bây giờ</button>
-    </form>
-    <label class="or" for="dText" style="display:block">Hoặc gõ ngày theo định dạng thường gặp</label>
-    <form class="line" id="dtForm" autocomplete="off">
-      <input class="inp wide" id="dText" placeholder="VD: 2026-11-10 17:00" spellcheck="false" aria-label="Ngày dạng chữ">
-      <button class="btn">Đổi</button>
-    </form>
-    <div class="result" id="dOut"></div>
   </section>
 
   <section class="tool" data-group="period" data-glabel="Đầu và cuối kỳ">
@@ -776,8 +935,8 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 
 <!-- ================= JSON ================= -->
 <main id="json" class="view" data-jt="text">
+  <section class="hero pg" id="h-json"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-json)"/></svg><div class="hero-top"></div><h1><b>JSON</b> · <span data-hl>Khoá</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div class="phead">
-    <h1><svg class="i"><use href="#i-json"/></svg>JSON</h1>
     <div class="jtabs" role="tablist" aria-label="Chế độ xem">
       <button role="tab" data-jt="viewer"><svg class="i" aria-hidden="true"><use href="#i-tree"/></svg>Dạng cây</button>
       <button role="tab" data-jt="text"><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>Văn bản</button>
@@ -786,7 +945,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   </div>
   <div class="jpanel">
     <div class="jtool tonly">
-      <button class="btn" id="jPaste"><svg class="i"><use href="#i-paste"/></svg>Dán</button>
+      
       <button class="btn" id="jCopy"><svg class="i"><use href="#i-copy"/></svg>Sao chép</button>
       <span class="div"></span>
       <button class="btn pri" id="jFormat"><svg class="i"><use href="#i-format"/></svg>Định dạng</button>
@@ -836,8 +995,8 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 <!-- ================= ENCODE / DECODE ================= -->
 <!-- Nothing typed on this page is saved: tokens and secrets stay in memory only. -->
 <main id="enc" class="view page">
+  <section class="hero pg" id="h-enc"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-enc)"/></svg><div class="hero-top"></div><h1><b>Mã hoá</b> · <span data-hl>Công cụ</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div class="phead">
-    <h1><svg class="i"><use href="#i-code"/></svg>Mã hoá</h1>
     <div class="subtabs" role="tablist" aria-label="Công cụ mã hoá"></div>
   </div>
   <div class="cards">
@@ -877,24 +1036,6 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div class="result" id="qsOut"></div>
   </section>
 
-  <section class="tool" data-group="tron" data-glabel="TRON" data-gicon="i-tron">
-    <h2><span class="chip"><svg class="i"><use href="#i-tron"/></svg></span>Địa chỉ TRON</h2>
-    <label class="lab" for="trAddr">Địa chỉ dạng base58, hex 41… hoặc 0x…</label>
-    <input class="inp" id="trAddr" style="width:100%" spellcheck="false" autocomplete="off" placeholder="VD: TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7">
-    <div class="result" id="trAddrOut"></div>
-  </section>
-
-  <section class="tool" data-group="tron">
-    <h2><span class="chip"><svg class="i"><use href="#i-swap"/></svg></span>Đổi SUN và TRX</h2>
-    <div class="line">
-      <div class="seg" id="trUnit" role="group" aria-label="Đơn vị của số nhập"><button data-v="trx">Nhập TRX</button><button data-v="sun">Nhập SUN</button></div>
-    </div>
-    <label class="lab" for="trAmt">Số lượng</label>
-    <input class="inp" id="trAmt" style="width:100%" spellcheck="false" autocomplete="off" inputmode="decimal">
-    <p class="help">1 TRX = 1.000.000 SUN. Dấu chấm là phần thập phân; dấu phẩy, dấu cách và gạch dưới được bỏ qua.</p>
-    <div class="result" id="trAmtOut"></div>
-  </section>
-
   <section class="tool" data-group="regex" data-glabel="Regex" data-gicon="i-regex">
     <h2><span class="chip"><svg class="i"><use href="#i-regex"/></svg></span>Thử biểu thức chính quy</h2>
     <label class="lab" for="rxPat">Biểu thức</label>
@@ -913,8 +1054,37 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   </div>
 </main>
 
+<!-- ================= BLOCKCHAIN ================= -->
+<main id="chain" class="view page">
+  <section class="hero pg" id="h-chain"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-chain)"/></svg><div class="hero-top"></div><h1><b>Blockchain</b> · <span data-hl>Công cụ</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <div class="phead">
+    <div class="subtabs" role="tablist" aria-label="Công cụ blockchain"></div>
+  </div>
+  <div class="cards">
+  <section class="tool" data-group="addr" data-glabel="Địa chỉ" data-gicon="i-id">
+    <h2><span class="chip"><svg class="i" aria-hidden="true"><use href="#i-id"/></svg></span>Kiểm tra và đổi dạng địa chỉ</h2>
+    <label class="lab" for="chAddr">Địa chỉ ví</label>
+    <input class="inp" id="chAddr" style="width:100%" spellcheck="false" autocomplete="off" placeholder="VD: TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7">
+    <p class="help">Tự nhận mạng và kiểm checksum: TRON (T…, 41…), EVM như Ethereum, BNB Chain, Polygon (0x…), Bitcoin (1…, 3…, bc1…), Solana. Không gửi gì lên mạng.</p>
+    <div class="result" id="chAddrOut"></div>
+  </section>
+  <section class="tool" data-group="unit" data-glabel="Đơn vị" data-gicon="i-swap">
+    <h2><span class="chip"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg></span>Đổi đơn vị tiền</h2>
+    <div class="line">
+      <div class="seg" id="chNet" role="group" aria-label="Mạng"><button type="button" data-v="tron">TRON</button><button type="button" data-v="evm">EVM</button><button type="button" data-v="btc">Bitcoin</button><button type="button" data-v="sol">Solana</button></div>
+    </div>
+    <label class="lab" for="chAmt">Số lượng, tính bằng</label>
+    <div class="line"><div class="seg" id="chUnit" role="group" aria-label="Đơn vị của số nhập"></div></div>
+    <input class="inp" id="chAmt" style="width:100%;margin-top:8px" spellcheck="false" autocomplete="off" inputmode="decimal" aria-label="Số lượng">
+    <p class="help" id="chNote"></p>
+    <div class="result" id="chAmtOut"></div>
+  </section>
+  </div>
+</main>
+
 <!-- ================= SYSTEM ================= -->
 <main id="now" class="view">
+  <section class="hero pg" id="h-now"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-now)"/></svg><div class="hero-top"></div><h1><b>Tổng quan</b> · <span data-hl>Quota 7 ngày</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div class="now-state" id="nowState" role="status">
     <p id="nowMsg">Đang mở NOW…</p>
     <div class="now-acts" id="nowActs" hidden>
@@ -925,10 +1095,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 </main>
 
 <main id="clip" class="view page">
-  <div class="clip-head"><h1><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>Clipboard</h1><span id="clipN" title="Số mục đang giữ / tối đa"></span>
-    <span class="sp"></span>
-    <button class="btn sm" id="clipPause" type="button"></button>
-    <button class="btn sm" id="clipClear" type="button"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Xoá hết</button></div>
+  <section class="hero pg" id="h-clip"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-clip)"/></svg><div class="hero-top"><button class="btn sm" id="clipPause" type="button"></button><button class="btn sm" id="clipClear" type="button"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Xoá hết</button></div><h1><b>Lịch sử</b> · <span data-hl>Đang giữ</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div id="clipWarn"></div>
   <div class="clip-body">
     <div class="clip-side">
@@ -937,7 +1104,22 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     </div>
     <section class="clip-pv" id="clipPv" aria-label="Nội dung mục đang chọn"></section>
   </div>
-  <section class="clip-foot" aria-label="Cài đặt clipboard">
+</main>
+<main id="vault" class="view page">
+  <section class="hero pg" id="h-vault"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-vault)"/></svg><div class="hero-top"><button class="btn sm pri" id="vaultAdd" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Thêm…</button></div><h1><b>Két</b> · <span data-hl>Đang cất</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <input class="inp clip-q" id="vaultQ" type="search" placeholder="GITHUB_TOKEN" aria-label="Tìm trong Két theo tên, loại hoặc ghi chú" autocomplete="off" spellcheck="false">
+  <div class="vault-bar" role="group" aria-label="Sắp xếp và lọc theo loại">
+    <span class="dd"><button class="dd-btn" id="vaultSortBtn" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="vaultMenu"><svg class="i lead" aria-hidden="true"><use href="#i-sort"/></svg><span></span><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg></button></span>
+    <span class="vault-sep" aria-hidden="true"></span>
+    <span class="dd"><button class="dd-btn" id="vaultAddFilter" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="vaultMenu"><svg class="i lead" aria-hidden="true"><use href="#i-plus"/></svg><span>Thêm bộ lọc</span></button></span>
+  </div>
+  <div class="vault-chips" id="vaultChips" role="group" aria-label="Bộ lọc đang bật"></div>
+  <ul class="vault-list" id="vaultList" aria-label="Các mục trong Két"></ul>
+  <p class="help vault-help">Giá trị nằm trong Keychain, không hiện ở đây. Mỗi lần dùng, sửa hay xoá đều hỏi Touch ID hoặc mật khẩu máy; chép xong clipboard tự xoá sau 45 giây.</p>
+</main>
+<main id="clipset" class="view page">
+  <section class="hero pg" id="h-clipset"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-clipset)"/></svg><div class="hero-top"></div><h1><b>Cài đặt kho</b> · <span data-hl>Dịch bằng</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <section class="clip-foot card" aria-label="Cài đặt kho">
     <label class="chk"><input type="checkbox" id="clipAuto">Tự dán khi chọn</label>
     <label class="chk"><input type="checkbox" id="clipLock">Xoá khi khoá máy</label>
     <span class="sep" aria-hidden="true"></span>
@@ -948,7 +1130,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   </section>
 </main>
 <main id="sys" class="view page">
-  <div class="sys-head"><h1><svg class="i"><use href="#i-gauge"/></svg>Hệ thống</h1><span id="sysHost"></span><button class="pill" id="sysAll" hidden></button></div>
+  <section class="hero pg" id="h-sys"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-sys)"/></svg><div class="hero-top"><button class="pill" id="sysAll" hidden></button></div><h1><b>Hệ thống</b> · <span data-hl>CPU</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span><span class="hc" id="sysHost"></span></div></section>
   <section class="xray" aria-label="Máy Mac của bạn, vẽ từ số đo trực tiếp">
     <svg id="xr" viewBox="0 0 760 412" role="img" aria-label="CPU, bộ nhớ, ổ cứng và Wi-Fi của máy"></svg>
     <div class="xray-legend"><span><span class="dot ok"></span>Bình thường</span><span><span class="dot warn"></span>Cần chú ý</span><span><span class="dot bad"></span>Nguy hiểm</span><em>Bấm vào chip, RAM, SSD, pin hoặc sóng Wi-Fi để xem chi tiết</em></div>
@@ -995,19 +1177,21 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <div class="tiles" data-tiles></div>
     </section>
   </div>
-  <section class="card ports" id="ports" aria-label="Cổng đang mở" hidden>
-    <div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Cổng đang mở<span class="ports-sum" id="portsN"></span>
-      <button type="button" class="btn sm" id="portsRefresh"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Làm mới</button></div>
+  <div class="tip" id="tip" role="dialog" aria-live="polite" hidden></div>
+</main>
+
+<main id="ports" class="view page">
+  <section class="hero pg" id="h-ports"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-ports)"/></svg><div class="hero-top"><span class="ports-sum" id="portsN"></span><button type="button" class="btn sm" id="portsRefresh"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Làm mới</button></div><h1><b>Cổng đang mở</b> · <span data-hl>Cổng của bạn</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <section class="ports" id="portsBox" aria-label="Cổng đang mở" hidden>
     <div id="portsOut"></div>
     <p class="help" id="portsMsg" role="status"></p>
   </section>
-  <div class="tip" id="tip" role="dialog" aria-live="polite" hidden></div>
 </main>
 
 <!-- ================= GENERATE ================= -->
 <main id="gen" class="view page">
+  <section class="hero pg" id="h-gen"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-gen)"/></svg><div class="hero-top"></div><h1><b>Tạo mã</b> · <span data-hl>Công cụ</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div class="phead">
-    <h1><svg class="i"><use href="#i-spark"/></svg>Tạo mã</h1>
     <div class="subtabs" role="tablist" aria-label="Công cụ tạo mã"></div>
   </div>
   <div class="cards">
@@ -1183,23 +1367,120 @@ document.querySelectorAll('.seg, .jtabs').forEach(bar => {
   placeSlide(S);
 });
 
+/* ================= rail badges =================
+   One number per section: what in it is dangerous (bad) or needs a look (warn). The words go into the link's
+   name, so the hover bubble and screen readers say what the number counts. */
+document.querySelectorAll('.nav a').forEach(a => { a.dataset.name = a.getAttribute('aria-label') });
+function railBadge(grp, bad, warn, words) {
+  const a = document.querySelector(`.nav a[data-grp="${grp}"]`); if (!a) return;
+  let b = a.querySelector('.rb');
+  if (!bad && !warn) { b?.remove(); a.setAttribute('aria-label', a.dataset.name); return }
+  if (!b) { b = document.createElement('span'); b.setAttribute('aria-hidden', 'true'); a.appendChild(b) }
+  const n = bad + warn;
+  b.className = 'rb ' + (bad ? 'bad' : 'warn'); b.textContent = n > 9 ? '9+' : n;
+  a.setAttribute('aria-label', `${a.dataset.name} · ${words.filter(Boolean).join(', ')}`);
+}
+/* Máy: metric levels (setStats) plus open ports the advice says to close (portsPaint). */
+const SYS_ALERT = { bad: 0, warn: 0, close: 0 };
+function sysRail() {
+  const { bad, warn, close } = SYS_ALERT;
+  railBadge('sys', bad, warn + close, [bad && `${bad} chỉ số nguy hiểm`, warn && `${warn} chỉ số cần chú ý`, close && `${close} cổng nên đóng`]);
+}
+/* AI: pushed by the app from NOW's /api/badge: the rest reminder (dot = warn, bang/flood = bad) and a broken
+   reading (expired token…). How much quota goes unused is not a danger, so it is not counted. */
+window.setAiAlert = a => {
+  const bad = a.level === 'bang' || a.level === 'flood' ? 1 : 0, rest = a.level === 'dot' ? 1 : 0, broken = a.note ? 1 : 0;
+  AI_LAST = a; heroAi();
+  railBadge('ai', bad, rest + broken, [(bad || rest) && (a.say || 'nên nghỉ một chút'), broken && 'NOW chưa đọc được số liệu']);
+  // Phiên Claude đang thức: con số trên góc icon của mục "Phiên", như số cổng ở mục Cổng đang mở.
+  const n = a.awake | 0, nav = $('#sessNav');
+  nav.textContent = '';
+  if (n) { const b = document.createElement('span'); b.className = 'pv live'; b.title = `${n} phiên đang thức`; b.textContent = n; nav.append(b) }
+};
+
+/* ================= page headers ================= */
+/* heroSet(page, {title, label, big, unit, word, empty, tone, subs: [[label, value, unit, tone]], ctx}) */
+function heroSet(pg, o) {
+  const h = document.getElementById('h-' + pg); if (!h) return;
+  const e = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  if (o.title) h.querySelector('h1 b').textContent = o.title;
+  if (o.label != null) h.querySelector('[data-hl]').textContent = o.label;
+  const b = h.querySelector('[data-big]');
+  b.className = 'hero-big' + (o.empty ? ' empty' : '') + (o.word ? ' word' : '') + (o.tone && o.tone !== 'ok' ? ' ' + o.tone : '');
+  b.innerHTML = o.empty ? e(o.empty) : e(o.big) + (o.unit ? `<small>${e(o.unit)}</small>` : '');
+  b.title = o.empty ? '' : String(o.big);
+  h.querySelector('[data-sub]').outerHTML = `<span data-sub style="display:contents">${(o.subs || []).filter(Boolean).map(([l, v, u, t]) =>
+    `<span class="hs${t && t !== 'ok' ? ' ' + t : ''}">${e(l)} <b${/^[~\d.,%\s/+-]+$/.test(v) ? ' class="n"' : ''}>${e(v)}</b>${u ? ' ' + e(u) : ''}</span>`).join('')}${o.ctx ? `<span class="hc">${e(o.ctx)}</span>` : ''}</span>`;
+}
+const nInt = n => Math.round(n).toLocaleString('vi-VN');
+function heroJson() {
+  if (J.err) return heroSet('json', { label: 'Khoá', big: 'Chưa hợp lệ', word: true, tone: 'err', ctx: J.err.msg });
+  if (!J.parsed) return heroSet('json', { label: 'Khoá', empty: 'Bấm ⌘V để dán JSON', ctx: 'hoặc gõ ở tab Văn bản' });
+  let keys = 0, depth = 0, seen = 0;
+  const walk = (v, d) => {
+    if (++seen > 2e5 || !v || typeof v !== 'object') return;
+    if (d + 1 > depth) depth = d + 1;
+    if (!Array.isArray(v)) keys += Object.keys(v).length;
+    for (const k in v) walk(v[k], d + 1);
+  };
+  walk(J.parsed.v, 0);
+  heroSet('json', { label: 'Khoá', big: nInt(keys), unit: 'khoá', subs: [['Kích thước', size(new Blob([jin.value]).size)], ['Độ sâu', depth, 'cấp']] });
+}
+/* Mã hoá, Blockchain, Tạo mã: the tool on screen, and how much is typed into it. */
+function heroTool(pg) {
+  const G = GROUPS[pg]; if (!G || !G.cur) return;
+  const secs = [...document.querySelectorAll(`#${pg} .tool[data-group="${G.cur}"]`)];
+  const name = secs[0]?.dataset.glabel || G.cur;
+  const inp = secs.flatMap(x => [...x.querySelectorAll('textarea, input[type=text], input:not([type])')]).find(x => x.value.trim());
+  heroSet(pg, { label: 'Công cụ', big: name, word: true,
+    subs: inp ? [['Đầu vào', nInt(inp.value.length), 'ký tự']] : [],
+    ctx: inp ? '' : `${G.names.length} công cụ, chọn ở thanh bên dưới` });
+}
+for (const pg of ['enc', 'chain', 'gen']) document.getElementById(pg).addEventListener('input', () => heroTool(pg));
+/* AI: both tabs share the #now header; the app pushes NOW's reading through setAiAlert. */
+let AI_LAST = null;
+function heroAi() {
+  const a = AI_LAST, sess = document.body.dataset.tab === 'nowsess';
+  const h = document.getElementById('h-now'); if (!h) return;
+  h.querySelector('.ill rect').setAttribute('fill', `url(#pat-${sess ? 'sess' : 'now'})`);
+  if (!a || !a.live) return heroSet('now', { title: sess ? 'Phiên' : 'Tổng quan', label: sess ? 'Đang thức' : 'Quota 7 ngày', empty: 'NOW chưa trả lời', ctx: 'server NOW chạy riêng, thường lên lại sau vài giây' });
+  if (sess) return heroSet('now', { title: 'Phiên', label: 'Đang thức', big: a.awake | 0, unit: 'phiên', subs: [], ctx: 'Claude Code' });
+  const w = a.week;
+  if (!w) return heroSet('now', { title: 'Tổng quan', label: 'Quota 7 ngày', empty: 'Chưa đọc được quota', subs: [['Phiên thức', a.awake | 0]], ctx: a.note || '' });
+  const ms = w.exhaustInMs, hrs = ms / 3.6e6;
+  const left = ms == null ? null : hrs < 1 ? `${Math.max(1, Math.round(ms / 6e4))} phút` : hrs < 48 ? `~${Math.round(hrs)} giờ` : `~${Math.round(hrs / 24)} ngày`;
+  heroSet('now', { title: 'Tổng quan', label: 'Quota 7 ngày', big: Math.round(w.used), unit: '% đã dùng',
+    tone: w.used >= 100 ? 'bad' : w.used >= 80 ? 'warn' : '',
+    subs: [w.known && ['Cạn sau', left || 'không cạn trước reset', '', left && hrs < 24 ? 'warn' : ''], ['Phiên thức', a.awake | 0]],
+    ctx: a.note || '' });
+}
+/* Clip: the same warnings the Clip tab lists; macOS blocking the clipboard stops it working, so that one is bad. */
+function clipRail(st) {
+  const w = [st.paused && 'đang tạm dừng ghi', st.hotKeyMissing && 'phím tắt bị app khác chiếm', st.autoPaste && st.needsAccessibility && 'thiếu quyền Trợ năng'];
+  railBadge('clip', st.clipboardDenied ? 1 : 0, w.filter(Boolean).length, [st.clipboardDenied && 'macOS chặn đọc clipboard', ...w]);
+}
+
 /* ================= tabs ================= */
 function setTab(t) {
   document.body.dataset.tab = t;
+  if (t === 'now' || t === 'nowsess') heroAi();
   const grp = TAB_GRP[t] || 'dev';
   document.body.dataset.grp = grp;
   const mark = (a, on) => on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.querySelectorAll('.nav a').forEach(a => mark(a, a.dataset.grp === grp));
-  document.querySelectorAll('.subnav a').forEach(a => mark(a, a.dataset.tab === t));
-  LS.set('dt.tab', t);
-  if (grp === 'dev') LS.set('dt.devtab', t);
+  document.querySelectorAll('.subnav [data-g]').forEach(a => { a.hidden = a.dataset.g !== grp; if (a.tagName === 'A') mark(a, a.dataset.tab === t) });
+  $('#subnavH').textContent = GRP_HEAD[grp][0]; $('#subnav').setAttribute('aria-label', GRP_HEAD[grp][1]);
   if (t === 'json' && J.tab === 'viewer') buildViewer();
   $('#content').scrollTop = 0;
   placeInds();
   if (typeof xrLoop === 'function') xrLoop();
-  t === 'now' ? nowWake() : nowSleep();
-  if (t === 'sys') portsLoad();
+  NOW_VIEW[t] ? nowWake() : nowSleep();
+  if (grp === 'sys') portsLoad();
   if (t === 'clip') clipFresh();
+  if (t === 'clipset') clipLoad();
+  if (t !== 'vault') vaultMenuClose();
+  vaultHint(t === 'vault');
+  if (t === 'vault') { vaultResetFilters(); vaultLoad(); $('#vaultQ').focus({ preventScroll: true }) }
 }
 
 /* ================= Clip (clipboard stack) =================
@@ -1218,7 +1499,7 @@ function clipKindMark(c) {
 }
 function clipFirstLine(t) { const l = t.split('\n').find(x => x.trim()) ?? ''; return l.trim().replace(/\s+/g, ' ').slice(0, 160) || '(khoảng trắng)' }
 async function clipLoad() {
-  if (!clipBridge() || document.body.dataset.tab !== 'clip') return;
+  if (!clipBridge() || !['clip', 'clipset'].includes(document.body.dataset.tab)) return;   // the history and its settings page
   try { clipState = await clipBridge().postMessage('state') } catch { return }
   clipPaint();
 }
@@ -1236,7 +1517,7 @@ function clipPaint() {
   const at = clipSelText == null ? -1 : st.items.findIndex(c => c.text === clipSelText);
   clipSel = at >= 0 && items.some(c => c.i === at) ? at : (items[0]?.i ?? 0);
   clipSelText = st.items[clipSel]?.text ?? null;
-  $('#clipN').textContent = `${st.items.length}/${st.capacity}`;
+  heroSet('clip', { label: 'Đang giữ', big: st.items.length, unit: `/ ${st.capacity} mục`, subs: [['Ghi', st.paused ? 'đang tạm dừng' : 'đang ghi', '', st.paused ? 'warn' : '']], ctx: 'chỉ nằm trong RAM: thoát Dev Tools là mất' });
   $('#clipPause').textContent = st.paused ? 'Tiếp tục ghi' : 'Tạm dừng ghi';
   $('#clipPause').classList.toggle('pri', st.paused);
   $('#clipClear').disabled = !st.items.length;
@@ -1246,6 +1527,7 @@ function clipPaint() {
   if (st.clipboardDenied) warn.push('macOS đang chặn đọc clipboard: Cài đặt › Quyền riêng tư &amp; Bảo mật.');
   if (st.autoPaste && st.needsAccessibility) warn.push('Cần quyền Trợ năng để tự dán và dịch chữ đang bôi đen. <button class="btn sm" type="button" data-clip="grant">Cấp quyền</button>');
   $('#clipWarn').innerHTML = warn.map(w => `<div class="clip-warn">${w}</div>`).join('');
+  clipRail(st);
   const paste = st.autoPaste && !st.needsAccessibility;
   $('#clipList').innerHTML = items.length ? items.map(c => `<li role="presentation"><button class="clip-row" type="button" role="option" id="clipR${c.i}" data-i="${c.i}" aria-selected="${c.i === clipSel}" tabindex="${c.i === clipSel ? 0 : -1}">
       <span class="no">${c.n <= 9 ? c.n : ''}</span><span class="kd" title="${esc(c.kind)}">${clipKindMark(c)}</span>
@@ -1264,6 +1546,7 @@ function clipPaint() {
   $('#clipLock').checked = st.clearOnLock;
   $('#clipTrKey').textContent = st.translateShortcut;
   $('#clipEng').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st.engine)));
+  heroSet('clipset', { label: 'Dịch bằng', big: st.engine === 'haiku' ? 'Claude Haiku' : 'Apple', word: true, subs: [['Giữ tối đa', st.capacity, 'mục'], ['Tự dán', st.autoPaste ? 'bật' : 'tắt']] });
   $('#clipKey').textContent = st.haikuKeyReady ? 'Đổi API key' : 'Nhập API key';
   $('#clipKey').hidden = st.engine !== 'haiku';
   $('#clipHelp').innerHTML = (st.engine === 'haiku' ? 'Claude Haiku dịch kèm giải thích từ khó, nhưng <b>chữ bôi đen được gửi lên Anthropic</b>' + (st.haikuKeyReady ? '.' : ', và cần API key.') : 'Apple dịch ngay trên máy, chữ không rời máy.')
@@ -1319,6 +1602,172 @@ document.addEventListener('keydown', e => {
   else if (/^[1-9]$/.test(e.key) && clipState?.items[+e.key - 1]) { e.preventDefault(); clipSend({ pick: clipState.items[+e.key - 1].text }) }
 });
 
+/* ================= Két (vault) =================
+   Long-lived secrets named like env vars (GITHUB_TOKEN), kept in the macOS keychain by the app (Clip/Vault.swift).
+   The page only ever gets names, kinds, notes and dates. Adding, editing and deleting happen in native dialogs;
+   copying, editing and deleting ask for Touch ID or the Mac password each time. "Chép" only copies.
+   Row 1 is the search (accents ignored), with example names typed into its placeholder as a hint. Row 2 is the sort
+   and "+ Thêm bộ lọc". Row 3, only while filtering, holds the kinds that are on as removable chips (any of them matches). */
+const vaultBridge = () => window.webkit?.messageHandlers?.vault;
+let vaultItems = [], vaultKinds = new Set(), vaultSort = 'name', vaultMenuAt = null;
+/* Ids match VaultKind in Swift; colours come from [data-k] in the stylesheet. */
+const VAULT_KIND = { 'api-key': ['API key', 'i-key'], token: ['Token', 'i-id'], password: ['Mật khẩu', 'i-lock'],
+  connection: ['Kết nối', 'i-db'], 'private-key': ['Khoá riêng', 'i-file'], other: ['Khác', 'i-hash'] };
+const VAULT_SORT = { name: 'Tên A–Z', recent: 'Mới sửa trước' };
+const vaultFold = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+const vaultKd = k => `<span class="vault-kd" data-k="${esc(k)}"><svg class="i" aria-hidden="true"><use href="#${(VAULT_KIND[k] || VAULT_KIND.other)[1]}"/></svg>${esc((VAULT_KIND[k] || VAULT_KIND.other)[0])}</span>`;
+async function vaultLoad() {
+  if (!vaultBridge() || document.body.dataset.tab !== 'vault') return;
+  try { vaultItems = await vaultBridge().postMessage('list') } catch { return }
+  vaultPaint();
+}
+async function vaultSend(m) { try { vaultItems = await vaultBridge().postMessage(m) } catch {} vaultPaint() }
+function vaultResetFilters() { $('#vaultQ').value = ''; vaultKinds.clear() }
+/* Items passing the search and the given kinds (empty = any kind). */
+function vaultMatch(kinds) {
+  const q = vaultFold($('#vaultQ').value.trim());
+  return vaultItems.filter(e => (!kinds.size || e.kinds.some(k => kinds.has(k)))
+    && (!q || vaultFold([e.name, e.note, ...e.kinds.map(k => VAULT_KIND[k]?.[0] || '')].join(' ')).includes(q)));
+}
+function vaultPaint() {
+  for (const k of vaultKinds) if (!VAULT_KIND[k]) vaultKinds.delete(k);
+  const shown = vaultMatch(vaultKinds).sort(vaultSort === 'recent' ? (a, b) => b.modified - a.modified : (a, b) => a.name.localeCompare(b.name));
+  const filtered = vaultKinds.size || $('#vaultQ').value.trim();
+  heroSet('vault', { label: 'Đang cất', big: vaultItems.length, unit: 'mục', subs: [filtered && ['Đang hiện', shown.length], ['Loại', new Set(vaultItems.flatMap(x => x.kinds)).size]], ctx: 'chép xong, clipboard tự xoá sau 45 giây' });
+  const picked = [...vaultKinds], base = vaultMatch(new Set());
+  $('.vault-bar').hidden = !vaultItems.length;   // nothing to sort or filter yet
+  const sb = $('#vaultSortBtn');
+  sb.querySelector('span').textContent = VAULT_SORT[vaultSort]; sb.setAttribute('aria-label', 'Sắp xếp: ' + VAULT_SORT[vaultSort]);
+  const fb = $('#vaultAddFilter');
+  fb.classList.toggle('on', picked.length > 0);
+  fb.setAttribute('aria-label', 'Thêm bộ lọc theo loại' + (picked.length ? ', đang lọc ' + picked.map(k => VAULT_KIND[k][0]).join(', ') : ''));
+  // Default "Tất cả": the filter is off. Adding a kind replaces it; "Bỏ lọc" or "Tất cả" in the list brings it back.
+  $('#vaultChips').innerHTML = !vaultItems.length ? '' : !picked.length
+    ? '<button type="button" class="all" aria-label="Đang hiện tất cả loại. Mở danh sách để lọc">Tất cả</button>'
+    : picked.map(k => `<button type="button" class="vault-kd" data-k="${k}" aria-label="Gỡ bộ lọc ${esc(VAULT_KIND[k][0])}"><svg class="i" aria-hidden="true"><use href="#${VAULT_KIND[k][1]}"/></svg>${esc(VAULT_KIND[k][0])}<span class="x" aria-hidden="true">×</span></button>`).join('')
+      + '<button type="button" class="clear">Bỏ lọc</button>';
+  const day = ms => ms ? new Date(ms).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+  $('#vaultList').innerHTML = shown.length ? shown.map(e => `<li class="vault-row" data-name="${esc(e.name)}">
+      <span class="tx"><span class="l1"><span class="nm" title="${esc(e.name)}">${esc(e.name)}</span><span class="kds">${e.kinds.map(vaultKd).join('')}</span></span>
+        <span class="sub" title="${esc(e.note)}">${esc([e.note, e.modified && 'Sửa ' + day(e.modified)].filter(Boolean).join(' · '))}</span></span>
+      <span class="act"><button class="btn sm" type="button" data-act="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Chép</button>
+        <button class="btn sm icon-only" type="button" data-act="edit" aria-label="Sửa ${esc(e.name)}" title="Sửa loại, ghi chú hoặc giá trị"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+        <button class="btn sm icon-only" type="button" data-act="remove" aria-label="Xoá ${esc(e.name)}" title="Xoá"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></span></li>`).join('')
+    : `<li class="vault-empty">${vaultItems.length ? 'Không mục nào khớp.<br><button class="btn sm" type="button" data-act="reset">Xem tất cả</button>'
+      : 'Két chưa có mục nào.<br><button class="btn sm" type="button" data-act="add"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Thêm mục đầu tiên…</button>'}</li>`;
+  if (vaultMenuAt) vaultMenuFill();
+}
+/* The "Sắp xếp" and "Thêm bộ lọc" lists, drawn like the other dropdowns (.dd-list). The filter list stays open so
+   several kinds can be ticked; each shows how many items under the current search have it. */
+function vaultMenuOpts() {
+  if (vaultMenuAt.which === 'sort') return Object.entries(VAULT_SORT).map(([v, l]) => ({ v, html: esc(l), on: v === vaultSort }));
+  const base = vaultMatch(new Set());
+  return [{ v: '', html: `Tất cả<span class="n">${base.length}</span>`, on: !vaultKinds.size }].concat(Object.keys(VAULT_KIND).filter(k => vaultItems.some(e => e.kinds.includes(k)) || vaultKinds.has(k))
+    .map(k => ({ v: k, html: vaultKd(k) + `<span class="n">${base.filter(e => e.kinds.includes(k)).length}</span>`, on: vaultKinds.has(k) })));
+}
+function vaultMenuFill() {
+  const m = vaultMenuAt, opts = vaultMenuOpts();
+  m.opts = opts; m.act = Math.max(0, Math.min(m.act, opts.length - 1));
+  m.ul.innerHTML = opts.length ? opts.map((o, i) => `<li role="option" id="vaultMenu-${i}" aria-selected="${o.on}" class="${i === m.act ? 'act' : ''}"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${o.html}</li>`).join('')
+    : '<li role="option" aria-disabled="true" aria-selected="false">Chưa có mục nào để lọc</li>';
+  if (opts.length) m.btn.setAttribute('aria-activedescendant', 'vaultMenu-' + m.act);
+}
+function vaultMenuShow(which) {
+  const btn = which === 'sort' ? $('#vaultSortBtn') : $('#vaultAddFilter');
+  if (vaultMenuAt?.which === which) return vaultMenuClose(true);
+  vaultMenuClose(); ddClose();
+  const ul = document.createElement('ul');
+  ul.className = 'dd-list vault-menu'; ul.id = 'vaultMenu'; ul.setAttribute('role', 'listbox');
+  ul.setAttribute('aria-label', which === 'sort' ? 'Sắp xếp' : 'Lọc theo loại');
+  if (which === 'kind') ul.setAttribute('aria-multiselectable', 'true');
+  ul.onmousedown = e => e.preventDefault();
+  ul.onclick = e => { const li = e.target.closest('li[id]'); if (li) vaultMenuPick(+li.id.split('-')[1]) };
+  ul.onmousemove = e => { const li = e.target.closest('li[id]'); if (li && vaultMenuAt) { vaultMenuAt.act = +li.id.split('-')[1]; vaultMenuFill() } };
+  document.body.appendChild(ul);
+  vaultMenuAt = { which, btn, ul, act: 0 };
+  vaultMenuAt.act = Math.max(0, vaultMenuOpts().findIndex(o => o.on));
+  vaultMenuFill();
+  const r = btn.getBoundingClientRect(); ul.style.minWidth = r.width + 'px';
+  let top = r.bottom + 4; const h = ul.offsetHeight; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 4);
+  ul.style.top = top + 'px'; ul.style.left = Math.max(8, Math.min(r.left, innerWidth - ul.offsetWidth - 8)) + 'px';
+  btn.setAttribute('aria-expanded', 'true');
+}
+function vaultMenuPick(i) {
+  const m = vaultMenuAt, o = m?.opts[i]; if (!o) return;
+  m.act = i;
+  if (m.which === 'sort') { vaultSort = o.v; vaultMenuClose(true) }
+  else if (!o.v) vaultKinds.clear();   // "Tất cả"
+  else vaultKinds.has(o.v) ? vaultKinds.delete(o.v) : vaultKinds.add(o.v);
+  vaultPaint();
+}
+function vaultMenuClose(focus) {
+  const m = vaultMenuAt; if (!m) return;
+  vaultMenuAt = null;
+  m.ul.removeAttribute('id'); m.ul.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); m.ul.style.pointerEvents = 'none';
+  leave(m.ul, () => m.ul.remove());
+  m.btn.setAttribute('aria-expanded', 'false'); m.btn.removeAttribute('aria-activedescendant');
+  if (focus) m.btn.focus();
+}
+for (const [id, which] of [['#vaultSortBtn', 'sort'], ['#vaultAddFilter', 'kind']]) {
+  const btn = $(id);
+  btn.onclick = () => vaultMenuShow(which);
+  btn.onkeydown = e => {
+    const m = vaultMenuAt?.btn === btn ? vaultMenuAt : null;
+    if (!m) { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); vaultMenuShow(which) } return }
+    const n = m.opts.length;
+    if (e.key === 'ArrowDown') m.act = Math.min(n - 1, m.act + 1);
+    else if (e.key === 'ArrowUp') m.act = Math.max(0, m.act - 1);
+    else if (e.key === 'Home') m.act = 0;
+    else if (e.key === 'End') m.act = n - 1;
+    else if (e.key === 'Enter' || e.key === ' ') { vaultMenuPick(m.act); e.preventDefault(); return }
+    else if (e.key === 'Escape') { vaultMenuClose(true); e.preventDefault(); return }
+    else if (e.key === 'Tab') { vaultMenuClose(); return }
+    else return;
+    e.preventDefault(); vaultMenuFill(); m.ul.children[m.act]?.scrollIntoView({ block: 'nearest' });
+  };
+}
+document.addEventListener('mousedown', e => { if (vaultMenuAt && !e.target.closest('.vault-menu') && !vaultMenuAt.btn.contains(e.target)) vaultMenuClose() });
+$('#vaultChips').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.classList.contains('all')) return vaultMenuShow('kind');
+  if (b.classList.contains('clear')) vaultKinds.clear(); else vaultKinds.delete(b.dataset.k);
+  vaultPaint();
+  ($('#vaultChips .vault-kd') || $('#vaultChips .all') || $('#vaultAddFilter')).focus();
+});
+/* Search hint: example names are typed into the placeholder, then erased, in a loop, while the box is empty and the
+   Két tab is open. Only the placeholder changes, so nothing moves on screen. Reduced motion: a fixed example. */
+const VAULT_HINTS = ['GITHUB_TOKEN', 'mật khẩu', 'DATABASE_URL', 'api key', 'OPENAI'];
+let vaultHintTimer = 0;
+function vaultHint(on) {
+  clearTimeout(vaultHintTimer);
+  const q = $('#vaultQ');
+  if (!on || matchMedia('(prefers-reduced-motion: reduce)').matches) { q.placeholder = 'GITHUB_TOKEN, mật khẩu…'; return }
+  let w = 0, i = 0, del = false;
+  const step = () => {
+    if (document.body.dataset.tab !== 'vault') return vaultHint(false);
+    if (q.value) { q.placeholder = 'Tìm trong Két'; vaultHintTimer = setTimeout(step, 600); return }
+    const word = VAULT_HINTS[w];
+    i += del ? -1 : 1;
+    q.placeholder = word.slice(0, i) + (del && !i ? '' : '▏');
+    let wait = del ? 44 : 106;   // 20% slower than the first cut: easier to read
+    if (!del && i >= word.length) { del = true; wait = 1875 }
+    else if (del && i <= 0) { del = false; w = (w + 1) % VAULT_HINTS.length; wait = 440 }
+    vaultHintTimer = setTimeout(step, wait);
+  };
+  step();
+}
+$('#vaultList').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'add') return vaultSend({ add: true });
+  if (b.dataset.act === 'reset') { vaultResetFilters(); vaultPaint(); return $('#vaultQ').focus() }
+  const name = b.closest('.vault-row')?.dataset.name; if (name) vaultSend({ [b.dataset.act]: name });
+});
+$('#vaultAdd').onclick = () => vaultSend({ add: true });
+$('#vaultQ').oninput = vaultPaint;
+$('#vaultQ').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { const b = $('#vaultList [data-act=copy]'); if (b) { e.preventDefault(); b.click() } }
+});
+
 /* ================= Ports (System tab) =================
    The app lists listening TCP ports with lsof, adds who started each process, how long it has run, its live
    connections, its git repo, and an advice (Giữ / Xem lại / Nên đóng) with the reasons and what stopping would do
@@ -1346,7 +1795,7 @@ function portsSince(sec) {
 }
 async function portsLoad() {
   if (!portsBridge()) return;
-  $('#ports').hidden = false;
+  $('#portsBox').hidden = false;
   try { portsRows = await portsBridge().postMessage('list') || [] } catch { portsRows = [] }
   portsPaint();
 }
@@ -1357,6 +1806,10 @@ function portsPaint() {
   const rows = [...portsRows].sort((a, b) => PV_RANK[a.level] - PV_RANK[b.level] || a.port - b.port);
   const shown = portsAll ? rows : rows.filter(flagged), more = rows.length - rows.filter(flagged).length;
   const n = l => portsRows.filter(r => r.level === l).length;
+  SYS_ALERT.close = n('close'); sysRail();
+  heroSet('ports', { label: 'Cổng của bạn', big: rows.filter(flagged).length, unit: 'cổng', subs: [['Cần xem lại', n('close') + n('review'), '', n('close') ? 'bad' : n('review') ? 'warn' : ''], more && ['Đang ẩn', more, 'cổng của app, macOS']] });
+  const look = n('close') + n('review');   // one compact count in the column; the page itself says which is which
+  $('#portsNav').innerHTML = look ? `<span class="pv ${n('close') ? 'close' : 'review'}" title="${[n('close') && `${n('close')} nên đóng`, n('review') && `${n('review')} xem lại`].filter(Boolean).join(', ')}">${look}</span>` : '';
   $('#portsN').innerHTML = [n('close') && pvBadge('close', n('close')), n('review') && pvBadge('review', n('review'))]
     .filter(Boolean).join('') || `<span class="pv keep"><b aria-hidden="true">✓</b>Không có gì cần xem lại</span>`;
   const toggle = more ? `<button type="button" class="btn sm" id="portsAll" aria-expanded="${portsAll}">${portsAll ? 'Ẩn cổng của app và macOS' : `Hiện thêm ${more} cổng của app và macOS`}</button>` : '';
@@ -1379,32 +1832,56 @@ function portsPaint() {
     </div>${open ? portsDetail(r) : ''}</li>`;
   }).join('')}</ul>${toggle}`;
 }
+/* Reasons that decide "review" or "close" (wording from PortAdvice.swift: keep the two in step): shown first, in ink.
+   Idle and age count only toward "close"; zero connections alone never decides. */
+const PV_FLAG = /bị xoá|Không còn terminal|Mở ra cả mạng/, PV_FLAG_CLOSE = /^Không có kết nối|^Đã chạy \d+ ngày/;
+/* Numbers (with their unit) and the words that carry the point, in bold: the eye lands on them first. */
+const PD_KEY = /(\d[\d.,:]*(?:\s(?:ngày|giờ|phút|giây|kết nối|MB|GB))*%?|đã bị xoá|cả mạng|Không còn terminal hay app nào|đã đóng|bật lại ngay|khởi động lại|gỡ agent|sẽ mất|Không dừng được|tắt|Thoát|cổng đóng theo|báo lỗi|host 127\.0\.0\.1)/g;
+const hl = t => esc(t).replace(PD_KEY, '<b>$1</b>');
 function portsDetail(r) {
   const k = `${r.pid}:${r.port}`, pr = portsProbe.get(k);
-  const http = !pr ? 'Đang hỏi…' : pr.status ? `HTTP ${pr.status}${pr.title ? ` · “${esc(pr.title)}”` : ''}${pr.server ? ` · ${esc(pr.server)}` : ''}`
-    : pr.error === 'timeout' ? 'Không trả lời trong 2 giây.' : 'Không phải web server (không trả lời HTTP).';
+  const tg = (cls, t) => `<span class="tg ${cls}">${t}</span>`;
+  const http = !pr ? tg('mute', 'Đang hỏi…') : pr.status
+    ? `${tg(pr.status < 400 ? 'ok' : 'warn', `HTTP ${pr.status}`)}${pr.title || pr.server ? ` <span class="soft">${[pr.title && `“${esc(pr.title)}”`, pr.server && esc(pr.server)].filter(Boolean).join(' · ')}</span>` : ''}`
+    : tg('mute', pr.error === 'timeout' ? 'Không trả lời trong 2 giây' : 'Không phải web server');
   const res = [r.cpu != null ? `CPU ${String(r.cpu).replace('.', ',')}%` : '', r.rssKB ? `RAM ${(r.rssKB / 1024).toLocaleString('vi-VN', { maximumFractionDigits: 0 })} MB` : ''].filter(Boolean).join(' · ');
   const chain = r.chain?.length ? r.chain.map(esc).join(' ← ') : '';
-  return `<div class="pr-d" id="pd-${r.pid}-${r.port}"><dl>
-    <dt>Đánh giá</dt><dd><ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul></dd>
-    <dt>Nếu dừng</dt><dd>${esc(r.ifStopped)}</dd>
-    ${r.uptime != null ? `<dt>Đã chạy</dt><dd>${portsAgo(r.uptime)}, từ ${portsSince(r.uptime)}</dd>` : ''}
-    ${chain ? `<dt>Khởi động bởi</dt><dd>${chain}</dd>` : ''}
-    ${r.service ? `<dt>Dịch vụ launchd</dt><dd><code>${esc(r.service)}</code></dd>` : ''}
-    ${r.cwd && r.cwd !== '/' ? `<dt>Thư mục</dt><dd>${esc(home(r.cwd))}${r.cwdMissing ? ' (đã bị xoá)' : ''}${r.repo ? `<br>repo ${esc(r.repo)}${r.branch ? `, nhánh ${esc(r.branch)}` : ''}` : ''}</dd>` : ''}
-    <dt>Lệnh</dt><dd><code>${esc(r.command)}</code></dd>
-    <dt>Kết nối</dt><dd>${r.connections ? `${r.connections} đang mở` : 'Không có'} · ${r.local ? 'chỉ máy này truy cập được' : 'máy khác cùng mạng truy cập được'}</dd>
-    ${res ? `<dt>Tài nguyên</dt><dd>${res}</dd>` : ''}
-    <dt>Trả lời ở “/”</dt><dd>${http}</dd>
-    <dt>PID</dt><dd>${r.pid}</dd>
-  </dl><div class="acts">
-    ${pr?.status ? `<button type="button" class="btn sm" data-port-open="${r.port}">Mở localhost:${r.port}</button>` : ''}
-    ${r.cwd && r.cwd !== '/' && !r.cwdMissing ? `<button type="button" class="btn sm" data-port-reveal="${r.pid}">Mở thư mục trong Finder</button>` : ''}
-    <button type="button" class="btn sm" data-port-copy="${esc(k)}">Chép lệnh</button>
-  </div></div>`;
+  const flag = x => r.level !== 'keep' && (PV_FLAG.test(x) || r.level === 'close' && PV_FLAG_CLOSE.test(x));
+  const why = [...r.reasons.filter(flag), ...r.reasons.filter(x => !flag(x))];
+  const dir = r.cwd && r.cwd !== '/' ? `${esc(home(r.cwd))}${r.cwdMissing ? ` ${tg('warn', 'đã bị xoá')}` : ''}` : '';
+  const fact = (k, v, cls = '') => v ? `<dt>${k}</dt><dd${cls ? ` class="${cls}"` : ''}>${v}</dd>` : '';
+  return `<div class="pr-d lv-${r.level}" id="pd-${r.pid}-${r.port}">
+    <div class="pd-verdict">
+      <div class="pd-vh"><b aria-hidden="true"><span>${PV[r.level][0]}</span></b>${PV[r.level][1]}</div>
+      <ul class="pd-why">${why.map(x => `<li${flag(x) ? ' class="flag"' : ''}>${hl(x)}</li>`).join('')}</ul>
+      <p class="pd-if"><span>Nếu dừng</span>${hl(r.ifStopped)}</p>
+    </div>
+    <div class="pd-facts">
+      <section><h4><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Nguồn gốc</h4><dl>
+        ${fact('Khởi động bởi', chain)}
+        ${fact('launchd', r.service ? `<code>${esc(r.service)}</code>` : '')}
+        ${fact('Thư mục', dir)}
+        ${fact('Repo', r.repo ? `${esc(r.repo)}${r.branch ? ` ${tg('acc mono', esc(r.branch))}` : ''}` : '')}
+        ${fact('PID', r.pid, 'num')}
+      </dl></section>
+      <section><h4><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg>Hoạt động</h4><dl>
+        ${fact('Đã chạy', r.uptime != null ? `${hl(portsAgo(r.uptime))} <span class="soft">từ ${portsSince(r.uptime)}</span>` : '')}
+        ${fact('Kết nối', r.connections ? tg('acc', `${r.connections} đang mở`) : tg('mute', 'Không có'))}
+        ${fact('Truy cập', r.local ? tg('ok', 'Chỉ máy này') : tg('warn', 'Cả máy khác cùng mạng'))}
+        ${fact('Tài nguyên', hl(res))}
+        ${fact('Trả lời ở “/”', http)}
+      </dl></section>
+    </div>
+    <div class="pd-cmd"><span class="pd-k">Lệnh</span><code>${esc(r.command)}</code></div>
+    <div class="acts">
+      ${pr?.status ? `<button type="button" class="btn sm pri" data-port-open="${r.port}">Mở localhost:${r.port}</button>` : ''}
+      ${r.cwd && r.cwd !== '/' && !r.cwdMissing ? `<button type="button" class="btn sm" data-port-reveal="${r.pid}">Mở thư mục trong Finder</button>` : ''}
+      <button type="button" class="btn sm" data-port-copy="${esc(k)}">Chép lệnh</button>
+    </div>
+  </div>`;
 }
 $('#portsRefresh').onclick = portsLoad;
-$('#ports').addEventListener('click', async e => {
+$('#portsBox').addEventListener('click', async e => {
   if (e.target.closest('#portsAll')) { portsAll = !portsAll; return portsPaint() }
   const row = e.target.closest('[data-port-row]');
   if (row) {
@@ -1441,7 +1918,7 @@ $('#ports').addEventListener('click', async e => {
   else if (gone) { await portsLoad(); const busy = portsRows.some(x => x.port === r?.port); $('#portsMsg').textContent = busy ? `Đã dừng ${r?.name ?? ''}, nhưng cổng ${r?.port ?? ''} lại có tiến trình khác giữ.` : `Đã dừng ${r?.name ?? ''}, cổng ${r?.port ?? ''} đã trống.` }
   else { portsStuck.add(pid); $('#portsMsg').textContent = `${r?.name ?? 'Tiến trình'} chưa chịu dừng. Có thể buộc dừng, nhưng nó sẽ không kịp lưu gì.`; portsPaint() }
 });
-setInterval(() => { if (nowPanel && document.body.dataset.tab === 'sys' && !portsArm) portsLoad() }, 5000);
+setInterval(() => { if (nowPanel && TAB_GRP[document.body.dataset.tab] === 'sys' && !portsArm) portsLoad() }, 5000);
 
 /* ================= NOW tab =================
    The NOW view is a second web view the app shows over the content area ('open' → true when the server
@@ -1449,26 +1926,35 @@ setInterval(() => { if (nowPanel && document.body.dataset.tab === 'sys' && !port
    is on screen in an open panel: the app reports the panel opening and closing (nowPanelShown). The page
    restores the last tab at load, while the panel may still be closed, so nothing opens until the app says so. */
 const nowBridge = () => window.webkit?.messageHandlers?.now;
-let nowLive = false, nowBusy = false, nowPanel = false, nowSeq = 0, nowSlow = 0;
-function nowPanelShown(on) { nowPanel = on; on ? nowWake() : nowSleep(); if (on && document.body.dataset.tab === 'sys') portsLoad() }
+let nowLive = false, nowBusy = false, nowPanel = false, nowSeq = 0, nowSlow = 0, nowView = null;
+/* The AI group's pages all live in the NOW view; each tab opens its own screen of it (popover.html?view=…). */
+const NOW_VIEW = { now: 'overview', nowsess: 'sessions' };
+const nowTabView = () => NOW_VIEW[document.body.dataset.tab];
+function nowPanelShown(on) {
+  nowPanel = on; on ? nowWake() : nowSleep();
+  // on open, refresh what the rail badges count even for sections not on screen
+  if (on) { portsLoad(); clipBridge()?.postMessage('state').then(clipRail, () => {}) }
+}
 function nowShow(msg, actions) {
   $('#nowState').hidden = false;
   $('#nowMsg').textContent = msg;
   $('#nowActs').hidden = !actions;
 }
 async function nowWake() {
-  if (!nowPanel || document.body.dataset.tab !== 'now' || nowLive || nowBusy || !nowBridge()) return;
+  const view = nowTabView();
+  if (!nowPanel || !view || (nowLive && nowView === view) || !nowBridge()) return;
+  if (nowBusy) { nowSeq++; nowBusy = false; clearTimeout(nowSlow) }   // another AI tab chosen while opening: open this one instead
   nowBusy = true; const seq = ++nowSeq;
   // loading-feedback: the wait shows only if opening takes longer than 300 ms; the app fades the view in when ready
   $('#nowState').hidden = true;
   nowSlow = setTimeout(() => nowShow('Đang mở NOW…', false), 300);
-  const up = await nowBridge().postMessage('open').catch(() => false);
+  const up = await nowBridge().postMessage({ open: view }).catch(() => false);
   clearTimeout(nowSlow);
   if (seq !== nowSeq) return;   // left the tab while it was opening: nowSleep already closed it
   nowBusy = false;
-  if (!nowPanel || document.body.dataset.tab !== 'now') { if (up) nowBridge().postMessage('close'); return }
+  if (!nowPanel || !nowTabView()) { if (up) nowBridge().postMessage('close'); return }
   if (!up) return nowShow('Server NOW chưa chạy nên chưa có số liệu dự án và phiên Claude.', true);
-  nowLive = true;
+  nowLive = true; nowView = view;
   $('#nowState').hidden = true;
 }
 function nowSleep() {
@@ -1476,7 +1962,7 @@ function nowSleep() {
   if (nowBusy) { nowSeq++; nowBusy = false; clearTimeout(nowSlow); nowBridge()?.postMessage('close'); $('#nowState').hidden = true; return }
   if (!nowLive) return;
   nowBridge()?.postMessage('close');
-  nowLive = false;
+  nowLive = false; nowView = null;
   $('#nowState').hidden = true;
 }
 $('#nowRetry').onclick = () => nowWake();
@@ -1493,7 +1979,8 @@ $('#nowRestart').onclick = async () => {
 /* Sub-tabs: each page shows one group of tool cards at a time. Sections with the same data-group sit side by side;
    a group of one spans the full width. The chosen group is remembered per page. */
 const GROUPS = {};
-function setGroup(pageId, g, focus) {
+function setGroup(pageId, g, focus) { setGroup0(pageId, g, focus); if (['enc', 'chain', 'gen'].includes(pageId)) heroTool(pageId) }
+function setGroup0(pageId, g, focus) {
   const page = document.getElementById(pageId), G = GROUPS[pageId]; if (!G || !G.names.includes(g)) g = G?.names[0];
   if (!G) return;
   const changed = G.cur !== null && G.cur !== g;
@@ -1531,10 +2018,22 @@ document.querySelectorAll('main .subtabs').forEach(bar => {
   setGroup(page.id, LS.get('dt.grp.' + page.id, names[0]));
 });
 addEventListener('resize', placeInds);
-const HASH_TAB = { '#clip': 'clip', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#generate': 'gen', '#system': 'sys', '#now': 'now' };
-const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', gen: 'dev', now: 'ai', sys: 'sys', clip: 'clip' };
-// "#dev" (the rail's first button) reopens the Dev tool used last.
-const tabFromHash = () => location.hash === '#dev' ? LS.get('dt.devtab', 'ts') : HASH_TAB[location.hash] || null;
+const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess' };
+const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', sys: 'sys', ports: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip' };
+const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
+const GRP_HEAD = { dev: ['Lập trình', 'Công cụ lập trình'], ai: ['AI', 'AI: dự án và phiên Claude'], sys: ['Máy', 'Máy: hệ thống và cổng'], clip: ['Kho', 'Kho: lịch sử chép và Két'] };
+// Every section opens on its first page: nothing remembers where the user was.
+const firstOf = g => Object.keys(TAB_GRP).find(k => TAB_GRP[k] === g);
+const tabFromHash = () => location.hash === '#dev' ? 'ts' : HASH_TAB[location.hash] || null;
+/* Rail and column links switch in place and keep the address in step, so a hash that is already current still switches.
+   A rail button opens the first page of its group. */
+function goTab(t) { setTab(t); history.replaceState(null, '', TAB_HASH[t] || '#') }
+document.querySelectorAll('.nav a[data-grp]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); goTab(firstOf(a.dataset.grp)) }));
+$('#subnav').addEventListener('click', e => {
+  const a = e.target.closest('a'); if (!a) return;
+  e.preventDefault();
+  goTab(a.dataset.tab);
+});
 window.addEventListener('hashchange', () => { const t = tabFromHash(); if (t) setTab(t) });
 
 /* ================= TIMESTAMP PAGE ================= */
@@ -1561,46 +2060,36 @@ function detail(ms) {
 }
 
 const tIn = $('#tIn'), tOut = $('#tOut');
+const D = ['dY', 'dMo', 'dD', 'dH', 'dMi', 'dS'].map(id => $('#' + id));
+/* One card, two inputs kept in step: the text box (timestamp, ObjectId or a written date) and the date fields.
+   Editing either one rewrites the other and the shared result below. */
+function tShow(ms, note) { tOut.innerHTML = `<p class="kind">${esc(note)}</p>` + detail(ms) }
+function fillFields(ms) {
+  const d = new Date(ms), u = $('#dZone').value === 'utc';
+  const v = u ? [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()]
+              : [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()];
+  D.forEach((i, k) => i.value = k ? pad(v[k]) : v[k]);
+}
 function t2d() {
   const s = tIn.value.trim(); LS.set('dt.t', s);
   if (!s) { tOut.innerHTML = ''; return }
   const p = parseTs(s);
-  if (!p) { tOut.innerHTML = '<p class="bad">Đây không phải timestamp. Nhập chữ số, ví dụ 1731200000, hoặc một Mongo ObjectId.</p>'; return }
-  tOut.innerHTML = `<p class="kind">Đọc là ${esc(p.kind)}</p>` + detail(p.ms);
-}
-
-const D = ['dY', 'dMo', 'dD', 'dH', 'dMi', 'dS'].map(id => $('#' + id));
-const dOut = $('#dOut');
-let dSource = 'fields';
-function d2tOut(ms, note) {
-  dOut.innerHTML = (note ? `<p class="kind">${esc(note)}</p>` : '') + `<div class="rows">
-    ${row('Unix giây', String(Math.floor(ms / 1000)))}
-    ${row('Unix mili-giây', String(ms))}
-    ${row('UTC', fms(ms, 'UTC'))}
-    ${row(TZL, `${fms(ms)} ${off(ms)}`)}
-    ${row('ISO 8601', new Date(ms).toISOString())}
-    ${row('Tương đối', rel(ms), ms)}
-  </div>`;
+  if (!p) { tOut.innerHTML = '<p class="bad">Không đọc được. Nhập chữ số như 1731200000, một Mongo ObjectId, hoặc ngày như 2026-11-10 17:00.</p>'; return }
+  fillFields(p.ms);
+  tShow(p.ms, 'Đọc là ' + p.kind);
 }
 function d2t() {
-  dSource = 'fields';
   const v = D.map(i => i.value.trim());
-  if (v.slice(0, 3).some(x => !x)) { dOut.innerHTML = ''; return }
-  if (v.some(x => x && !/^\d+$/.test(x))) { dOut.innerHTML = '<p class="bad">Các ô ngày giờ chỉ nhận chữ số.</p>'; return }
+  if (v.slice(0, 3).some(x => !x)) return;
+  if (v.some(x => x && !/^\d+$/.test(x))) { tOut.innerHTML = '<p class="bad">Các ô ngày giờ chỉ nhận chữ số.</p>'; return }
   const [Y, Mo, Dd, H, Mi, S] = v.map(x => +x || 0);
-  if (Mo < 1 || Mo > 12 || Dd < 1 || Dd > 31 || H > 23 || Mi > 59 || S > 59) { dOut.innerHTML = '<p class="bad">Tháng từ 1 đến 12, ngày 1–31, giờ 0–23, phút và giây 0–59.</p>'; return }
+  if (Mo < 1 || Mo > 12 || Dd < 1 || Dd > 31 || H > 23 || Mi > 59 || S > 59) { tOut.innerHTML = '<p class="bad">Tháng từ 1 đến 12, ngày 1–31, giờ 0–23, phút và giây 0–59.</p>'; return }
   const utc = $('#dZone').value === 'utc';
   const d = utc ? new Date(Date.UTC(2000, Mo - 1, Dd, H, Mi, S)) : new Date(2000, Mo - 1, Dd, H, Mi, S);
   utc ? d.setUTCFullYear(Y) : d.setFullYear(Y);
-  d2tOut(d.getTime(), utc ? 'Đọc theo UTC' : `Đọc theo giờ địa phương, ${TZ}`);
-}
-function d2tText() {
-  dSource = 'text';
-  const s = $('#dText').value.trim();
-  if (!s) { dOut.innerHTML = ''; return }
-  const p = parseTs(s);
-  if (!p) { dOut.innerHTML = '<p class="bad">Không đọc được ngày này. Thử 2026-11-10 17:00 hoặc 2026-11-10T10:00:00Z.</p>'; return }
-  d2tOut(p.ms, 'Đọc là ' + p.kind);
+  const ms = d.getTime();
+  tIn.value = String(state.ms ? ms : Math.floor(ms / 1000)); LS.set('dt.t', tIn.value);
+  tShow(ms, utc ? 'Từ các ô ngày giờ, đọc theo UTC' : `Từ các ô ngày giờ, đọc theo giờ địa phương, ${TZ}`);
 }
 function fillNow(inputs) {
   const d = new Date(), v = [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()];
@@ -1660,10 +2149,8 @@ function batch() {
 const onSubmit = (id, fn) => $(id).addEventListener('submit', e => { e.preventDefault(); fn() });
 onSubmit('#tForm', t2d); tIn.addEventListener('input', t2d);
 $('#tNow').onclick = () => { tIn.value = state.ms ? Date.now() : Math.floor(Date.now() / 1000); t2d() };
-$('#tClear').onclick = () => { tIn.value = ''; t2d(); tIn.focus() };
-onSubmit('#dForm', d2t); D.forEach(i => i.addEventListener('input', d2t)); $('#dZone').onchange = d2t;
-$('#dNow').onclick = () => { fillNow(D); d2t() };
-onSubmit('#dtForm', d2tText); $('#dText').addEventListener('input', d2tText);
+$('#tClear').onclick = () => { tIn.value = ''; D.forEach(i => i.value = ''); t2d(); tIn.focus() };
+onSubmit('#dForm', d2t); D.forEach(i => i.addEventListener('input', d2t)); $('#dZone').onchange = t2d;
 onSubmit('#seForm', se); S.forEach(i => i.addEventListener('input', se)); $('#seUnit').onchange = se; $('#sZone').onchange = se;
 onSubmit('#durForm', dur); $('#durIn').addEventListener('input', dur);
 $('#bIn').addEventListener('input', batch);
@@ -1683,7 +2170,7 @@ for (const page of ['#ts', '#enc', '#gen', '#sys']) {
 $('#ts').addEventListener('change', e => {
   if (!e.target.classList.contains('zsel')) return;
   state.zone = e.target.value; LS.set('dt.zone', state.zone);
-  t2d(); dSource === 'text' ? d2tText() : d2t();
+  t2d();
 });
 
 /* ================= JSON PAGE ================= */
@@ -1739,7 +2226,8 @@ function errInfo(raw, e) {
   const pos = line ? raw.split('\n').slice(0, line - 1).reduce((a, x) => a + x.length + 1, 0) + col - 1 : null;
   return { msg: msg + (line ? ` ở dòng ${line}, cột ${col}` : ''), line, pos };
 }
-function jvalidate() {
+function jvalidate() { jvalidate0(); heroJson() }
+function jvalidate0() {
   const s = jin.value;
   LS.set('dt.json', s.length < 2e6 ? s : '');
   J.dirty = true;
@@ -1934,10 +2422,6 @@ let jt;
 jin.addEventListener('input', () => { clearTimeout(jt); jt = setTimeout(jvalidate, jin.value.length > 2e4 ? 250 : 60) });
 jstatus.addEventListener('click', e => { if (e.target.id === 'goErr') goErr() });
 vmsg.addEventListener('click', e => { if (e.target.id === 'vGoErr') goErr(); if (e.target.id === 'vToText') setJTab('text') });
-$('#jPaste').onclick = async () => {
-  try { jin.value = await navigator.clipboard.readText(); jvalidate(); if (J.parsed) toast('Đã dán') }
-  catch { toast('Không đọc được clipboard. Bấm vào ô rồi nhấn ⌘V.'); jin.focus() }
-};
 $('#jCopy').onclick = () => copy(jin.value, 'JSON');
 $('#jFormat').onclick = () => { if (!J.parsed) return J.err ? goErr() : jin.focus(); jin.value = ser(J.parsed.v, INDENT[state.indent]); jvalidate() };
 $('#jMin').onclick = () => { if (!J.parsed) return J.err ? goErr() : jin.focus(); jin.value = ser(J.parsed.v, ''); jvalidate() };
@@ -2094,8 +2578,10 @@ function qs() {
 }
 $('#qsIn').oninput = qs;
 
-/* ---------- TRON ---------- */
-// Base58Check như ví TRON: 0x41 + 20 byte, thêm 4 byte đầu của sha256(sha256(...)).
+/* ================= Blockchain =================
+   Addresses: the network is recognised from the text and the checksum is verified (TRON base58check, EVM EIP-55,
+   Bitcoin base58check and bech32/bech32m, Solana base58 32 bytes). Units: whole-number math in BigInt, so no
+   amount is ever rounded. Nothing here goes to the network. */
 const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 function b58enc(bytes) {
   let n = 0n; for (const b of bytes) n = n * 256n + BigInt(b);
@@ -2112,58 +2598,152 @@ function b58dec(str) {
 }
 const unhex = h => Uint8Array.from(h.match(/../g).map(x => parseInt(x, 16)));
 const check4 = b => sha256(sha256(b)).slice(0, 4);
-function trAddr() {
-  const o = $('#trAddrOut'), v = $('#trAddr').value.trim();
-  if (!v) return o.innerHTML = '';
-  let body;
-  if (/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(v)) {
-    let raw; try { raw = b58dec(v) } catch (e) { return o.innerHTML = bad(e.message) }
-    if (raw.length !== 25) return o.innerHTML = bad('Giải mã ra không đủ 25 byte, địa chỉ bị sai.');
-    body = raw.slice(0, 21);
-    if (hex(check4(body)) !== hex(raw.slice(21))) return o.innerHTML = bad('Checksum sai: có ký tự bị gõ nhầm hoặc thiếu. Đừng gửi tiền tới địa chỉ này.');
-  } else if (/^(0x)?(41)?[0-9a-fA-F]{40}$/.test(v)) {
-    const h = v.replace(/^0x/, '').toLowerCase();
-    body = unhex(h.length === 42 ? h : '41' + h);
-    if (h.length === 42 && !h.startsWith('41')) return o.innerHTML = bad('Hex 21 byte của TRON phải bắt đầu bằng 41.');
-  } else if (/^T/.test(v)) {
-    return o.innerHTML = bad(`Địa chỉ base58 của TRON dài 34 ký tự; chuỗi này dài ${v.length}.`);
-  } else {
-    return o.innerHTML = bad('Không nhận ra: cần địa chỉ bắt đầu bằng T (34 ký tự), hoặc hex 41… (42 ký tự), hoặc 0x… (40 ký tự sau 0x).');
-  }
-  const h20 = hex(body.slice(1));
-  o.innerHTML = `<div class="sub-h"><span class="badge ok">Địa chỉ hợp lệ, checksum đúng</span></div>
-    <div class="rows">${row('Base58', b58enc(Uint8Array.from([...body, ...check4(body)])))}${row('Hex TRON', '41' + h20)}${row('Hex EVM', '0x' + h20)}</div>`;
-}
-$('#trAddr').oninput = trAddr;
 
-const SUN_PER_TRX = 1000000n;
-const group3 = s => s.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-function trxText(sun) {
-  const neg = sun < 0n, a = neg ? -sun : sun;
-  const frac = (a % SUN_PER_TRX).toString().padStart(6, '0').replace(/0+$/, '');
-  return (neg ? '-' : '') + (a / SUN_PER_TRX).toString() + (frac ? '.' + frac : '');
-}
-const trUnit = segBind('#trUnit', 'dt.trunit', 'trx', trAmt);
-function trAmt() {
-  const o = $('#trAmtOut'), unit = trUnit();
-  $('#trAmt').placeholder = unit === 'trx' ? 'VD: 12.5' : 'VD: 12500000';
-  const v = $('#trAmt').value.replace(/[\s_,]/g, '');
-  if (!v) return o.innerHTML = '';
-  const m = /^(-?)(\d*)(?:\.(\d*))?$/.exec(v);
-  if (!m || (!m[2] && !m[3])) return o.innerHTML = bad('Chỉ nhập số, VD: 12.5');
-  let sun;
-  if (unit === 'sun') {
-    if (m[3] && /[1-9]/.test(m[3])) return o.innerHTML = bad('SUN là đơn vị nhỏ nhất nên phải là số nguyên.');
-    sun = BigInt(m[1] + (m[2] || '0'));
-  } else {
-    const frac = m[3] || '';
-    if (frac.replace(/0+$/, '').length > 6) return o.innerHTML = bad('TRX chỉ có 6 chữ số thập phân (1 SUN = 0.000001 TRX). Phần lẻ hơn thế không tồn tại trên chain.');
-    sun = BigInt(m[1] + (m[2] || '0')) * SUN_PER_TRX + BigInt((frac + '000000').slice(0, 6)) * (m[1] ? -1n : 1n);
+/* Keccak-256 (the pre-standard SHA-3 Ethereum uses), for EIP-55 checksums. BigInt lanes: slow, but it hashes 40 bytes. */
+const KC_RC = ['1', '8082', '800000000000808a', '8000000080008000', '808b', '80000001', '8000000080008081', '8000000000008009', '8a', '88', '80008009', '8000000a',
+  '8000808b', '800000000000008b', '8000000000008089', '8000000000008003', '8000000000008002', '8000000000000080', '800a', '800000008000000a', '8000000080008081', '8000000000008080', '80000001', '8000000080008008'].map(x => BigInt('0x' + x));
+const KC_R = [0, 1, 62, 28, 27, 36, 44, 6, 55, 20, 3, 10, 43, 25, 39, 41, 45, 15, 21, 8, 18, 2, 61, 56, 14];
+const M64 = (1n << 64n) - 1n;
+const rotl64 = (v, n) => n ? ((v << BigInt(n)) | (v >> BigInt(64 - n))) & M64 : v;
+function keccak256(bytes) {
+  const rate = 136, p = new Uint8Array(Math.ceil((bytes.length + 1) / rate) * rate);
+  p.set(bytes); p[bytes.length] ^= 0x01; p[p.length - 1] ^= 0x80;
+  const A = new Array(25).fill(0n);
+  for (let off = 0; off < p.length; off += rate) {
+    for (let i = 0; i < rate / 8; i++) { let v = 0n; for (let k = 7; k >= 0; k--) v = (v << 8n) | BigInt(p[off + i * 8 + k]); A[i] ^= v }
+    for (let r = 0; r < 24; r++) {
+      const C = [0, 1, 2, 3, 4].map(x => A[x] ^ A[x + 5] ^ A[x + 10] ^ A[x + 15] ^ A[x + 20]);
+      for (let x = 0; x < 5; x++) { const d = C[(x + 4) % 5] ^ rotl64(C[(x + 1) % 5], 1); for (let y = 0; y < 25; y += 5) A[x + y] ^= d }
+      const B = new Array(25);
+      for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) B[y + 5 * ((2 * x + 3 * y) % 5)] = rotl64(A[x + 5 * y], KC_R[x + 5 * y]);
+      for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) A[x + 5 * y] = B[x + 5 * y] ^ (~B[(x + 1) % 5 + 5 * y] & M64 & B[(x + 2) % 5 + 5 * y]);
+      A[0] ^= KC_RC[r];
+    }
   }
-  const t = trxText(sun);
-  o.innerHTML = `<div class="rows">${row('SUN', sun.toString())}${row('TRX', t)}${row('SUN, có dấu chấm nhóm', group3(sun.toString()))}</div>`;
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) out[i] = Number((A[i >> 3] >> BigInt(8 * (i & 7))) & 0xffn);
+  return out;
 }
-$('#trAmt').oninput = trAmt;
+/* EIP-55: a hex letter is upper case where the keccak of the lower-case address has a nibble ≥ 8. */
+function eip55(h40) {
+  const l = h40.toLowerCase(), k = hex(keccak256(new TextEncoder().encode(l)));
+  return '0x' + [...l].map((c, i) => parseInt(k[i], 16) >= 8 ? c.toUpperCase() : c).join('');
+}
+
+/* Bech32 / bech32m (BIP-173, BIP-350) for bc1… and tb1… addresses. */
+const B32 = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+function b32polymod(v) {
+  const G = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3]; let c = 1;
+  for (const x of v) { const b = c >>> 25; c = ((c & 0x1ffffff) << 5) ^ x; for (let i = 0; i < 5; i++) if ((b >>> i) & 1) c ^= G[i] }
+  return c >>> 0;
+}
+function bech32Decode(s) {
+  if (s !== s.toLowerCase() && s !== s.toUpperCase()) return { err: 'Bech32 không được trộn chữ hoa và chữ thường.' };
+  s = s.toLowerCase();
+  const pos = s.lastIndexOf('1'); if (pos < 1 || s.length - pos < 7) return { err: 'Thiếu phần dữ liệu sau “1”.' };
+  const hrp = s.slice(0, pos), data = [...s.slice(pos + 1)].map(c => B32.indexOf(c));
+  if (data.includes(-1)) return { err: 'Có ký tự ngoài bảng bech32 (không dùng 1, b, i, o).' };
+  const exp = [...[...hrp].map(c => c.charCodeAt(0) >> 5), 0, ...[...hrp].map(c => c.charCodeAt(0) & 31)];
+  const chk = b32polymod([...exp, ...data]);
+  const ver = data[0], kind = chk === 1 ? 'bech32' : chk === 0x2bc830a3 ? 'bech32m' : null;
+  if (!kind) return { err: 'Checksum sai: có ký tự bị gõ nhầm hoặc thiếu. Đừng gửi tiền tới địa chỉ này.' };
+  if ((ver === 0) !== (kind === 'bech32')) return { err: `Phiên bản witness ${ver} phải dùng ${ver === 0 ? 'bech32' : 'bech32m'}.` };
+  let acc = 0, bits = 0; const prog = [];
+  for (const x of data.slice(1, -6)) { acc = (acc << 5) | x; bits += 5; while (bits >= 8) { bits -= 8; prog.push((acc >> bits) & 255) } }
+  return { hrp, ver, prog };
+}
+
+function chainAddr() {
+  const o = $('#chAddrOut'), v = $('#chAddr').value.trim();
+  if (!v) return o.innerHTML = '';
+  const ok = (net, note, rows) => o.innerHTML = `<div class="sub-h"><span class="badge">${esc(net)}</span><span class="badge ok">${esc(note)}</span></div><div class="rows">${rows.join('')}</div>`;
+  // TRON: T… base58check, or hex 41… (21 bytes)
+  if (/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(v) || /^41[0-9a-fA-F]{40}$/.test(v)) {
+    let body;
+    if (v[0] === 'T') {
+      let raw; try { raw = b58dec(v) } catch (e) { return o.innerHTML = bad(e.message) }
+      if (raw.length !== 25 || raw[0] !== 0x41) return o.innerHTML = bad('Giải mã ra không đúng 25 byte bắt đầu bằng 0x41: địa chỉ bị sai.');
+      body = raw.slice(0, 21);
+      if (hex(check4(body)) !== hex(raw.slice(21))) return o.innerHTML = bad('Checksum sai: có ký tự bị gõ nhầm hoặc thiếu. Đừng gửi tiền tới địa chỉ này.');
+    } else body = unhex(v.toLowerCase());
+    const h20 = hex(body.slice(1));
+    return ok('TRON', 'Hợp lệ, checksum đúng', [row('Base58', b58enc(Uint8Array.from([...body, ...check4(body)]))), row('Hex TRON', '41' + h20), row('Cùng 20 byte dạng EVM', eip55(h20))]);
+  }
+  // EVM: 0x + 40 hex (Ethereum, BNB Chain, Polygon, Arbitrum…)
+  if (/^0x[0-9a-fA-F]{40}$/.test(v)) {
+    const h = v.slice(2), mixed = h !== h.toLowerCase() && h !== h.toUpperCase(), sum = eip55(h);
+    if (mixed && sum !== v) return o.innerHTML = bad(`Checksum EIP-55 sai (chữ hoa thường không khớp): có ký tự bị gõ nhầm. Đúng phải là ${sum} nếu 40 ký tự này đúng.`);
+    const body = unhex('41' + h.toLowerCase());
+    return ok('EVM: Ethereum, BNB Chain, Polygon…', mixed ? 'Hợp lệ, checksum EIP-55 đúng' : 'Hợp lệ (viết một kiểu chữ nên không có checksum để kiểm)',
+      [row('Có checksum EIP-55', sum), row('Chữ thường', '0x' + h.toLowerCase()), row('Cùng 20 byte dạng TRON', b58enc(Uint8Array.from([...body, ...check4(body)])))]);
+  }
+  // Bitcoin bech32: bc1… / tb1…
+  if (/^(bc|tb|bcrt)1/i.test(v)) {
+    const d = bech32Decode(v); if (d.err) return o.innerHTML = bad(d.err);
+    const type = d.ver === 0 ? (d.prog.length === 20 ? 'P2WPKH (SegWit, một khoá)' : d.prog.length === 32 ? 'P2WSH (SegWit, script)' : null) : d.ver === 1 && d.prog.length === 32 ? 'P2TR (Taproot)' : `witness v${d.ver}`;
+    if (!type) return o.innerHTML = bad(`Witness v0 phải dài 20 hoặc 32 byte; địa chỉ này ${d.prog.length} byte.`);
+    return ok(`Bitcoin ${d.hrp === 'bc' ? 'mainnet' : 'testnet'}`, 'Hợp lệ, checksum đúng', [row('Loại', type), row('Witness program', hex(Uint8Array.from(d.prog)))]);
+  }
+  // base58: Bitcoin legacy (25 bytes with checksum) or Solana (32 bytes, no checksum)
+  if (/^[1-9A-HJ-NP-Za-km-z]{25,44}$/.test(v)) {
+    let raw; try { raw = b58dec(v) } catch (e) { return o.innerHTML = bad(e.message) }
+    if (raw.length === 25 && hex(check4(raw.slice(0, 21))) === hex(raw.slice(21))) {
+      const BTC = { 0: 'Bitcoin mainnet, P2PKH (bắt đầu bằng 1)', 5: 'Bitcoin mainnet, P2SH (bắt đầu bằng 3)', 0x6f: 'Bitcoin testnet, P2PKH', 0xc4: 'Bitcoin testnet, P2SH' };
+      const net = BTC[raw[0]] || `Base58Check, phiên bản 0x${raw[0].toString(16)}`;
+      return ok(net, 'Hợp lệ, checksum đúng', [row('Hash160', hex(raw.slice(1, 21)))]);
+    }
+    if (raw.length === 32) return o.innerHTML = `<div class="sub-h"><span class="badge">Solana</span><span class="badge">32 byte, đúng độ dài</span></div>
+      <p class="help">Địa chỉ Solana không có checksum nên chỉ kiểm được độ dài và bảng ký tự; gõ nhầm một ký tự vẫn ra một địa chỉ “hợp lệ” khác.</p><div class="rows">${row('Hex', hex(raw))}</div>`;
+    return o.innerHTML = bad(raw.length === 25 ? 'Base58Check 25 byte nhưng checksum sai: có ký tự bị gõ nhầm.' : `Base58 giải ra ${raw.length} byte: không khớp TRON, Bitcoin hay Solana.`);
+  }
+  if (/^T/.test(v)) return o.innerHTML = bad(`Địa chỉ TRON dài 34 ký tự; chuỗi này dài ${v.length}.`);
+  if (/^0x/i.test(v)) return o.innerHTML = bad(`Địa chỉ EVM là 0x + 40 ký tự hex; chuỗi này có ${v.length - 2} ký tự sau 0x.`);
+  o.innerHTML = bad('Không nhận ra. Hỗ trợ: TRON (T…, 41…), EVM (0x…), Bitcoin (1…, 3…, bc1…), Solana.');
+}
+$('#chAddr').oninput = chainAddr;
+
+/* Units: each network's units with their number of decimals. The amount is kept as an integer of the smallest unit. */
+const NETS = {
+  tron: { label: 'TRON', units: [['TRX', 6], ['SUN', 0]], note: '1 TRX = 1.000.000 SUN. Energy và bandwidth tính phí bằng SUN.' },
+  evm: { label: 'EVM', units: [['ETH', 18], ['Gwei', 9], ['Wei', 0]], note: 'Ethereum, BNB Chain, Polygon, Arbitrum… cùng 18 chữ số thập phân. Phí gas thường ghi bằng Gwei.' },
+  btc: { label: 'Bitcoin', units: [['BTC', 8], ['sat', 0]], note: '1 BTC = 100.000.000 satoshi.' },
+  sol: { label: 'Solana', units: [['SOL', 9], ['lamport', 0]], note: '1 SOL = 1.000.000.000 lamport.' },
+};
+function toSmallest(text, dec) {
+  const m = /^(-?)(\d*)(?:\.(\d*))?$/.exec(text);
+  if (!m || (!m[2] && !m[3])) return { err: 'Chỉ nhập số, VD: 12.5' };
+  const frac = (m[3] || '').replace(/0+$/, '');
+  if (frac.length > dec) return { err: dec ? `Đơn vị này chỉ có ${dec} chữ số thập phân; phần lẻ hơn không tồn tại trên chain.` : 'Đây là đơn vị nhỏ nhất nên phải là số nguyên.' };
+  const v = BigInt((m[2] || '0') + frac.padEnd(dec, '0'));
+  return { v: m[1] ? -v : v };
+}
+function fromSmallest(v, dec) {
+  const neg = v < 0n, a = (neg ? -v : v).toString().padStart(dec + 1, '0');
+  const int = a.slice(0, a.length - dec), frac = dec ? a.slice(-dec).replace(/0+$/, '') : '';
+  return (neg ? '-' : '') + int + (frac ? '.' + frac : '');
+}
+/* Shown the Vietnamese way (1.234.567,5); copied as the plain number a program reads (1234567.5). */
+const viAmount = s => { const [i, f] = s.split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (f ? ',' + f : '') };
+let chainNet = LS.get('dt.cnet', 'tron'), chainUnit = LS.get('dt.cunit', '');
+function chainUnitsBar() {
+  const n = NETS[chainNet] || NETS.tron;
+  if (!n.units.some(u => u[0] === chainUnit)) chainUnit = n.units[0][0];
+  $('#chNet').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === chainNet));
+  $('#chUnit').innerHTML = n.units.map(([u]) => `<button type="button" data-v="${u}" aria-pressed="${u === chainUnit}">${u}</button>`).join('');
+  $('#chNote').textContent = n.note + ' Khi nhập, dấu chấm là phần thập phân (12.5); dấu phẩy, dấu cách, gạch dưới được bỏ qua. Kết quả hiện kiểu Việt (1.234,5), bấm vào dòng để chép dạng số 1234.5.';
+}
+function chainAmt() {
+  const n = NETS[chainNet] || NETS.tron, o = $('#chAmtOut'), dec = n.units.find(u => u[0] === chainUnit)[1];
+  $('#chAmt').placeholder = dec ? 'VD: 12.5' : 'VD: 12500000';
+  const t = $('#chAmt').value.replace(/[\s_,]/g, '');
+  if (!t) return o.innerHTML = '';
+  const r = toSmallest(t, dec); if (r.err) return o.innerHTML = bad(r.err);
+  o.innerHTML = `<div class="rows">${n.units.map(([u, d]) => { const s = fromSmallest(r.v, d); return row(u, viAmount(s), null, s) }).join('')}</div>`;
+}
+$('#chNet').onclick = e => { const b = e.target.closest('button'); if (!b) return; chainNet = b.dataset.v; LS.set('dt.cnet', chainNet); chainUnitsBar(); chainAmt() };
+$('#chUnit').onclick = e => { const b = e.target.closest('button'); if (!b) return; chainUnit = b.dataset.v; LS.set('dt.cunit', chainUnit); chainUnitsBar(); chainAmt() };
+$('#chAmt').oninput = chainAmt;
+chainUnitsBar();
 
 /* ---------- Regex ----------
    Trong app: chạy qua bridge "rx" (JSContext riêng, JSC tự cắt sau 0,4 s). Ngoài app: Web Worker, quá 400 ms thì huỷ: một biểu thức backtracking thảm hoạ như (a+)+$ treo được cả
@@ -2406,8 +2986,8 @@ document.addEventListener('paste', e => {
   const t = e.clipboardData?.getData('text'); if (t == null) return;
   e.preventDefault();
   const looksJSON = /^\s*[\[{]/.test(t);
-  if (/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(t.trim())) {
-    location.hash = '#encode'; setTab('enc'); showGroupOf($('#trAddr')); $('#trAddr').value = t.trim(); trAddr(); $('#trAddr').focus();
+  if (/^(T[1-9A-HJ-NP-Za-km-z]{33}|0x[0-9a-fA-F]{40}|(bc|tb)1[0-9a-z]{20,})$/.test(t.trim())) {
+    location.hash = '#chain'; setTab('chain'); showGroupOf($('#chAddr')); $('#chAddr').value = t.trim(); chainAddr(); $('#chAddr').focus();
   } else if (JWT_RE.test(t.trim())) {
     location.hash = '#encode'; setTab('enc'); showGroupOf(jwtIn); jwtIn.value = t.trim(); jwt(); jwtIn.focus();
   } else if (document.body.dataset.tab === 'json' || looksJSON) {
@@ -3279,6 +3859,9 @@ window.setStats = s => {
   if (bads.length) pill(all, 'bad', bads[0][0], `${bads.length} mục nguy hiểm`);
   else if (warns.length) pill(all, 'warn', warns[0][0], `${warns.length} mục cần chú ý`);
   else pill(all, 'ok', 'cpu', 'Mọi chỉ số bình thường');
+  SYS_ALERT.bad = bads.length; SYS_ALERT.warn = warns.length; sysRail();
+  heroSet('sys', { label: 'CPU', big: Math.round(s.cpu.total), unit: '%', tone: cl,
+    subs: [['RAM', pct(s.ram.percent), '', ramL], s.disk && ['SSD trống', Math.round(s.disk.free / 1e9), 'GB']] });
 
   // Sidebar summary (same 3 colours)
   const mini = (id, key, p, label) => { const l0 = levelOf(key, s), l = !l0 || l0 === 'info' ? 'ok' : l0, v = $('#' + id);
@@ -3298,7 +3881,7 @@ window.setStats = s => {
   }
 };
 window.setPublicIP = ip => { SYS.publicBusy = false; SYS.publicIP = ip || null; SYS.publicAt = Date.now(); SYS.publicSig = SYS.netSigNow; if (!ip) toast('Không kết nối được dịch vụ tra IP. Thử lại sau.'); if (SYS.last) setStats(SYS.last) };
-$('#mini').onclick = () => { location.hash = '#system'; setTab('sys') };
+$('#mini').onclick = () => goTab('sys');
 
 /* ================= custom dropdown (custom-dropdown) =================
    Each <select class="sel|zsel"> is wrapped: the select stays in the DOM, hidden, and keeps .value and change events
@@ -3391,7 +3974,7 @@ $('#bIn').value = LS.get('dt.batch', '');
 jin.value = LS.get('dt.json', LS.get('dt.input', '').trim().startsWith('{') ? LS.get('dt.input', '') : '');
 fillNow(D);
 const now = new Date(); S[0].value = now.getFullYear(); S[1].value = pad(now.getMonth() + 1); S[2].value = pad(now.getDate());
-tick(true); t2d(); if (prefilled) LS.set('dt.t', ''); d2t(); se(); batch(); jvalidate();
+tick(true); t2d(); if (prefilled) LS.set('dt.t', ''); se(); batch(); jvalidate();
 b64(); urlc(); genUuid(); genOid(); genSec();
 J.tab = J.tab === 'viewer' ? 'viewer' : 'text';
 $('#json').dataset.jt = J.tab;
@@ -3399,8 +3982,9 @@ document.querySelectorAll('.jtabs button').forEach(b => b.setAttribute('aria-sel
 document.querySelectorAll('.dd > select').forEach(x => x._ddPaint());
 $('#ngAi').hidden = !nowBridge();
 requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
-{ const t = tabFromHash() || LS.get('dt.tab', 'ts'); setTab((t === 'sys' && !window.webkit?.messageHandlers?.sys) || (t === 'now' && !nowBridge()) || (t === 'clip' && !clipBridge()) ? 'ts' : t) }
+{ const t = tabFromHash() || 'ts'; const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) ? 'ts' : t) }
 $('#ngClip').hidden = !clipBridge();
+if (!vaultBridge()) $('#navVault').remove();
 </script>
 </body>
 </html>

@@ -16,7 +16,7 @@ final class SelectionGrabber {
 
     func grab() async throws -> String {
         guard Paster.hasPermission else {
-            throw TranslateError(message: "Cần quyền Trợ năng để lấy text đang bôi đen (tab Clip › Tự dán › Cấp quyền), rồi thoát và mở lại Dev Tools.")
+            throw TranslateError(message: "Cần quyền Trợ năng để lấy text đang bôi đen (Kho › Lịch sử › Cấp quyền), rồi thoát và mở lại Dev Tools.")
         }
         // Still-held ⌃⇧ from the hotkey would turn our ⌘C into ⌃⇧⌘C: wait until ⌃, ⌘ and ⇧ are all up.
         guard await waitForModifiersReleased(timeout: 1.5) else {

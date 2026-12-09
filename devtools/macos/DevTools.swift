@@ -20,15 +20,21 @@ final class ClipBridge: NSObject, WKScriptMessageHandlerWithReply {
     }
 }
 
-/// Page → app messages from the NOW tab: "open" → show the NOW view if the server answers (replies whether it
-/// did), "close" → hide it, "restart" → restart the server, then reply whether it answers.
+/// Page → app messages from the AI tabs: {open: "overview" | "sessions"} → show that screen of the NOW view if the
+/// server answers (replies whether it did), "close" → hide it, "restart" → restart the server, then reply whether it
+/// answers. Each AI tab is a screen of the NOW page shown in place, never a link out to the full dashboard.
 final class NowBridge: NSObject, WKScriptMessageHandlerWithReply {
-    var onOpen: (@escaping (Bool) -> Void) -> Void = { $0(false) }
+    var onOpen: (String, @escaping (Bool) -> Void) -> Void = { $1(false) }
     var onClose: () -> Void = {}
+    static let views: Set<String> = ["overview", "sessions"]
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
+        if let d = m.body as? [String: Any], let view = d["open"] as? String {
+            guard Self.views.contains(view) else { return replyHandler(nil, "unknown view") }
+            return onOpen(view) { replyHandler($0, nil) }
+        }
         switch m.body as? String {
-        case "open": onOpen { replyHandler($0, nil) }
+        case "open": onOpen("overview") { replyHandler($0, nil) }
         case "close": onClose(); replyHandler(true, nil)
         case "restart": NowClient.restartServer { NowClient.ping { replyHandler($0, nil) } }
         default: replyHandler(nil, "unknown message")
@@ -74,6 +80,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// Created on first use, emptied (about:blank) whenever it is hidden so nothing polls while unseen.
     var nowWeb: WKWebView?
     static let railWidth: CGFloat = 56
+    /// The page's second column (index.html: `grid-template-columns:56px 160px …`). The NOW view sits right of both.
+    static let subnavWidth: CGFloat = 160
+    /// Height of the page header in index.html (`--hero-h`); the NOW view sits below it.
+    static let heroHeight: CGFloat = 120
 
     // CPU/RAM (Stats/*.swift). Sampled every `statsInterval` (1/2/5 s, Scan Speed menu, default 2 s);
     // the timer runs in .common mode so the dashboard keeps updating while the right-click menu is open.
@@ -138,6 +148,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         ucc.addScriptMessageHandler(portsBridge, contentWorld: .page, name: "ports")
         ucc.addScriptMessageHandler(RegexBridge(), contentWorld: .page, name: "rx")
         ucc.addScriptMessageHandler(ClipHistoryBridge(clipController), contentWorld: .page, name: "cliphist")
+        // Két (vault): names only cross into the page; values go from the keychain to the pasteboard.
+        let vault = VaultController(clip: clipController)
+        vault.onChange = { [weak self] in self?.web.evaluateJavaScript("window.vaultLoad && vaultLoad()") }
+        vault.onNotice = { [weak self] text in
+            guard let data = try? JSONSerialization.data(withJSONObject: [text]),
+                  let json = String(data: data, encoding: .utf8) else { return }
+            self?.web.evaluateJavaScript("window.toast && toast(\(json)[0])")
+        }
+        ucc.addScriptMessageHandler(VaultBridge(vault), contentWorld: .page, name: "vault")
         ucc.addUserScript(WKUserScript(source: """
           Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
             writeText: t => window.webkit.messageHandlers.clip.postMessage({ write: String(t) }),
@@ -148,7 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         cfg.userContentController = ucc
         cfg.websiteDataStore = .default()
 
-        web = WKWebView(frame: NSRect(x: 0, y: 0, width: 880, height: 600), configuration: cfg)
+        web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1040, height: 600), configuration: cfg)
         let html = Bundle.main.url(forResource: "index", withExtension: "html")!
         web.navigationDelegate = self
         web.loadFileURL(html, allowingReadAccessTo: html.deletingLastPathComponent())
@@ -157,7 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let box = NSView(frame: web.frame)
         web.autoresizingMask = [.width, .height]
         box.addSubview(web)
-        nowBridge.onOpen = { [weak self] done in self?.openNowView(done) ?? done(false) }
+        nowBridge.onOpen = { [weak self] view, done in self?.openNowView(view: view, done) ?? done(false) }
         nowBridge.onClose = { [weak self] in self?.closeNowView() }
         let vc = NSViewController(); vc.view = box
         popover.contentViewController = vc
@@ -174,7 +193,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             b.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
         // --selftest / --probe-now run as a second copy next to the real app: no second icon in the menu bar.
-        if selfTest || CommandLine.arguments.contains("--probe-now") { item.isVisible = false }
+        // macOS saves isVisible under the item's autosave name, so a test copy hides its own name, never the real one's.
+        if selfTest || CommandLine.arguments.contains("--probe-now") || CommandLine.arguments.contains("--probe-tab") {
+            item.autosaveName = "devtools.test"
+            item.isVisible = false
+        } else {
+            item.isVisible = true   // undo a hidden state an older test build saved under the real name
+        }
         registerHotKey()
         clipController.start()
         // The Clip tab repaints itself when a new clip arrives; picking a clip closes the panel and hands focus back for the paste.
@@ -196,9 +221,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         nowTimer = t
     }
 
+    /// Runs even when the menu bar hides the quota: the AI page header and rail badge use the same reading.
     func refreshNowBadge() {
-        guard showQuota else { return }
-        NowClient.fetchBadge { [weak self] b in self?.nowBadge = b; self?.updateStatusImage() }
+        NowClient.fetchBadge { [weak self] b in self?.nowBadge = b; self?.updateStatusImage(); self?.pushNowAlertToPage() }
+    }
+
+    /// The AI section's rail badge and the awake-session count on its "Phiên" link (window.setAiAlert in index.html).
+    func pushNowAlertToPage() {
+        guard loaded else { return }
+        let b = nowBadge
+        let week: Any = b.live && b.weekUsed != nil
+            ? ["used": b.weekUsed!, "exhaustInMs": b.weekExhaustMs as Any? ?? NSNull(), "known": b.weekKnown] as [String: Any] : NSNull()
+        let a: [String: Any] = ["level": b.alertLevel ?? "", "say": b.alertSay ?? "", "note": b.note ?? "", "awake": b.live ? b.awake : 0, "live": b.live, "week": week]
+        guard let data = try? JSONSerialization.data(withJSONObject: a), let json = String(data: data, encoding: .utf8) else { return }
+        web.evaluateJavaScript("window.setAiAlert && setAiAlert(\(json))")
     }
 
     @objc func toggleShowQuota() { showQuota.toggle(); updateStatusImage(); refreshNowBadge() }
@@ -219,7 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     /// The view comes up transparent and fades in once its page has loaded (revealNowView), so the panel never
     /// shows it half drawn and then snaps.
-    func openNowView(_ done: @escaping (Bool) -> Void) {
+    func openNowView(view: String = "overview", _ done: @escaping (Bool) -> Void) {
         let asked = nowGen
         NowClient.ping { [weak self] up in
             guard let self, up, asked == self.nowGen else { return done(false) }   // closed while pinging
@@ -230,7 +266,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             self.nowOpenDone = done
             v.alphaValue = 0
             v.isHidden = false
-            v.load(URLRequest(url: URL(string: "\(NowClient.base)/popover.html")!))
+            let page = view == "overview" ? "popover.html?header=0" : "popover.html?view=\(view)&header=0"
+            v.load(URLRequest(url: URL(string: "\(NowClient.base)/\(page)")!))
             // A page that never reports back is shown anyway after 4 s.
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
                 guard let self, gen == self.nowGen else { return }
@@ -272,7 +309,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func makeNowWeb() -> WKWebView {
         let box = popover.contentViewController!.view
         let r = box.bounds
-        let v = WKWebView(frame: NSRect(x: Self.railWidth, y: 0, width: r.width - Self.railWidth, height: r.height),
+        let left = Self.railWidth + Self.subnavWidth
+        // The page header (index.html, .hero.pg, fixed height) stays visible above the NOW view.
+        let v = WKWebView(frame: NSRect(x: left, y: 0, width: r.width - left, height: r.height - Self.heroHeight),
                           configuration: WKWebViewConfiguration())
         v.autoresizingMask = [.width, .height]
         v.navigationDelegate = self
@@ -631,7 +670,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if let t = pendingTab { pendingTab = nil; switchTab(t) }
         if popover.isShown { w.evaluateJavaScript("nowPanelShown(true)") }
         pushStatsToPage()
+        pushNowAlertToPage()
         if let i = CommandLine.arguments.firstIndex(of: "--probe-now") { probeNow(w, png: CommandLine.arguments.dropFirst(i + 1).first); return }
+        if let i = CommandLine.arguments.firstIndex(of: "--probe-tab") {
+            let args = Array(CommandLine.arguments.dropFirst(i + 1))
+            probeTab(w, tab: args.first ?? "sys", png: args.dropFirst().first); return
+        }
         guard selfTest else { return }
         // Two samples (≥ 2 s) are needed before rates exist: push, then read back what the System tab shows.
         refreshStats()
@@ -652,7 +696,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             print("selftest:", (try? r.get()) as Any)
             // Clipboard stack: the page's writeText above went through the pasteboard, so the watcher must have it.
             let titles = (clipController.snapshot()["items"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
-            print("clip:", titles.contains("devtools-selftest") ? "ghi được, tab Clip có mục vừa chép" : "KHÔNG thấy mục vừa chép", "·", titles.count, "mục")
+            print("clip:", titles.contains("devtools-selftest") ? "ghi được, tab Lịch sử có mục vừa chép" : "KHÔNG thấy mục vừa chép", "·", titles.count, "mục")
             NSPasteboard.general.clearContents()
             if let saved { NSPasteboard.general.setString(saved, forType: .string) }
             // Open ports: the advice for each listener, and a real HTTP probe from inside the bundle (ATS applies here).
@@ -689,12 +733,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
     }
 
+    /// `DevTools --probe-tab sys [file.png]`: open a tab as if the panel were shown, wait for two stat samples,
+    /// print page errors and layout, save a snapshot of the web view, then quit.
+    func probeTab(_ w: WKWebView, tab: String, png: String?) {
+        w.evaluateJavaScript("window.__errs = []; addEventListener('error', e => __errs.push(e.message + ' @' + e.lineno + ' ' + (e.error?.stack || ''))); " +
+                             "for (const n of ['setStats', 'nowPanelShown', 'setPublicIP']) { const f = window[n]; if (f) window[n] = (...a) => { try { return f(...a) } catch (err) { __errs.push(n + ': ' + err.message + ' ' + (err.stack || '').slice(0, 400)) } } } " +
+                             "try { setTab('\(tab)'); nowPanelShown(true) } catch (err) { __errs.push('setTab: ' + err.message + ' ' + err.stack) }")
+        refreshStats(); pushStatsToPage()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [self] in
+            refreshStats(); pushStatsToPage()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                // A web view that is never on screen does not run CSS animations: the tab would stay at the fade's opacity 0.
+                w.evaluateJavaScript("document.getElementById('\(tab)').style.animation = 'none'")
+                let js = "JSON.stringify({ tab: document.body.dataset.tab, errs: __errs, h: document.getElementById('\(tab)')?.getBoundingClientRect().height, " +
+                         "vis: getComputedStyle(document.getElementById('\(tab)')).display, now: !!(window.nowLive), " +
+                         "op: [...document.querySelectorAll('#content, #\(tab), #\(tab) > *')].slice(0, 6).map(e => (e.id || e.className) + ':' + getComputedStyle(e).opacity + '/' + getComputedStyle(e).visibility + '/' + Math.round(e.getBoundingClientRect().top)), " +
+                         "at: (document.elementFromPoint(500, 200)?.outerHTML || '').slice(0, 120), scroll: document.getElementById('content').scrollTop })"
+                w.evaluateJavaScript(js) { r, e in
+                    print("probe-tab:", r ?? e as Any, "· now view:", self.nowWeb.map { $0.isHidden ? "hidden" : "shown" } ?? "none")
+                    w.takeSnapshot(with: nil) { img, _ in
+                        if let png, let img, let tiff = img.tiffRepresentation,
+                           let data = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                            try? data.write(to: URL(fileURLWithPath: png))
+                        }
+                        exit(0)
+                    }
+                }
+            }
+        }
+    }
+
     // devtools://json and devtools://timestamp (used by the widget) open the panel on that tab.
     var loaded = false
     var pendingTab: String?
     @objc func handleURL(_ e: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let s = e.paramDescriptor(forKeyword: keyDirectObject)?.stringValue, let u = URL(string: s) else { return }
-        let tab = ["json": "json", "encode": "enc", "generate": "gen", "system": "sys", "now": "now"][u.host ?? ""] ?? "ts"
+        let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "system": "sys", "ports": "ports", "clip-settings": "clipset", "now": "now"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }
             show()

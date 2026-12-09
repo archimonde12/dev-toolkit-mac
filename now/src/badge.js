@@ -67,6 +67,17 @@ export function badgeOf(s, now = Date.now(), pet = null) {
       // đi dò, trong khi câu trả lời nằm sẵn ở `/api/state`. `null` khi không hỏng gì:
       // tooltip lúc bình thường không phải chỗ nhét thêm chữ.
       note: why ? t(why) : null,
+      // Khung 7 ngày cho đầu trang AI của Dev Tools: số to là phần đã tiêu, số nhỏ là còn bao
+      // lâu thì cạn. `exhaustInMs` chỉ có khi nhịp hiện tại thật sự chạm trần trước lúc reset;
+      // `known` = đã đủ dữ liệu để dự phóng. `null` cả khối khi không đọc được khung tuần hoặc
+      // khung đã qua mốc reset (số không có thật thì đừng gửi đi như số thật).
+      week: q?.ok && q.sevenDay && !q.sevenDay.expired && q.sevenDay.used != null
+        ? {
+            used: q.sevenDay.used,
+            exhaustInMs: q.sevenDay.forecast?.willExhaust ? (q.sevenDay.forecast.exhaustInMs ?? null) : null,
+            known: !!q.sevenDay.forecast?.known,
+          }
+        : null,
     },
     // Không có mục thứ hai trên thanh menu nữa (bản trước có, và hai mục cùng mở một
     // popover thì chỉ là hai cái nút giống hệt nhau). Hai con số này vẫn đi kèm để

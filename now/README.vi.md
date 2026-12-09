@@ -330,29 +330,28 @@ web vẫn phẳng như cũ.
 
 </details>
 
-### Lớp trò chơi — một quản gia nuôi được
+### Lớp trò chơi — một quản gia
 
 Nhân vật ở trên còn một đời sống thứ hai, tuỳ chọn, và nó có ghi file xuống đĩa nên chỗ
 của nó là README chứ không phải chỉ nằm trong design log. **Xu đến từ tiền bạn đã tiêu
 thật:** một xu cho mỗi đô-la token ước tính, cộng theo NGÀY để việc tải lại trang không đẻ
-ra xu. Bạn dùng xu cho quản gia ăn (chín món, 0,51 đến 2,88 xu) và mua đồ trang trí cho
-thị trấn đẳng cự ở màn Cửa hàng (bốn mươi món, món đắt nhất 1.420 xu). Quản gia đói theo
-chu kỳ 16 giờ, còn thanh tập trung chạy theo nhịp 60 phút.
+ra xu. Bạn dùng xu mua đồ trang trí cho thị trấn đẳng cự ở màn Cửa hàng (bốn mươi món, món
+đắt nhất 1.420 xu). Thanh tập trung chạy theo nhịp 60 phút.
 
 Ba điều nên biết trước khi cài chứ không phải sau:
 
-- **Nó ghi đúng một file là `~/.now-dashboard/pet.json`**, gồm sổ xu, đồ đã mua, lần cho
-  ăn gần nhất và lần nghỉ có tính gần nhất. Không có gì đi vào repo của bạn và không có gì
+- **Nó ghi đúng một file là `~/.now-dashboard/pet.json`**, gồm sổ xu, đồ đã mua và lần
+  nghỉ có tính gần nhất. Không có gì đi vào repo của bạn và không có gì
   đi vào `~/.claude`.
-- **Một nhịp nền chạy cùng với server**, giữ cho đồng hồ đói và đồng hồ tập trung đúng dù
+- **Một nhịp nền chạy cùng với server**, giữ cho đồng hồ tập trung đúng dù
   có ai mở trang hay không. Đó chính là lý do nó tồn tại: một thanh tập trung chỉ nhích khi
   bạn đang nhìn nó thì không bao giờ nói được rằng bạn đã ngồi liền hai tiếng.
 - **Thứ lên tới icon thanh menu là đồng hồ ngồi, không phải trò chơi.** Ngồi 40, 60 rồi
   120 phút không có quãng nghỉ nào được tính thì icon lần lượt mọc chấm vàng, đĩa đỏ, rồi
-  nhuộm đỏ cả chữ. Đói thì không bao giờ bật đèn icon, nó chỉ hiện trong tooltip và trong
-  popover. Ranh giới ấy là chủ đích và đã bị vượt qua một lần: hai ngày liền trong tháng 9
-  icon ở mức đỏ nhất chỉ vì một nhân vật pixel đang đói, và đó đúng là cách một kênh cảnh
-  báo bị mắt người học cách bỏ qua.
+  nhuộm đỏ cả chữ. Không trạng thái trò chơi nào khác được bật đèn icon. Ranh giới ấy là chủ
+  đích và đã bị vượt qua một lần: hai ngày liền trong tháng 9 icon ở mức đỏ nhất chỉ vì
+  trạng thái của một nhân vật pixel, và đó đúng là cách một kênh cảnh báo bị mắt người học
+  cách bỏ qua.
 
 Không thích? **Tắt nó trong popover** là xong: popover trở về bản nghiêm túc, phần chạy
 nền dừng theo, còn xu và đồ đã mua vẫn nằm nguyên trong sổ chờ lúc bạn bật lại.

@@ -236,5 +236,27 @@ do {
     check(!WordLookup.isLookupCandidate("x") && !WordLookup.isLookupCandidate("v1.2") && !WordLookup.isLookupCandidate("https://a.b"), "not words")
 }
 
+// MARK: VaultName (Két: env-style names)
+
+do {
+    check(VaultName.normalize("  github-token ") == "GITHUB_TOKEN", "trim, upper case, dash → _")
+    check(VaultName.normalize("$db.prod url") == "DB_PROD_URL", "leading $ dropped, dot and space → _")
+    check(VaultName.isValid("GITHUB_TOKEN") && VaultName.isValid("_X1"), "valid names")
+    check(!VaultName.isValid("") && !VaultName.isValid("1TOKEN") && !VaultName.isValid("TÔKEN") && !VaultName.isValid("A=B"), "invalid names")
+    check(!VaultName.isValid(String(repeating: "A", count: VaultName.maxLength + 1)), "too long")
+    check(VaultName.problem("GITHUB_TOKEN") == nil, "no problem for a good name")
+    check(VaultName.problem("") != nil && VaultName.problem("9X")?.contains("số") == true, "problems are explained")
+    check(VaultKind.guess("GITHUB_TOKEN") == .token && VaultKind.guess("OPENAI_API_KEY") == .apiKey, "guess token, api key")
+    check(VaultKind.guess("DB_PASSWORD") == .password && VaultKind.guess("DATABASE_URL") == .connection, "guess password, connection")
+    check(VaultKind.guess("SSH_PRIVATE_KEY") == .privateKey && VaultKind.guess("STRIPE_SECRET") == .token, "private key beats KEY; SECRET → token")
+    check(VaultKind.guess("MONKEY") == .other, "whole words only: MONKEY is not a KEY")
+    check(VaultKind.of(stored: "password", name: "X_TOKEN") == [.password] && VaultKind.of(stored: nil, name: "X_TOKEN") == [.token], "stored kind wins, else guess")
+    check(VaultKind.encode([.token, .apiKey]) == "api-key,token", "several kinds, fixed order")
+    check(VaultKind.of(stored: "token, api-key,bogus", name: "X") == [.apiKey, .token], "parse several, skip unknown")
+    check(VaultKind.of(stored: "bogus", name: "DB_URL") == [.connection], "nothing known → guess")
+    // A vault value is written with the concealed marker, so the history must skip it.
+    check(!ClipFilter.shouldRecord(types: ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"]), "concealed value not recorded")
+}
+
 print(failures == 0 ? "OK — \(checks) checks passed" : "\(failures)/\(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)

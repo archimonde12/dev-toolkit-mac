@@ -10,13 +10,14 @@
  * Mọi luật vẫn ở chỗ cũ: thanh hạn mức, màu bỏ phí, câu quản gia đều gọi thẳng các hàm của
  * `menubar-view.js` và `quota.js`. File này chỉ quyết BỐ CỤC.
  */
-import { html, ago } from './dom.js';
+import { html, ago, clock } from './dom.js';
 import { t } from './i18n.js';
 import { phaseOf } from './petmath.js';
 import { lifeClock } from './pet.js';
 import { briefing, toolWindows } from './butler.js';
-import { stripRows } from './quota.js';
-import { scene, saying, quotaNote, agentBlock, WORK_TONE } from './menubar-view.js';
+import { stripRows, spentText, cardText, quotaBar, usedText, stamp, wasteOf, pctText, forecastTip, barColor } from './quota.js';
+import { parseTip } from './tip.js';
+import { scene, saying, quotaNote, WORK_TONE } from './menubar-view.js';
 
 /** Bề rộng cột trái: đúng khổ mà khung cảnh quản gia và thanh hạn mức được vẽ cho (360pt trừ lề thẻ). */
 const SIDE_W = 330;
@@ -175,7 +176,186 @@ function allLeads(b, s) {
   return [...hot, ...waitingLeads(s), ...works.filter((w) => w.key !== 'hot')];
 }
 
+/* ── Hạn mức ─────────────────────────────────────────────────────────────────────────
+ * Mỗi cửa sổ: tên (kèm tiền) và % trên một dòng, thanh chạy hết bề ngang, dưới là giờ
+ * reset bên trái và nhãn cạn/bỏ phí bên phải. Khung lớn (container query trong
+ * popover.css) dựng lại thành ba cột: tên+reset | thanh | %+nhãn. Hai cặp chữ là hai
+ * khối riêng để tên dài xuống dòng không đẩy nhãn ra xa con số của nó.
+ * Giờ ghi tới giờ (chỉ khi dưới một giờ mới ghi phút) và làm tròn XUỐNG: "1 ngày" khi thật ra là
+ * 1 ngày 23 giờ thì đọc sai cả nhịp. */
+const span = (ms) => {
+  const all = Math.max(0, Math.floor(ms / 60000));
+  return t('dt.span', { d: Math.floor(all / 1440), h: Math.floor((all % 1440) / 60), m: all % 60 });
+};
+
+const icon = (body) => html`<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+/** Vòng 300° theo chiều kim đồng hồ; mũi tên đối xứng quanh tiếp tuyến ở cuối cung. */
+const RESET_ICON = icon(html`<path d="M20 12A8 8 0 1 1 16 5.07"/><path d="M15.41 1.95L16.52 5.37L13 6.12"/>`);
+/** Kim đồng hồ đo chạm vạch: sắp cạn. */
+const EXHAUST_ICON = icon(html`<path d="M4.9 19a9 9 0 1 1 14.2 0"/><path d="M12 14l4.5-4.5"/>`);
+/** Vòng một phần tư liền, còn lại đứt: phần hạn mức để trống. */
+const WASTE_ICON = icon(html`<path d="M12 3a9 9 0 0 1 9 9"/><path d="M21 12a9 9 0 0 1-9 9" stroke-dasharray="2 3"/><path d="M12 21a9 9 0 0 1-9-9" stroke-dasharray="2 3"/><path d="M3 12a9 9 0 0 1 9-9" stroke-dasharray="2 3"/>`);
+const glyph = (svg, label) => html`<span class="dq-ic" role="img" aria-label="${label}">${svg}</span>`;
+
+/** Câu một dòng: cửa sổ này là gì, hết thì chuyện gì xảy ra. */
+function aboutOf(r) {
+  if (r.key === 'five') return t('dt.qAboutFive');
+  if (r.key === 'seven') return t('dt.qAboutSeven');
+  if (r.key.startsWith('scoped-')) return t('dt.qAboutScoped', { model: r.short });
+  if (r.key === 'cursor') return t('dt.qAboutCursor');
+  return t('dt.qAboutAg', { name: r.win ?? r.short });
+}
+
+/**
+ * Thẻ hover của một cửa sổ: hàng trên màn chỉ có con số và icon, người chưa quen không
+ * biết "7 ngày" là gì hay vòng tròn đứt nghĩa là gì. Thẻ trả lời theo thứ tự người ấy
+ * sẽ hỏi: cửa sổ này là gì → mình đang nhanh hay chậm (hai thanh so được bằng mắt) →
+ * từng icon nghĩa là gì, kèm giờ cụ thể → số chi tiết.
+ * Nằm ẩn trong hàng; popover.js chép nó ra một lớp phủ ở <body> lúc rê vào, vì thẻ
+ * hạn mức là một container (container-type) nên con nó không thoát được khung cuộn.
+ */
+function quotaCard(r, issue) {
+  const w = r.w;
+  const f = w.forecast ?? {};
+  const time = w.elapsedFrac == null || w.expired ? null : Math.round(w.elapsedFrac * 100);
+  const used = w.used == null || w.expired ? null : Math.round(w.used);
+  const gap = used == null || time == null ? null : w.used - w.elapsedFrac * 100;
+  const pace = gap == null ? '' : Math.abs(gap) < 2 ? t('dt.qOnPace')
+    : gap > 0 ? t('dt.qAhead', { gap: pctText(gap) }) : t('dt.qBehind', { gap: pctText(-gap) });
+  const icons = [];
+  if (issue === 'exhaust') icons.push([EXHAUST_ICON, t('dt.qExhaust'), t('dt.qAt', { span: `~${span(f.exhaustInMs)}`, at: stamp(f.exhaustAt) }), 'hot']);
+  if (issue === 'waste') icons.push([WASTE_ICON, t('dt.qWaste'), t('dt.qWasteShort', { pct: pctText(Math.round(wasteOf(w))) }), '']);
+  if (w.resetsInMs != null && !w.expired) icons.push([RESET_ICON, t('dt.qResetIn'), t('dt.qAt', { span: span(w.resetsInMs), at: stamp(w.resetsAt) }), '']);
+  // Số chi tiết lấy đúng bảng của màn Token, bỏ những hàng thẻ này đã vẽ thành thanh và icon.
+  const shown = new Set([t('quota.cUsed'), t('qf.rowAvg'), t('quota.cReset'), ...(issue === 'waste' ? [t('quota.cWaste')] : [])]);
+  const rows = parseTip(forecastTip(r)).rows.filter((x) => !shown.has(x.k));
+  // Thanh "đã dùng" mang đúng màu thanh trên hàng, để mắt nối được hai chỗ là một.
+  const bar = (label, v, c) => html`<div class="qc-bar"><span class="qc-k">${label}</span>
+    <span class="qc-track"><i style="--p:${Math.min(100, v)}%;--c:${c}"></i></span><b class="qc-v">${v}%</b></div>`;
+  return html`<div class="dq-card-src" hidden>
+    <div class="qc-h qc-${r.tone}">${r.label}</div>
+    <p class="qc-about">${aboutOf(r)}</p>
+    ${used != null ? html`<div class="qc-bars">
+      ${bar(t('dt.qBarUsed'), used, barColor(w))}
+      ${time != null ? bar(t('dt.qBarTime'), time, 'var(--faint)') : ''}
+      ${pace ? html`<p class="qc-pace">${pace}</p>` : ''}
+    </div>` : ''}
+    ${icons.length ? html`<dl class="qc-icons">${icons.map(([svg, k, v, cls]) => html`<dt class="${cls}"><span class="dq-ic" aria-hidden="true">${svg}</span>${k}</dt><dd class="${cls}">${v}</dd>`)}</dl>` : ''}
+    ${rows.length ? html`<dl class="qc-rows">${rows.map((x) => html`<dt>${x.k}</dt><dd class="${x.tone}">${x.v}</dd>`)}</dl>` : ''}
+  </div>`;
+}
+
+function quotaIssue(w) {
+  const f = w.forecast ?? {};
+  if (f.willExhaust && f.exhaustInMs != null) {
+    return html`<span class="dq-issue hot">${glyph(EXHAUST_ICON, t('dt.qExhaust'))}~${span(f.exhaustInMs)}</span>`;
+  }
+  const waste = Math.round(wasteOf(w));
+  if (f.known && !w.expired && waste >= 50) {
+    const pct = pctText(waste);
+    return html`<span class="dq-issue">${glyph(WASTE_ICON, t('dt.qWaste'))}${pct}</span>`;
+  }
+  return null;
+}
+
+function quotaWin(r, o) {
+  const w = r.w;
+  const issue = quotaIssue(w);
+  const money = spentText(w);
+  const reset = w.resetsInMs == null ? '' : w.expired ? t('dt.qResetDone') : span(w.resetsInMs);
+  // Nhãn "cạn sau" cạnh con số đã nói chuyện này; câu dài bên dưới chỉ là nói lại.
+  const say = w.expired || w.forecast?.willExhaust ? '' : cardText(w);
+  const kind = w.forecast?.willExhaust && w.forecast.exhaustInMs != null ? 'exhaust' : issue ? 'waste' : '';
+  return html`<div class="dq-win tone-${r.tone}" data-qk="${r.key}" tabindex="0" role="group" aria-label="${r.label}: ${usedText(w)}">
+    <span class="dq-l"><span class="dq-name">${r.win ?? r.short}${money ? html` <span class="dq-money">· ${money}</span>` : ''}</span>
+      ${reset ? html`<span class="dq-meta">${glyph(RESET_ICON, t('dt.qResetIn'))}${reset}</span>` : ''}</span>
+    <span class="dq-r"><span class="dq-used mb-win-used tone-${r.tone}">${usedText(w)}</span>${issue ?? ''}</span>
+    <span class="dq-bar">${quotaBar(w, { labels: false, tall: true, pace: false, est: o.est })}</span>
+    ${say ? html`<span class="dq-say">${say}</span>` : ''}
+    ${quotaCard(r, kind)}
+  </div>`;
+}
+
+function quotaGroup(name, rows, o) {
+  return html`<div class="mb-agent">
+    <div class="mb-agent-h"><span class="mb-agent-n">${name}</span><span class="rule"></span></div>
+    ${rows.length ? rows.map((r) => quotaWin(r, o)) : html`<div class="mb-none mb-none-sm">${t('mb.noSource', { name })}</div>`}
+  </div>`;
+}
+
+/* ── Trang Phiên (mục "Phiên" trong nhóm AI của Dev Tools) ───────────────────────────────
+ * Màn Phiên của dashboard, vẽ lại cho khung popover và mở ngay tại chỗ thay vì một link ↗
+ * ra cửa sổ dashboard. Câu nó trả lời: phiên nào đang chờ mình, phiên nào đang chạy và
+ * đang làm tới đâu. */
+
+/** Phiên nào cần mình trước: chờ bạn → đang chạy → ngủ (gần nhất trước). */
+const SESS_RANK = (x) => (x.sleeping ? 2 : x.status === 'idle' ? 0 : 1);
+/** Mỗi dự án hiện tối đa ngần này phiên ngủ; phiên thức thì luôn hiện hết. */
+const SLEEP_KEEP = 3;
+
+function sessionRow(x) {
+  const state = x.sleeping ? 'sleep' : x.status === 'idle' ? 'wait' : 'busy';
+  const when = state === 'sleep' ? t('dt.sSleep', { ago: ago(x.idleMs) })
+    : state === 'wait' ? ((x.humanIdleMs ?? x.idleMs) < 60_000 ? t('dt.sWaitNow') : t('dt.sWait', { ago: ago(x.humanIdleMs ?? x.idleMs) }))
+      : t('dt.sBusy');
+  const title = x.title ?? x.name ?? x.short;
+  const td = x.todos;
+  const pct = td?.total ? Math.round((td.done / td.total) * 100) : 0;
+  const doing = td?.active?.activeForm || td?.active?.subject || td?.next?.subject || '';
+  const act = x.ccdId
+    ? html`<button type="button" class="dt-sbtn" data-go="${claudeSession(x.ccdId)}" title="${t('dt.sOpenTitle', { title })}">${t('dt.sOpen')}</button>`
+    : x.resumeCmd
+      ? html`<button type="button" class="dt-sbtn" data-copy="${x.resumeCmd}" title="${t('dt.sCopyTitle')}">${t('dt.sCopy')}</button>`
+      : '';
+  return html`<li class="dt-sess ${state}">
+    <span class="dt-sdot" aria-hidden="true"></span>
+    <span class="dt-sbody">
+      <span class="dt-stitle">${title}</span>
+      <span class="dt-smeta"><span class="dt-swhen">${when}</span> · ${x.short}${x.startedAt ? html` · ${t('sessions.opened', { time: clock(x.startedAt) })}` : ''}</span>
+    </span>
+    <span class="dt-stodo">${td?.total
+      ? html`<span class="dt-stodo-h"><span>${t('sessions.tasks', { done: td.done, total: td.total })}</span><b>${pct}%</b></span>
+        <span class="dt-strack"><i style="--p:${pct}%"></i></span>
+        ${doing ? html`<span class="dt-sdoing">${doing}</span>` : ''}`
+      : ''}</span>
+    ${act}
+  </li>`;
+}
+
+function sessionsPage(s) {
+  const groups = [
+    ...(s?.projects ?? []).map((p) => ({ name: p.name, list: p.sessions ?? [] })),
+    { name: t('sessions.unassigned'), list: s?.unassignedSessions ?? [] },
+  ]
+    .map((g) => ({ ...g, list: [...g.list].sort((a, b) => SESS_RANK(a) - SESS_RANK(b) || (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0)) }))
+    .filter((g) => g.list.length)
+    .sort((a, b) => b.list.filter((x) => !x.sleeping).length - a.list.filter((x) => !x.sleeping).length);
+  const st = s?.stats ?? {};
+  const wait = groups.flatMap((g) => g.list).filter((x) => !x.sleeping && x.status === 'idle').length;
+  return html`<div class="dt dt-page">
+    <header class="dt-top">
+      <h1 class="dt-title"><span class="dt-mark" aria-hidden="true">◈</span>${t('dt.sessions')}</h1>
+      <span class="dt-meta">${t('dt.sSummary', { awake: st.awake ?? 0, total: st.sessions ?? 0, wait })} · ${t('mb.scan', { ago: ago(Date.now() - (s?.generatedAt ?? Date.now())) })}</span>
+    </header>
+    <section class="dt-card dt-fill dt-sesspage">
+      ${groups.length
+        ? groups.map((g) => {
+            const awake = g.list.filter((x) => !x.sleeping);
+            const asleep = g.list.filter((x) => x.sleeping);
+            const rest = Math.max(0, asleep.length - SLEEP_KEEP);
+            return html`<div class="dt-sgroup">
+              <h2 class="dt-sgroup-h"><span>${g.name}</span><span class="dt-count">${awake.length}/${g.list.length}</span></h2>
+              <ul class="dt-slist">${[...awake, ...asleep.slice(0, SLEEP_KEEP)].map(sessionRow)}</ul>
+              ${rest ? html`<p class="dt-smore">${t('dt.sMore', { n: rest })}</p>` : ''}
+            </div>`;
+          })
+        : html`<p class="dt-none">${t('dt.sNone')}</p>`}
+    </section>
+  </div>`;
+}
+
 export function devtoolsView(s, opts = {}) {
+  if (opts.view === 'sessions') return sessionsPage(s);
   const o = { tall: true, inline: false, est: 'mid', ...opts };
   const ui = o.ui ?? {};
   const b = briefing(s, { greet: false });
@@ -190,10 +370,10 @@ export function devtoolsView(s, opts = {}) {
   const quotaCard = (swap) => card(
     t('dt.quota'),
     html`<div class="mb-wrap dt-flat dt-quota">
-      ${agentBlock('Claude', claude, o)}
+      ${quotaGroup('Claude', claude, o)}
+      ${cursor.length ? quotaGroup('Cursor', cursor, o) : ''}
+      ${ag.length ? quotaGroup('Antigravity', ag, o) : ''}
       ${quotaNote(s?.quota)}
-      ${cursor.length ? agentBlock('Cursor', cursor, o) : ''}
-      ${ag.length ? agentBlock('Antigravity', ag, o) : ''}
     </div>`,
     { cls: 'dt-fill', tools: swap ? html`<span class="dt-tools">${swapBtn('quota')}</span>` : '' },
   );
@@ -208,7 +388,6 @@ export function devtoolsView(s, opts = {}) {
       <span class="dt-meta">
         ${st.awake ? html`${t('mb.awake', { n: st.awake })} · ` : ''}${t('mb.scan', { ago: ago(Date.now() - (s?.generatedAt ?? Date.now())) })}
       </span>
-      <a class="dt-btn" href="now://open">${t('mb.open')}<span aria-hidden="true">↗</span></a>
     </header>
 
     <div class="dt-grid">

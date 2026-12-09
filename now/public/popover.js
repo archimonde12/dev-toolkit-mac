@@ -1,6 +1,6 @@
 // Tab NOW của popover Dev Tools. Cùng khung với menubar.js (nạp state, nạp sổ quản gia,
 // bấm nút nghỉ), chỉ khác hàm vẽ: devtoolsView bày cho khung 824×600.
-import { mount } from './lib/dom.js';
+import { mount, setVars } from './lib/dom.js';
 import { devtoolsView, claudeNew } from './lib/devtools-view.js';
 import { t } from './lib/i18n.js';
 import { errorView } from './lib/menubar-view.js';
@@ -8,6 +8,10 @@ import { loadPet as cachedPet, savePet } from './lib/petcache.js';
 import { livePet, stampPet } from './lib/petmath.js';
 
 const root = document.getElementById('dt');
+/** Màn nào của NOW: Dev Tools mở `popover.html` cho Tổng quan, `?view=sessions` cho mục Phiên. */
+const VIEW = new URLSearchParams(location.search).get('view') ?? 'overview';
+/** `?header=0`: Dev Tools vẽ đầu trang của riêng nó phía trên khung này, nên trang bỏ dòng tiêu đề .dt-top của mình. */
+if (new URLSearchParams(location.search).get('header') === '0') document.documentElement.classList.add('dt-noheader');
 const REFRESH_MS = 30_000;
 
 let state = null;
@@ -80,8 +84,6 @@ function swapCards(to) {
     const r = c.getBoundingClientRect();
     const g = c.cloneNode(true);
     g.classList.add('dt-ghost');
-    g.removeAttribute('id');
-    Object.assign(g.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
     old.set(cardKey(c), { r, g });
   }
   ui.main = to;
@@ -93,6 +95,7 @@ function swapCards(to) {
     const dx = n.left - o.r.left;
     const dy = n.top - o.r.top;
     root.append(o.g);
+    setVars(o.g, { '--gx': `${o.r.left}px`, '--gy': `${o.r.top}px`, '--gw': `${o.r.width}px`, '--gh': `${o.r.height}px` });
     o.g.animate(
       [
         { transform: 'none', opacity: 1 },
@@ -110,13 +113,14 @@ function swapCards(to) {
 function render() {
   const live = livePet(pet);
   const focused = document.activeElement?.classList.contains('dt-in');
-  mount(root, devtoolsView(state, { pet: live, bump, ui }));
+  mount(root, devtoolsView(state, { pet: live, bump, ui, view: VIEW }));
   if (focused) {
     const inp = root.querySelector('.dt-in');
     inp?.focus();
     inp?.setSelectionRange(inp.value.length, inp.value.length);
   }
   markMore();
+  refreshCard();
   bump = 0;
   painted = true;
   clearTimeout(doneTimer);
@@ -268,3 +272,83 @@ async function load() {
 load();
 loadPet();
 setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+
+/* ── Thẻ hover của hạn mức ─────────────────────────────────────────────────────────────
+   Theo hiệu ứng tooltip-delay của dm-web: chuột phải DỪNG 500ms mới mở (lướt qua thì
+   không), đã mở rồi thì rê sang hàng kế hiện ngay (ấm thêm 300ms sau khi đóng). Focus
+   bằng phím mở ngay, Esc đóng. Thẻ nằm ở <body>, nội dung chép từ khối ẩn trong hàng. */
+const OPEN_DELAY_MS = 500;
+const WARM_MS = 300;
+const qcard = document.createElement('div');
+qcard.className = 'dq-card';
+qcard.id = 'dq-card';
+qcard.setAttribute('role', 'tooltip');
+document.body.append(qcard);
+let cardFor = null;
+let cardTimer = 0;
+let warmUntil = 0;
+
+/** Dưới hàng, không vừa thì trên, không vừa nữa thì bên trái/phải: thẻ không được che chính hàng đang đọc. */
+function placeCard(row) {
+  const r = row.getBoundingClientRect();
+  const c = qcard.getBoundingClientRect();
+  const G = 6;
+  const M = 8;
+  const clampY = (y) => Math.max(M, Math.min(innerHeight - c.height - M, y));
+  const clampX = (x) => Math.max(M, Math.min(innerWidth - c.width - M, x));
+  let x;
+  let y;
+  if (r.bottom + G + c.height <= innerHeight - M) [x, y] = [clampX(r.left), r.bottom + G];
+  else if (r.top - G - c.height >= M) [x, y] = [clampX(r.left), r.top - G - c.height];
+  else if (r.left - G - c.width >= M) [x, y] = [r.left - G - c.width, clampY(r.top)];
+  else [x, y] = [clampX(r.right + G), clampY(r.top)];
+  setVars(qcard, { '--qx': `${Math.round(x)}px`, '--qy': `${Math.round(y)}px` });
+}
+
+function showCard(row) {
+  clearTimeout(cardTimer);
+  const src = row.querySelector('.dq-card-src');
+  if (!src) return;
+  qcard.replaceChildren(...src.cloneNode(true).childNodes);
+  cardFor?.removeAttribute('aria-describedby');
+  cardFor = row;
+  row.setAttribute('aria-describedby', 'dq-card');
+  qcard.classList.add('on');
+  placeCard(row);
+}
+
+function hideCard() {
+  clearTimeout(cardTimer);
+  if (!cardFor) return;
+  cardFor.removeAttribute('aria-describedby');
+  cardFor = null;
+  warmUntil = Date.now() + WARM_MS;
+  qcard.classList.remove('on');
+}
+
+/** Lượt vẽ lại 30 giây thay cả DOM: thẻ đang mở thì bám vào hàng mới cùng cửa sổ, số mới. */
+function refreshCard() {
+  if (!cardFor) return;
+  const row = root.querySelector(`.dq-win[data-qk="${CSS.escape(cardFor.dataset.qk)}"]`);
+  if (row) showCard(row);
+  else hideCard();
+}
+
+root.addEventListener('pointerover', (e) => {
+  const row = e.target.closest('.dq-win');
+  if (row === cardFor) return;
+  if (!row) return hideCard();
+  clearTimeout(cardTimer);
+  if (cardFor || Date.now() < warmUntil) showCard(row);
+  else cardTimer = setTimeout(() => showCard(row), OPEN_DELAY_MS);
+});
+root.addEventListener('pointerleave', hideCard);
+root.addEventListener('focusin', (e) => {
+  const row = e.target.closest('.dq-win');
+  if (row) showCard(row);
+  else hideCard();
+});
+root.addEventListener('scroll', hideCard, true);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && cardFor) hideCard();
+});

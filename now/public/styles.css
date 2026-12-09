@@ -2320,10 +2320,9 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
 
    ## Lượt 19: MỘT thang liên tục, đọc PHÂN SỐ chứ không đọc tên trạng thái
 
-   Người dùng xin quy về một thang xanh → vàng → đỏ. Bản trước gán màu theo tên (`lv-stuffed`, `lv-fine`, …), và bảng ấy có
-   hai chỗ hỏng đo được — lý lẽ đầy đủ ở `statWords` bên `lib/pet.js`; gọn lại: `stuffed` và
-   `sharp` chung một sắc lục nhưng một cái là ≥85% còn cái kia là bất cứ đâu trên 22%, và
-   `fine` thì rơi hẳn ra ngoài thang (kem, không phải một bậc của lục→đỏ).
+   Người dùng xin quy về một thang xanh → vàng → đỏ. Bản trước gán màu theo TÊN trạng thái,
+   và một cái tên phủ cả một khoảng rộng thì một sắc không nói được đang ở đâu trong khoảng
+   ấy — lý lẽ đầy đủ ở `statWords` bên `lib/pet.js`.
 
    Giờ sắc trộn ra từ chính `--f`, con số mà cái vạch ngay dưới đang vẽ. Hai lượt `color-mix`,
    và mỗi lượt cai quản một nửa thang:
@@ -3450,14 +3449,12 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
      cảnh báo nào. */
   --art-wood: #96582f;
   --art-plank: #7c4826;
-  /* Hai sắc BÓNG, thêm vào cùng lượt vẽ lại kiến trúc ba cửa hàng, và cùng một lý do với
-     `--art-pine` với `--art-plank`: mái thư viện là mái VÒM, tức lần đầu tiên có hai mặt
-     cong khác nhau trong cùng một vật.
-     Hai mặt ấy cần hai bậc sáng của CÙNG một sắc, mà `rose` với `sky` đều không hạ tối
-     được thêm mà vẫn còn là chúng.
-     Vẫn tránh xa bốn màu BĂNG theo luật ghi ở đầu khối: `berry` là mận chín chứ không phải
-     `--crit`, `deep` là lam mực chứ không màu băng nào dùng. */
-  --art-berry: #a8455f;
+  /* Sắc BÓNG, thêm vào cùng lượt vẽ lại kiến trúc cửa hàng, và cùng một lý do với
+     `--art-pine` với `--art-plank`: mái thư viện là mái VÒM, tức có hai mặt cong khác nhau
+     trong cùng một vật, và hai mặt ấy cần hai bậc sáng của CÙNG một sắc — `sky` không hạ
+     tối được thêm mà vẫn còn là nó.
+     Vẫn tránh xa bốn màu BĂNG theo luật ghi ở đầu khối: `deep` là lam mực chứ không màu
+     băng nào dùng. */
   --art-deep: #2f6ca8;
   /* Sắc ĐƯỜNG BAO của nhân vật, và nó phải là một token RIÊNG chứ không mượn `--art-ink`.
      Lý do đo được: viền chỉ làm được việc của nó khi nó tối hơn MỌI sắc chi tiết mà nó
@@ -3491,9 +3488,7 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
 .pet-art .px.pine, .mb-scene .pet-art .px.pine { background: var(--art-pine); }
 .pet-art .px.wood, .mb-scene .pet-art .px.wood { background: var(--art-wood); }
 .pet-art .px.plank, .mb-scene .pet-art .px.plank { background: var(--art-plank); }
-.pet-art .px.berry, .mb-scene .pet-art .px.berry { background: var(--art-berry); }
 .pet-art .px.deep, .mb-scene .pet-art .px.deep { background: var(--art-deep); }
-.pet-art .px.steam, .mb-scene .pet-art .px.steam { background: rgb(255 255 255 / 0.45); }
 /* Viền khai thêm nhánh `.pet-art.mini` vì quản gia ngoài bản đồ có một luật riêng dạy cái
    khung của anh ta đọc token NHÂN VẬT (`.pet-art.mini .px`, xa dưới cuối file). Hai selector
    ấy cùng độ đặc hiệu, nên nếu chỉ khai `.pet-art .px.edge` thì thứ tự dòng quyết định —
@@ -4227,7 +4222,7 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
 /* Đang bày: viền accent liền nét, đúng cái viền mà `:hover` dùng. Trùng là cố ý — nó nói
    "chỗ này đang chọn cái này", cùng nghĩa với con trỏ đang chỉ vào. Và nó KHÔNG phải chỉ
    một khác biệt màu: nét liền so với nét đứt là kênh thứ hai, thứ mà theme daltonized đòi
-   (xem luật ở `moodOf`). */
+   (xem `d-theme`). */
 .shop-item.worn { border-style: solid; border-color: var(--accent); background: var(--accent-weak); }
 .shop-item.worn .shop-price { color: var(--text-3); }
 
@@ -4830,7 +4825,7 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
       trả lời là người mà cú bấm vừa rồi nói về.
 
    `--dur` khai bằng MILI-GIÂY chứ không phải giây, vì `lib/town.js` giữ nó cùng đơn vị với
-   mọi mốc thời gian khác của lớp trò chơi (`EAT_MS`, `PACE_MS`) — một con số đổi đơn vị trên
+   mọi mốc thời gian khác của lớp trò chơi (`MOVE_MS`, `PACE_MS`) — một con số đổi đơn vị trên
    đường sang CSS là chỗ để lệch. */
 .town-stroll {
   position: absolute; left: var(--town-ox); top: var(--town-oy);
@@ -5004,10 +4999,9 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
   .place:has(.resident.typing) .art-place-home .px.screen { animation: none; opacity: 1; }
   /* Ba dòng chữ và con trỏ ở lại HIỆN, không rơi về khung hình cuối của chúng: khung cuối của
      `screen-caret` là `opacity: 1` nên con trỏ thì may, nhưng ba dòng thì phải khai tường
-     minh — mà cả bốn đang chở đúng câu "có người đang gõ ở đây". Cùng cái bẫy đã ghi cho cột
-     khói và cho `.mb-zzz`. */
+     minh — mà cả bốn đang chở đúng câu "có người đang gõ ở đây". Cùng cái bẫy đã ghi cho
+     `.mb-zzz`. */
   .place:has(.resident.typing) .art-place-home .px.code { animation: none; opacity: 1; }
-  .art-place-home .px.steam { animation: none; opacity: 1; translate: 0 0; }
 }
 /* Độ trễ cũng do `butlerArt` gửi nội tuyến, cùng lý do với `.resident.pacing` ngay trên —
    hai khung hình luôn sinh ra kèm `animation-delay`, không có nhánh nào thiếu. */

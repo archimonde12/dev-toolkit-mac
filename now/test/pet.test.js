@@ -92,21 +92,6 @@ test('mã món lạ bị từ chối', () => {
   assert.equal(buy(l, '__proto__', T0).error, 'không có món này');
 });
 
-/**
- * Đồng hồ đói đếm tới MỐC KẾ TIẾP CÓ TÊN — chữ và số không được cãi nhau.
- *
- * Ca gãy có thật (ảnh người dùng gửi 9/8): màn Cửa hàng bày "Đói lả · còn 43 phút nữa thì
- * đói" — vì bản cũ luôn đếm tới 0% mà gọi mốc ấy là "đói", trong khi cái chữ bên cạnh đã
- * đổi thành "Đói lả" từ mốc 12%. Từ lượt này đích của phép đếm là đúng chỗ chữ sẽ đổi.
- */
-/**
- * Cái thanh phải BÒ, và con số trong sổ phải bò cùng nó.
- *
- * Đây là chỗ dễ làm sai nhất của cả lượt này: cách rẻ tiền là cộng đủ vào sổ ngay giây đầu
- * rồi cho CSS chạy một hoạt hình từ 20% lên 70%. Lúc ấy popover mở giữa chừng sẽ đọc ra
- * con số thật (70%) trong khi cửa hàng đang vẽ 45% — hai màn hình nói hai điều về cùng một
- * con vật, và không có chỗ nào trên trang nói cái nào đúng.
- */
 test('đồ TRANG TRÍ vẫn mua được trong lúc bận — nó không phải một việc phải làm', () => {
   const l = { ...emptyLedger([], '2026-08-05', T0), coins: 999 };
   const resting = startBreak(l, 'water', T0).ledger;
@@ -129,13 +114,13 @@ test('việc đang làm gộp MỘT trường, và hết giờ thì nó tự t�
 test('sổ và bản gửi đời có cơn đói vẫn đọc được: bữa ăn dở coi như không có việc', () => {
   // Sổ cũ trên đĩa còn mang `fedAt`, `lastMeal`, `meals`; server chưa khởi động lại thì bản
   // gửi còn mang `full`, `mood`, món ăn và một việc `kind: 'food'`.
-  const old = { ...emptyLedger([], '2026-08-05', T0), fedAt: new Date(T0).toISOString(), lastMeal: 'pho', lastMealAt: new Date(T0).toISOString(), meals: 3 };
+  const old = { ...emptyLedger([], '2026-08-05', T0), fedAt: new Date(T0).toISOString(), lastMeal: 'coffee', lastMealAt: new Date(T0).toISOString(), meals: 3 };
   assert.equal(doingOf(old, T0 + 1000), null);
   const view = petView(old, T0 + 1000);
   assert.equal(view.doing, null);
   for (const k of ['full', 'mood', 'fedAt', 'meals']) assert.equal(k in view, false, k);
 
-  const sent = { ...view, full: 0.4, mood: 'hungry', doing: { kind: 'food', id: 'pho', ms: 60_000, leftMs: 30_000 }, items: { ...view.items, pho: { kind: 'food', price: 1, fill: 0.5 } } };
+  const sent = { ...view, full: 0.4, mood: 'hungry', doing: { kind: 'food', id: 'coffee', ms: 60_000, leftMs: 30_000 }, items: { ...view.items, coffee: { kind: 'food', price: 1, fill: 0.5 } } };
   const live = livePet(sent, T0 + 2000);
   assert.equal(live.doing, null);
   assert.equal('full' in live || 'mood' in live, false);
@@ -182,9 +167,8 @@ test('mỗi món có đủ GIÁ, HÌNH và TÊN ở cả hai ngôn ngữ', () =>
     assert.ok(`pet.item.${id}` in en, `thiếu tên EN cho ${id}`);
     const it = ITEMS[id];
     assert.ok(it.price > 0, `${id} phải có giá`);
-    if (it.kind === 'food') assert.ok(it.fill > 0 && it.fill <= 1, `${id} phải no được`);
-    else assert.ok(it.slot, `${id} phải có chỗ đứng trong khung trời`);
-    if (it.face) assert.equal(it.kind, 'decor', `${id} là một cái vỏ mua một lần, không phải món ăn`);
+    assert.equal(it.kind, 'decor', `${id}: cửa hàng chỉ còn đồ trang trí`);
+    assert.ok(it.slot, `${id} phải có chỗ đứng trong khung trời`);
   }
 });
 
@@ -527,8 +511,8 @@ const cssNoComments = () => cssRaw().replace(/\/\*[\s\S]*?\*\//g, '');
  * ngay sau đoạn văn, tức luật mà đoạn văn vừa giải thích.
  *
  * Ca thật: một dấu đóng chú thích thừa ở khối `.shop-pick .shop-art` làm rơi mất
- * `flex: none; width: 72px`, nên `.shop-art` giữ `width: 100%` và cái khay chọn món thành
- * một dải tím dài với một bát xôi tí xíu ở giữa, cụm chữ bên cạnh bị bóp còn một chữ mỗi
+ * `flex: none; width: 72px`, nên `.shop-art` giữ `width: 100%` và khối ấy thành
+ * một dải tím dài với một món tí xíu ở giữa, cụm chữ bên cạnh bị bóp còn một chữ mỗi
  * dòng. Chú thích ngay trên chỗ hỏng đã tả trước cảnh ấy — nó chỉ không tự canh được mình.
  *
  * Hai phép kiểm vì có hai đường vào, và mỗi đường cần một cái lưới khác nhau:
@@ -630,7 +614,7 @@ test('nhịp `glow` không được chạm cả thẻ — hai lớp mờ nhân n
  * còn 30% suốt nửa mỗi vòng. Và cái bẫy còn một tầng nữa: khối `prefers-reduced-motion` ở đầu
  * file tắt hoạt hình bằng cách cho nó chạy 0,01ms rồi dừng, nên KHUNG CUỐI là thứ người bật
  * "giảm chuyển động" nhìn thấy vĩnh viễn. File đã phải chữa tay cho `.mb-zzz`, `.slot-air`,
- * ba nét trạng thái, và cột khói quán ăn — bốn lần cùng một bệnh.
+ * mấy nét trạng thái, và một cột khói đã gỡ — bốn lần cùng một bệnh.
  *
  * Luật cắt hẳn gốc: khung ở hai đầu phải là chỗ nghỉ THẬT — phép biến hình đơn vị, hoặc
  * `opacity: 1`. Bản đầu của phép kiểm này chỉ so 0% với 100% xem có bằng nhau không, và thử
@@ -782,7 +766,7 @@ test('đeo sai chỗ, chỗ lạ, mã lạ — cả ba bị chặn', () => {
   assert.equal(wear(l, 'left', 'hat').error, 'món này không đứng chỗ đó');
   assert.equal(wear(l, 'nowhere', 'hat').error, 'không có chỗ này');
   assert.equal(wear(l, 'head', 'constructor').error, 'không có món này');
-  assert.equal(wear(l, 'head', 'pho').error, 'không có món này', 'đồ ăn không phải đồ đeo');
+  assert.equal(wear(l, 'head', 'coffee').error, 'không có món này', 'món ăn đã gỡ khỏi bảng hàng');
 });
 
 test('dọn trống một chỗ', () => {
@@ -858,28 +842,13 @@ test('quãng nghỉ CỘNG vào chỗ đang đứng, và không bao giờ vượ
 });
 
 /**
- * Cái thanh phải BÒ trong lúc ăn, và nó phải bò bằng chính đồng hồ của trình duyệt.
- *
- * Đây là một lỗi đã nhìn thấy trên màn hình, và nó không phải lỗi của công thức: `ramped`
- * tính đúng đoạn dốc ấy từ lâu, nhưng nó chỉ được GỌI ở hai chỗ — server lúc trả lời, và
- * `loadPet` lúc mở lại trang. Giữa hai lượt hỏi cách nhau 30 giây thì `pet.full` là một
- * con số chết, nên suốt một phút ăn cái thanh đi ba bước: đứng im, nhảy ở giây ~30, nhảy
- * ở giây ~61. Không có phép kiểm nào đỏ, vì mọi hàm thuần đều đúng.
- *
- * Nên phép kiểm này đo đúng thứ đã hỏng: **bản sổ mà trình duyệt đang CẦM**, vặn tới bằng
- * `livePet`, không hỏi lại server lần nào. Nó cũng ghim luôn tính tuyến tính — hai đường
- * tụt song song nối bằng một đoạn dốc thì các bước cách đều, và một bước lệch nghĩa là ai
- * đó vừa nhét một hàm mượt vào giữa.
- */
-/**
  * Đồng hồ việc đang làm tụt ĐÚNG một giây mỗi giây — hai phép trừ không được chồng lên nhau.
  *
- * Lỗi người dùng đo được trên màn hình: *"cooldown thời gian cho ăn vẫn đang chạy 2s 1
- * lần"*. Không hàm nào sai cả, và đó là chỗ đáng đọc kỹ: `leftMs` là một HIỆU SỐ, nên nó
+ * Lỗi người dùng đo được trên màn hình: đồng hồ đếm ngược chạy 2 giây một lần. Không hàm nào sai cả, và đó là chỗ đáng đọc kỹ: `leftMs` là một HIỆU SỐ, nên nó
  * chỉ có nghĩa kèm cái mốc mà nó ứng vào, và bản sổ mang theo đúng cái mốc ấy trong `at`.
  * `livePet` giữ cặp ấy khớp nhau — trừ `leftMs` bao nhiêu thì dời `at` bấy nhiêu. Chỗ hỏng
  * là màn Cửa hàng còn giữ MỘT MỐC THỨ HAI của riêng nó (`petAt`, đóng dấu lúc nhận sổ và
- * đứng yên suốt 30 giây giữa hai lượt hỏi), rồi trừ lần nữa theo mốc đó — nên một phút ăn
+ * đứng yên suốt 30 giây giữa hai lượt hỏi), rồi trừ lần nữa theo mốc đó — nên một phút nghỉ
  * cạn trong ba mươi giây và mọi nút mua mở khoá sớm gấp đôi, trong khi server vẫn còn khoá.
  *
  * `views/pet.js` chạm DOM nên không nhập được vào đây; thứ ghim được là BẤT BIẾN mà nó dựa
@@ -910,10 +879,9 @@ test('đồng hồ việc đang làm tụt đúng một giây mỗi giây, khôn
 });
 
 /**
- * Quãng nghỉ hồi tập trung cũng phải bò — và nó là ca KHÁC hẳn bữa ăn ở một chỗ.
+ * Quãng nghỉ hồi tập trung cũng phải bò.
  *
- * Đoạn hồi của bữa ăn chạy TRONG lúc ăn, nên `pet.doing` che được cho nó. Đoạn hồi của
- * quãng nghỉ thì bắt đầu đúng lúc quãng nghỉ KẾT THÚC (xem `REST_RAMP_MS`), tức lúc
+ * Đoạn hồi của quãng nghỉ bắt đầu đúng lúc quãng nghỉ KẾT THÚC (xem `REST_RAMP_MS`), tức lúc
  * `doing` vừa tắt — nên một nhịp vẽ chỉ trông vào `doing` sẽ bỏ trọn hai mươi giây ấy.
  */
 test('nghỉ xong thì tập trung bò lên trong lúc KHÔNG còn việc gì đang chạy', () => {
@@ -1034,10 +1002,7 @@ test('phần hồi của động tác nghỉ chia ba bậc, và bậc nào cũng
 });
 
 /**
- * Cả năm cùng MỘT PHÚT, và đúng một phút của bữa ăn.
- *
- * Không phải một sự trùng hợp cần chốt lại: nếu quãng nghỉ dài hơn hay ngắn hơn bữa ăn thì
- * dải "đang làm" ở đầu màn đang đếm ngược hai loại đồng hồ khác nhau dưới cùng một cái nhãn.
+ * Cả năm cùng MỘT PHÚT: dải "đang làm" ở đầu màn đếm ngược một loại đồng hồ dưới một nhãn.
  */
 test('mọi động tác nghỉ dài đúng một phút', () => {
   assert.equal(MOVE_MS, 60_000);
@@ -1129,45 +1094,6 @@ test('mọi lớp CSS bảng trạng thái vẽ ra đều có luật thật tron
   for (const c of cls) assert.ok(css.includes(`.${c}`), `bảng vẽ ra .${c} mà styles.css không có luật nào`);
 });
 
-/* ── Bảng giá suy ra ────────────────────────────────────────────────────────── */
-
-/**
- * Bài test giữ cho giá đồ ăn KHÔNG quay lại thành mấy con số đặt tay.
- *
- * Nó dựng lại đúng công thức thay vì đọc một hằng số đã tính sẵn — nếu không thì nó chỉ
- * đang so `ITEMS.pho.price` với `ITEMS.pho.price`, và một cái giá gõ đè lên vẫn lọt.
- */
-/**
- * Đọc tỉ giá NGƯỢC RA TỪ BẢNG HÀNG, không dựng lại công thức.
- *
- * Bản trước chốt con số 5 thẳng vào phép so, và lượt 21 nhấc `FULL_MS` lên 8 giờ là nó đỏ —
- * đúng như thiết kế, nhưng nó đỏ vì một chuyện KHÔNG hỏng. Còn `perBar === FULL_MS/3600000 *
- * COIN_PER_HOUR` thì lại là một phép so một vế với chính nó, chẳng giữ được gì.
- *
- * Chỗ đứng đúng là bảng hàng: chia giá của một món CHỈ LẤP BỤNG cho số giờ no nó mua thì ra
- * tỉ giá thật đang chạy. Một cái giá gõ đè lên vẫn lọt lưới của phép chia ấy — và đó chính
- * là thứ phải bắt.
- */
-/**
- * NHỊP ĐÓI ĐỔI THÌ VÍ KHÔNG ĐƯỢC ĐỔI — luật lượt 15, đo ở chỗ nó dễ vỡ nhất.
- *
- * Lượt 21 nhấc `FULL_MS` từ 5 lên 8 giờ theo yêu cầu người dùng, và một thay đổi như thế
- * ĐÁNG NGỜ đúng vì nó động vào mẫu số của cả bảng giá. Nó an toàn nhờ một tính chất chứ
- * không nhờ may: giá một món là số GIỜ nó mua, nên đồng hồ đói chậm lại thì món vừa đắt
- * hơn vừa no lâu hơn cùng một tỉ lệ, và tiền ăn của một ngày đứng yên.
- *
- * Phép kiểm neo vào `COIN_PER_HOUR` chứ không vào một con số trần: 9/8 tỉ giá hạ 1 → 0,2
- * (*"giá tiền mua thức ăn đang hơi đắt → giảm 80%"* — sử ký ở `src/pet.js`), và một bản
- * ghim cứng "10 xu" sẽ đỏ vì một chuyện không hỏng — đúng vết xe mà bài test tỉ giá ngay
- * trên đã ghi lại một lần.
- */
-/**
- * Không món ăn nào ĐÈ BẸP món khác — rẻ hơn mà lại hơn ở mọi mặt.
- *
- * Đây là ca mà bảng giá đặt tay đã mắc hai lần và không ai thấy: cà phê 6 xu vừa rẻ hơn
- * vừa hơn sô-cô-la 7 xu ở cả no lẫn tỉnh táo, còn trà xanh 9 xu thì hơn hẳn kem 9 xu ở
- * đúng cùng giá. Món bị đè thì không có lý do nào để tồn tại ngoài việc chiếm một ô.
- */
 test('viết số xu: nguyên thì trần, có lẻ thì ĐÚNG hai chữ số', () => {
   // Hai chữ số cố định chứ không cắt số 0 cuối: ví gần như không bao giờ tròn, nên cắt số
   // 0 là bề rộng con số nhảy qua lại mỗi lượt quét.
@@ -1176,18 +1102,6 @@ test('viết số xu: nguyên thì trần, có lẻ thì ĐÚNG hai chữ số',
   assert.equal(coinNum(12.4), '12.40');
   assert.equal(coinNum(0.98), '0.98');
   assert.equal(coinNum(undefined), '0');
-});
-
-test('mua nhiều lượt KHÔNG để lại rác dấu phẩy động trong sổ', () => {
-  // `spent` chỉ cộng dồn mấy con số hai chữ số lẻ, nên nó phải đọc được: một sổ trên đĩa
-  // ghi `0.30000000000000004` là một sổ không ai soi tay được.
-  let l = { ...emptyLedger([], '2026-08-05', T0), coins: 999 };
-  const ids = Object.keys(ITEMS).filter((k) => ITEMS[k].kind === 'decor').slice(0, 4);
-  for (const id of ids) l = buy(l, id, T0).ledger;
-  const frac = String(l.spent).split('.')[1] ?? '';
-  assert.ok(frac.length <= 2, `spent = ${l.spent} — thừa chữ số lẻ`);
-  const want = ids.reduce((sum, id) => sum + ITEMS[id].price, 0);
-  assert.equal(l.spent, Math.round(want * 100) / 100);
 });
 
 /* ── Thị trấn ───────────────────────────────────────────────────────────────── */
@@ -1276,16 +1190,16 @@ test('bảng màu và hình khớp nhau CẢ HAI CHIỀU', () => {
 });
 
 /**
- * Ba cửa hàng phải khác nhau ở DÁNG, không chỉ ở màu.
+ * Hai cửa hàng phải khác nhau ở DÁNG, không chỉ ở màu.
  *
- * Đây là bài test viết ra từ đúng một câu người dùng nói: nhìn ba toà nhà mà không đọc ra
- * cái nào là quán ăn, cái nào là tiệm trang trí, cái nào là thư viện. Lúc ấy cả ba đều là
+ * Đây là bài test viết ra từ đúng một câu người dùng nói: nhìn mấy toà nhà mà không đọc ra
+ * cái nào là tiệm trang trí, cái nào là thư viện. Lúc ấy chúng đều là
  * một mặt thoi phẳng trên hai vách, khác nhau ở màu mái và ở mấy vật cắm thêm cỡ vài chục
  * pixel — mà màu mái thì theme daltonized bóp phẳng, và bản in đen trắng bóp phẳng nốt.
  *
  * Nên phép kiểm này BỎ MÀU đi: nó chỉ giữ lại tập ô CÓ VẼ, neo đáy-giữa đúng như
- * `.place-art` neo, rồi hỏi hai hình khác nhau bao nhiêu phần. Đo trên bản lượt này: quán
- * ăn ↔ tiệm trang trí 20%, quán ăn ↔ thư viện 24%, tiệm trang trí ↔ thư viện 17%. Ngưỡng
+ * `.place-art` neo, rồi hỏi hai hình khác nhau bao nhiêu phần. Đo trên bản lượt này: tiệm
+ * trang trí ↔ thư viện 17%. Ngưỡng
  * 12% chừa chỗ cho việc sửa vặt mà vẫn đỏ ngay nếu hai toà nhà quay về cùng một khối hộp.
  */
 test('hai cửa hàng khác nhau ở DÁNG, không chỉ ở màu', () => {
@@ -1322,7 +1236,7 @@ test('nhà mình TO NHẤT và đứng GIỮA phố', () => {
     if (p.id !== 'home') assert.ok(size(home) > size(p), `${p.id} không nhỏ hơn nhà mình`);
   }
   // "Ở giữa" giờ là một toạ độ, không phải một chỉ số trong mảng: nhà đứng ở GỐC của lưới
-  // đẳng cự, và bốn hàng quán vây quanh nó ở bốn ô chéo liền kề.
+  // đẳng cự, và mấy chỗ kia vây quanh nó ở các ô chéo liền kề.
   const home2 = PLACES.find((p) => p.id === 'home');
   assert.deepEqual({ x: home2.x, y: home2.y }, { x: 0, y: 0 }, 'nhà mình phải ở gốc lưới');
 });
@@ -1457,7 +1371,7 @@ test('món có vỏ thì RUỘT vơi đi và VỎ ở lại; đồ nghề thì k
 });
 
 /**
- * Mỗi động tác có đúng MỘT chỗ, và ăn thì luôn ở nhà.
+ * Mỗi động tác có đúng MỘT chỗ.
  *
  * Một trường `where` quyết ba chuyện cùng lúc: ô hàng hiện ở khối nào, quản gia đứng ở đâu
  * trên bản đồ, và khung cảnh popover có mọc cây ra không. Nếu bảng này thủng — một động tác
@@ -1474,9 +1388,6 @@ test('mỗi động tác thuộc đúng MỘT chỗ, và không động tác nà
   // tách khối, nên nó phải có chốt.
   assert.deepEqual(MOVE_HOME, ['water', 'eyes', 'stretch']);
   assert.deepEqual(MOVE_PARK, ['walk', 'sun']);
-  // Ăn thì luôn ở nhà — bàn ăn ở trong nhà, và một bát phở mang ra công viên là một cảnh
-  // khác hẳn cảnh mà EAT_MS đang kể.
-  assert.equal(whereOf({ kind: 'food', id: 'pho' }), 'home');
   // Rảnh cũng ở nhà, và một mã lạ trong sổ chép tay cũng vậy: về nhà là cái mặc định an
   // toàn, vì nhà là chỗ duy nhất luôn có trên bản đồ.
   assert.equal(whereOf(null), 'home');
@@ -1700,29 +1611,6 @@ test('viền dựng từ hình: nở một ô, không đè lên hình, và kín'
 });
 
 /**
- * Cái khay VẼ ĐÚNG số đĩa mà nó khai, và nó khai NĂM.
- *
- * Chiều suy đã đảo ở lượt 22 — xem `DISHES` trong `lib/pet.js`. Trước đó số đĩa là hệ quả của
- * `FULL_MS` và phép kiểm này canh đúng chuyện đó; giờ số đĩa là hằng của giao diện, nên chỗ
- * đáng canh cũng đổi: **hình vẽ ra phải khớp với con số đã khai.** `trayRows` với `hungerTray`
- * là hai đường khác nhau tới cùng một cái khay, và chúng trôi khỏi nhau được.
- *
- * Con số 5 chốt thẳng ở đây, cố ý: nó là một quyết định giao diện (người dùng xin đúng con số
- * ấy, và năm là ngưỡng đếm-mà-không-phải-đếm), không phải hệ quả của một hằng số nào. Một
- * quyết định thì phép kiểm được phép gọi tên nó.
- */
-/**
- * Cái ĐĨA là mẫu số, và nó phải ở lại NGUYÊN VẸN ở mọi mức.
- *
- * Đây chính là cái lỗi đã nhìn thấy trên màn hình hai đời trước: cái thanh mười ô vẽ phần
- * chưa sáng bằng `--text-3` ở 24%, tức gần như tàng hình trên theme sáng — mất phần chưa
- * sáng là mất mẫu số, mà không có mẫu số thì con số không đọc được, chỉ còn một vệt lục dài
- * ngắn tuỳ lúc.
- *
- * Khay sửa chuyện ấy bằng cách cho mẫu số một hình THẬT: cái đĩa rỗng rộng đúng bằng cái đĩa
- * đầy. Nên phép kiểm đếm số ô đĩa, và số ấy phải là hằng ở mọi mức.
- */
-/**
  * Mặt đồng hồ: vành khép KÍN, và phần đã tiêu vẫn ở lại làm mẫu số.
  *
  * Hai tính chất, và cả hai là thứ đổi hình dễ làm gãy nhất:
@@ -1731,7 +1619,7 @@ test('viền dựng từ hình: nở một ô, không đè lên hình, và kín'
  *    lệch một toạ độ là cái vành hở ra một chỗ, mà một vòng tròn hở thì thôi không còn là
  *    vòng tròn. Phép kiểm chạy trên chính bảng toạ độ nên nó bắt được lỗi trước khi ai kịp
  *    mở trang.
- * 2. **Phần đã tiêu KHÔNG biến mất.** Nó là mẫu số, đúng vai cái đĩa rỗng bên khay — thiếu
+ * 2. **Phần đã tiêu KHÔNG biến mất.** Nó là mẫu số — thiếu
  *    nó thì cái cung có màu lửng lơ giữa khoảng trống và không ai đọc được "còn bao nhiêu
  *    trên bao nhiêu".
  */
@@ -1780,19 +1668,6 @@ test('mặt đồng hồ: hết nhịp thì chấm giữa tắt và có khói', 
   assert.equal(rawText(focusDial({})), '');
 });
 
-/**
- * Hai chỉ số phải khác nhau về LOẠI HÌNH, không chỉ về màu và cỡ.
- *
- * Đời đầu chúng là cùng một cái thanh khác nhau ba thứ nhỏ — mười ô với chín, một cái khe,
- * ô hẹp hơn vài pixel. Trên giấy là ba kênh; trên màn hình thì chênh vài pixel bề rộng đọc
- * thành "cùng một thứ ở hai cỡ", nên phần phân biệt rơi hết về màu — đúng thứ mà luật theme
- * daltonized của dự án cấm ở mọi chỗ khác.
- *
- * Từ lượt mặt đồng hồ thì phép kiểm không còn hỏi "một cái nằm, một cái đứng" được nữa: cái
- * đồng hồ VUÔNG. Nó hỏi thứ bền hơn — **một cái là dãy vật RỜI, một cái là đường KHÉP KÍN**
- * — bằng cách đếm số hình chữ nhật bao ngoài: cái khay dài gấp nhiều lần bề cao, cái đồng hồ
- * thì vuông. Hai tỉ lệ ấy không có cỡ nào làm chúng lẫn vào nhau.
- */
 /* ── Lượt 10: máy trạng thái, hai tư thế mới, ba nét ────────────────────────── */
 
 /**
@@ -1821,10 +1696,8 @@ test('thứ hạng trạng thái quản gia: việc đang làm > kiệt > hết 
 /**
  * Mỗi trạng thái phải cho ra một CÁCH VẼ khác nhau — đó là toàn bộ việc của lượt này.
  *
- * Chỗ hỏng nó sửa: `starving` và `spent` từng cùng ra một hình ngủ gật, tức hai chuyện sửa
- * bằng hai cách hoàn toàn khác nhau (bấm mua một bát phở / đứng dậy khỏi ghế) nói chung một
- * câu. Phép kiểm khoá đúng chỗ đó và không khoá thêm gì: nó không nói tư thế nào phải là
- * dáng gì, chỉ nói hai trạng thái ấy không được trùng nhau.
+ * Phép kiểm không nói tư thế nào phải là dáng gì, chỉ nói các trạng thái không được trùng
+ * hình nhau.
  */
 test('mỗi trạng thái quản gia có một cách vẽ riêng', () => {
   const look = (o) => butlerLook({ on: true, focusMood: 'sharp', doing: null, ...o });
@@ -1870,17 +1743,7 @@ test('cheer khác stand ở đáy đường bao', () => {
 });
 
 /**
- * Nét bụng kêu phải BÁM THEO tư thế, không đứng ở một toạ độ cố định.
- *
- * Cùng cái lỗi mà `butlerHand` đã sửa cho món đồ đang cầm: một cặp toạ độ chép sang chỗ khác
- * là bản thứ hai của một con số, và lần đổi tư thế sau là cái nét lơ lửng cách cái bụng hai
- * ô.
- *
- * Phép kiểm so với chính MẤY HÀNG PIXEL chứ không so hai tư thế với nhau, và đó là một chỗ
- * bản đầu viết sai rồi bị chính nó bắt: `slump` và `stand` có hàng bụng y hệt (`stand` thu
- * tay ở hàng 4, không phải hàng 3), nên đòi hai tư thế ấy ra hai toạ độ khác nhau là đòi
- * một khác biệt không có thật. Cái đáng khoá là "toạ độ SUY RA từ hình", và cách duy nhất
- * kiểm được điều đó là tính lại nó từ hình.
+ * Hai nét còn lại: giọt mồ hôi neo cố định ở thái dương, tia mừng do CSS rải quanh người.
  */
 test('nét trạng thái: mồ hôi bám thái dương, tia mừng là hai tia', () => {
   const at = (mark) => /left:(\d+)px;top:(\d+)px/.exec(rawText(markArt(mark)))?.slice(1).map(Number);
@@ -1892,43 +1755,8 @@ test('nét trạng thái: mồ hôi bám thái dương, tia mừng là hai tia',
   assert.equal(rawText(markArt('spark')).match(/pet-mark mark-spark/g)?.length, 2, 'phải là HAI tia, một tia đọc thành đèn báo');
 });
 
-/* ── Lượt 14: cơn đói có hậu quả, và quản gia ngồi vào bàn ─────────────────── */
+/* ── Lượt 14: quản gia ngồi vào bàn ───────────────────────────────────────── */
 
-/**
- * Cơn đói phải NÓI được, và nó phải nói ở đúng cái cửa của nó.
- *
- * Người dùng chỉ ra chỗ trống: "gợi ý nổi lên khi đói hoặc thiếu năng lượng tôi chưa thấy
- * gì khác biệt ngoài thanh năng lượng cạn đi cả". Đo lại thì đúng — `nudgeOf` đời trước chỉ
- * đọc `focusMood`, nên một quản gia đói lả mà đầu óc còn tỉnh thì cả màn hình im lặng.
- *
- * Ba vế, và mỗi vế là một cách hỏng riêng:
- *
- * 1. Đói lả thì phải có câu, kể cả khi nhịp ngồi đang tốt.
- * 2. Nó phải THẮNG câu về nhịp ngồi — cùng thứ hạng mà `stateOf` đã dựng, vì việc cần làm
- *    là ăn chứ không phải đứng dậy đi lại.
- * 3. Cái nút phải dẫn về QUÁN ĂN. Một câu "đói lả rồi" kèm cái nút đi ra công viên là lời
- *    khuyên dẫn nhầm chỗ, tệ hơn hẳn không có nút nào.
- */
-/**
- * CƠN ĐÓI KHÔNG ĐƯỢC ĐỤNG VÀO VÍ — bài test canh chiều ngược lại của lượt trước.
- *
- * Lượt 14 dựng một cửa ở `buy`: đói lả thì không bán đồ trang trí. Người dùng bác ngay ở
- * lượt sau — "đừng đánh vào kinh tế" — và lý do sâu hơn một khẩu vị: ví ở đây ĐỌC RA hoá đơn
- * thật (`RATE` = 1), nên mọi cái van do trò chơi vặn vào chỗ tiêu tiền đều dạy người đọc rằng
- * con số ấy không phải chi tiêu thật.
- *
- * Nên bài test đảo chiều: đói lả tới đâu thì `buy` cũng chỉ được từ chối vì mấy lý do CÓ THẬT
- * — không đủ xu, đang bận, đã có rồi. Viết nó ra chứ không chỉ xoá bài cũ đi: một cửa đã gỡ
- * mà không có gì canh là một cửa sẽ được dựng lại ở lượt sau.
- */
-/**
- * Hậu quả của cơn đói dọn sang đâu — hai chỗ, và cả hai đo được từ chuỗi vẽ ra.
- *
- * 1. BỨC TRANH: `starving` có nét RIÊNG (bong bóng nghĩ) chứ không dùng chung ba vạch bụng
- *    kêu với `hungry` nữa. Đây là chỗ sửa một lỗi mà chính bảng `LOOK` đang cấm bằng chữ.
- * 2. DẢI BÁO ĐỘNG: lời nhắc mang thêm một BẬC, và bậc to chỉ bật ở hai trạng thái mà bức
- *    tranh đã vẽ ra một người ngừng làm việc.
- */
 /**
  * Thang ngồi-lâu của icon — ba mốc phải SUY từ chu kỳ, và ranh giới phải khớp cái vạch
  * trên thanh tập trung: huy hiệu nổ ở một phút mà vạch dip kẻ ở chỗ khác thì người đọc
@@ -1960,40 +1788,38 @@ test('thang ngồi-lâu: mốc suy từ chu kỳ, biên đúng từng phút, rá
  * Quản gia nói được về MỌI trạng thái mình có thể ở trong.
  *
  * Bong bóng thoại đọc `butlerLook(...).state`, mà bảng `LOOK` thì còn thêm món; thiếu một
- * khoá là một bong bóng trống ở đúng lúc người ta vừa bấm vào để hỏi. Bài test đi qua cả sáu
+ * khoá là một bong bóng trống ở đúng lúc người ta vừa bấm vào để hỏi. Bài test đi qua mọi
  * trạng thái của `stateOf` cộng hai ca ngoài sổ (`cheer`, trò chơi tắt).
  */
 test('bấm vào quản gia thì trạng thái nào cũng có câu trả lời', () => {
   const pets = [
-    { mood: 'fine', focusMood: 'sharp' },
-    { mood: 'hungry', focusMood: 'sharp' },
-    { mood: 'starving', focusMood: 'sharp' },
-    { mood: 'fine', focusMood: 'dip' },
-    { mood: 'fine', focusMood: 'spent' },
-    { mood: 'fine', focusMood: 'sharp', doing: { kind: 'move', id: 'water', ms: 60000, leftMs: 30000 } },
+    { focusMood: 'sharp' },
+    { focusMood: 'dip' },
+    { focusMood: 'spent' },
+    { focusMood: 'sharp', doing: { kind: 'move', id: 'water', ms: 60000, leftMs: 30000 } },
   ];
   for (const p of pets) {
     const say = butlerSays({ on: true, ...p });
     assert.ok(say && !say.startsWith('pet.says.'), `thiếu câu cho ${butlerLook({ on: true, ...p }).state}`);
   }
-  assert.ok(!butlerSays({ on: true, mood: 'fine', focusMood: 'sharp' }, { cheer: true }).startsWith('pet.says.'));
+  assert.ok(!butlerSays({ on: true, focusMood: 'sharp' }, { cheer: true }).startsWith('pet.says.'));
   assert.ok(!butlerSays({ on: false }).startsWith('pet.says.'), 'trò chơi tắt cũng phải có câu');
 });
 
 /**
  * Cái ví KHÔNG được lọt vào sổ trạng thái của popover.
  *
- * Đó là toàn bộ phép gộp của lượt mười bảy: hai chỉ số vào trong tranh, cái ví ở lại ngoài
- * tranh với một cái tên. Lượt 18 đổi cách vẽ cái sổ — chữ có màu thay cho khay và mặt đồng hồ
+ * Đó là toàn bộ phép gộp của lượt mười bảy: chỉ số vào trong tranh, cái ví ở lại ngoài
+ * tranh với một cái tên. Lượt 18 đổi cách vẽ cái sổ — chữ có màu thay cho mặt đồng hồ
  * — nhưng luật thì không đổi, nên phép kiểm bám vào `statWords`, chỗ mới của nó.
  *
- * Cái ba ô đầy đủ thì vẫn phải còn nguyên ở màn Cửa hàng: ở đó cái ví không phải một CỬA,
+ * Hai ô đầy đủ thì vẫn phải còn nguyên ở màn Cửa hàng: ở đó cái ví không phải một CỬA,
  * người dùng đã đứng trong tiệm rồi.
  */
-test('sổ trạng thái trên popover chỉ có no và nhịp, không có ví', () => {
-  const pet = { on: true, mood: 'fine', full: 0.7, fullMs: FULL_MS, focus: 0.7, focusMood: 'sharp', satMin: 20, coins: 12.5 };
+test('sổ trạng thái trên popover chỉ có nhịp, không có ví', () => {
+  const pet = { on: true, focus: 0.7, focusMood: 'sharp', satMin: 20, coins: 12.5 };
   assert.doesNotMatch(rawText(statWords(pet, 'b')), /pet-wallet/, 'ví lọt vào sổ trạng thái');
-  assert.match(rawText(statCells(pet)), /pet-wallet/, 'màn Cửa hàng vẫn phải có đủ ba ô');
+  assert.match(rawText(statCells(pet)), /pet-wallet/, 'màn Cửa hàng vẫn phải có đủ hai ô');
 });
 
 /**
@@ -2002,7 +1828,7 @@ test('sổ trạng thái trên popover chỉ có no và nhịp, không có ví',
  * Người dùng xin "nói chỉ khi thực sự có gì quan trọng, còn lại thì thỉnh thoảng nghĩ".
  * Cái dễ sai ở đây không phải chọn trạng thái nào, mà là để hai giọng cùng bật một lúc:
  * lúc ấy popover có hai bong bóng chồng nhau ở cùng nửa phải bầu trời, và không ai thấy
- * cho tới khi đúng cái trạng thái ấy xảy ra thật — tức là lúc người dùng đang đói.
+ * cho tới khi đúng cái trạng thái ấy xảy ra thật.
  *
  * Nên phép kiểm là một phép LOẠI TRỪ, không phải hai phép kiểm rời. Và từ lượt "chỉ nói
  * khi có tin", NGHĨ có thêm ba mức của riêng nó: đang yên thì im hẳn (0), có chuyện chưa
@@ -2011,14 +1837,12 @@ test('sổ trạng thái trên popover chỉ có no và nhịp, không có ví',
 test('nói và nghĩ loại trừ nhau, và nghĩ chỉ khi có tin', () => {
   const cases = [
     // [sổ, có NÓI không, số câu NGHĨ]
-    [{ mood: 'fine', focusMood: 'sharp' }, false, 0],
-    [{ mood: 'hungry', focusMood: 'sharp' }, false, 1],
-    [{ mood: 'fine', focusMood: 'dip' }, false, 1],
-    [{ mood: 'starving', focusMood: 'sharp' }, true, 0],
-    [{ mood: 'fine', focusMood: 'spent' }, true, 0],
-    // Đang dở việc thì `stateOf` trả `busy` và nó THẮNG cả đói lả — nên kể cả lúc gần kiệt
-    // anh ta vẫn chỉ nghĩ. Đúng: một người vừa bấm ăn thì việc cần nói đã đang được làm.
-    [{ mood: 'starving', focusMood: 'spent', doing: { kind: 'food', id: 'pho', ms: 6e4, leftMs: 3e4 } }, false, 3],
+    [{ focusMood: 'sharp' }, false, 0],
+    [{ focusMood: 'dip' }, false, 1],
+    [{ focusMood: 'spent' }, true, 0],
+    // Đang dở việc thì `stateOf` trả `busy` và nó THẮNG cả kiệt sức — nên anh ta chỉ nghĩ.
+    // Đúng: một người vừa bấm nghỉ thì việc cần nói đã đang được làm.
+    [{ focusMood: 'spent', doing: { kind: 'move', id: 'walk', ms: 6e4, leftMs: 3e4 } }, false, 3],
   ];
   for (const [p, loud, thinks] of cases) {
     const pet = { on: true, ...p };
@@ -2042,12 +1866,9 @@ test('nói và nghĩ loại trừ nhau, và nghĩ chỉ khi có tin', () => {
  *    ra một khoá trần.
  */
 test('bối cảnh việc đủ ba câu, đang yên thì im, có chuyện thì một câu đứng', () => {
-  const base = { on: true, mood: 'fine', focusMood: 'sharp' };
+  const base = { on: true, focusMood: 'sharp' };
   const at = (h) => new Date(2026, 7, 6, h, 0, 0).getTime();
-  const ctx = [
-    { ...base, doing: { kind: 'food', id: 'pho', ms: 6e4, leftMs: 3e4 } },
-    ...MOVE_IDS.map((id) => ({ ...base, doing: { kind: 'move', id, ms: 6e4, leftMs: 3e4 } })),
-  ];
+  const ctx = MOVE_IDS.map((id) => ({ ...base, doing: { kind: 'move', id, ms: 6e4, leftMs: 3e4 } }));
   for (const p of ctx) {
     const said = butlerThinks(p, at(12));
     assert.equal(said.length, 3);
@@ -2064,8 +1885,8 @@ test('bối cảnh việc đủ ba câu, đang yên thì im, có chuyện thì m
     assert.deepEqual(butlerThinks(base, at(h)), [], `đang yên lúc ${h}h mà vẫn nghĩ`);
   }
   // Có chuyện chưa gấp → đúng MỘT câu, là câu trạng thái, mang mặt thật.
-  const warn = butlerThinks({ ...base, mood: 'hungry' }, at(12));
-  assert.equal(warn.length, 1, 'đói vừa phải ra đúng một câu');
+  const warn = butlerThinks({ ...base, focusMood: 'dip' }, at(12));
+  assert.equal(warn.length, 1, 'sắp hết nhịp phải ra đúng một câu');
   assert.ok(!warn[0].say.startsWith('pet.') && FACE_NAMES.includes(warn[0].face));
   // Mã lạ trong sổ: rơi về câu trạng thái đơn (ở đây là "đang dở việc" — sổ vẫn khai có
   // việc đang chạy), không dựng bộ ba từ những khoá không tồn tại.
@@ -2076,7 +1897,7 @@ test('bối cảnh việc đủ ba câu, đang yên thì im, có chuyện thì m
 
 test('mở popover ở hai lúc khác nhau thì câu nghĩ đầu tiên khác nhau', () => {
   // Vòng xoay giờ chỉ còn ở bối cảnh VIỆC — người đang yên thì không có gì để xoay.
-  const pet = { on: true, mood: 'fine', focusMood: 'sharp', doing: { kind: 'food', id: 'pho', ms: 6e4, leftMs: 3e4 } };
+  const pet = { on: true, focusMood: 'sharp', doing: { kind: 'move', id: 'walk', ms: 6e4, leftMs: 3e4 } };
   const t0 = new Date(2026, 7, 6, 12, 0, 0).getTime();
   // Cùng một ô 20 giây thì phải RA CÙNG MỘT BỘ: popover vẽ hai lượt (bản nhớ rồi bản mạng)
   // cách nhau vài trăm mili giây, và đổi câu giữa hai lượt là đổi ngay trước mắt người đọc.
@@ -2106,7 +1927,7 @@ test('mở popover ở hai lúc khác nhau thì câu nghĩ đầu tiên khác nh
  *   chiều cao còn 76px (neo `bottom: 72px` trong bầu trời 148px), trừ viền và đệm còn 61px
  *   → BỐN dòng 15px vừa khít. Bốn nhân 17 = 68, lấy 56 cho chắc.
  *
- * Đây là lỗi đã xảy ra thật ở lượt 18 và thấy được ngay trên màn hình: `pet.says.starving`
+ * Đây là lỗi đã xảy ra thật ở lượt 18 và thấy được ngay trên màn hình: một câu `pet.says.*`
  * bản VI dài 91 ký tự, ra năm dòng, và dòng đầu bị cắt cụt bởi mép trên bức tranh.
  */
 test('không câu bong bóng nào dài quá bề rộng của nó', () => {
@@ -2125,8 +1946,7 @@ test('không câu bong bóng nào dài quá bề rộng của nó', () => {
  *
  * Bộ này dựng từ một khuôn chung rồi thay hàng mắt với hai hàng miệng, nên hai tên trỏ vào
  * cùng một cặp (mắt, miệng) sẽ cho ra hai mảng pixel giống hệt — không lỗi, không cảnh báo,
- * chỉ là hai trạng thái đeo chung một vẻ mặt. Đúng cái lỗi mà bảng `LOOK` đã mắc một lần với
- * nét `pang` dùng chung cho hai bậc đói.
+ * chỉ là hai trạng thái đeo chung một vẻ mặt.
  */
 test('mỗi khuôn mặt là một hình khác nhau', () => {
   const seen = new Map();
@@ -2150,20 +1970,21 @@ test('mỗi khuôn mặt là một hình khác nhau', () => {
  * trạng thái nào trong class là còn một thang thứ hai.
  */
 test('sổ trạng thái là chữ, và màu đi theo phân số chứ không theo tên', () => {
-  const pet = { on: true, mood: 'hungry', focus: 0.3, focusMood: 'dip', satMin: 74, full: 0.25 };
+  const pet = { on: true, focus: 0.3, focusMood: 'dip', satMin: 74 };
   const vi = tableOf('vi');
   const out = rawText(statWords(pet));
-  assert.match(out, new RegExp(vi['pet.mood.hungry']), 'thiếu tên độ no');
   assert.match(out, new RegExp(vi['pet.focusMood.dip']), 'thiếu tên nhịp');
-  assert.doesNotMatch(out, /pet-tray|pet-dial|pet-wallet/, 'còn kéo theo hình cũ');
+  assert.doesNotMatch(out, /pet-dial|pet-wallet/, 'còn kéo theo hình cũ');
   assert.doesNotMatch(out, /lv-\w/, 'còn gán màu theo tên trạng thái');
-  assert.deepEqual([...out.matchAll(/--f:([\d.]+)/g)].map((m) => m[1]), ['0.250', '0.300']);
-  // Trị ngoài khoảng bị KẸP chứ không tràn ra CSS: một `--f` bằng 1,4 cho ra một cái vạch dài
-  // hơn cả cái sổ, và `clamp` bên CSS chỉ giữ được phần màu chứ không giữ được bề rộng.
-  const wild = rawText(statWords({ on: true, mood: 'stuffed', full: 1.4, focus: -0.2, focusMood: 'spent' }));
-  assert.deepEqual([...wild.matchAll(/--f:([\d.]+)/g)].map((m) => m[1]), ['1.000', '0.000']);
-  // Sổ đời cũ không có nhịp tập trung thì còn đúng MỘT hàng, không bày một hàng rỗng.
-  assert.doesNotMatch(rawText(statWords({ on: true, mood: 'fine', full: 0.6 })), new RegExp(vi['pet.focusMood.dip']));
+  assert.deepEqual([...out.matchAll(/--f:([\d.]+)/g)].map((m) => m[1]), ['0.300']);
+  // Trị ngoài khoảng bị KẸP chứ không tràn ra CSS: một `--f` âm hay quá 1 cho ra một cái vạch
+  // sai bề rộng, và `clamp` bên CSS chỉ giữ được phần màu chứ không giữ được bề rộng.
+  const wild = rawText(statWords({ on: true, focus: -0.2, focusMood: 'spent' }));
+  assert.deepEqual([...wild.matchAll(/--f:([\d.]+)/g)].map((m) => m[1]), ['0.000']);
+  const over = rawText(statWords({ on: true, focus: 1.4, focusMood: 'sharp' }));
+  assert.deepEqual([...over.matchAll(/--f:([\d.]+)/g)].map((m) => m[1]), ['1.000']);
+  // Sổ đời cũ không có nhịp tập trung thì không bày một hàng rỗng.
+  assert.equal(rawText(statWords({ on: true })).trim(), '');
 });
 
 /**
@@ -2175,28 +1996,26 @@ test('sổ trạng thái là chữ, và màu đi theo phân số chứ không th
  *
  * Bài này canh ba chỗ có thể trôi:
  *
- * 1. **Ranh giới.** Hai bậc `URGENT` phải ra câu trạng thái, mọi bậc khác ra mẹo. Trôi chỗ này
- *    là một người đang đói lả bấm vào thì nhận được một mẹo về `/compact`.
+ * 1. **Ranh giới.** Bậc `URGENT` phải ra câu trạng thái, mọi bậc khác ra mẹo. Trôi chỗ này
+ *    là một người đã quá nhịp bấm vào thì nhận được một mẹo về `/compact`.
  * 2. **Khoá có thật.** `t()` im lặng trả lại khoá khi thiếu, nên một khoá gõ sai sẽ hiện nguyên
  *    chữ `pet.tip.…` trong bong bóng mà không có gì kêu lên — ở cả hai bảng chữ.
  * 3. **Vòng xoay.** Mười sáu ô liên tiếp phải ra mười sáu câu khác nhau, và hai lượt vẽ trong
  *    cùng một ô phải ra cùng một câu (popover vẽ hai lượt cách nhau vài trăm mili giây).
  * 4. **Hai bảng hình không lẫn nhau**, từ lượt 20. Câu trạng thái mang `face`, câu mẹo mang
  *    `tip` — và không câu nào mang cả hai. Trôi chỗ này thì `talkArt` chọn nhầm bảng, mà nó
- *    chọn bằng `talk.tip ? …` nên "nhầm" ở đây nghĩa là một câu đói lả đeo cái hộp đồ nghề.
+ *    chọn bằng `talk.tip ? …` nên "nhầm" ở đây nghĩa là một câu quá nhịp đeo cái hộp đồ nghề.
  */
 test('gấp thì nói trạng thái, còn lại thì mách mẹo', () => {
   const vi = tableOf('vi');
   const at = (h) => new Date(2026, 7, 6, h, 0, 0).getTime();
 
-  for (const [mood, focusMood] of [['starving', 'sharp'], ['fine', 'spent']]) {
-    const said = butlerTalk({ on: true, mood, focusMood, full: 0.05, focus: 0 }, at(12));
-    assert.match(said.say, /^(Đói lả|Quá nhịp)/, `bậc gấp phải nói trạng thái, lại ra: ${said.say}`);
-    assert.ok(said.face, 'câu trạng thái phải mang một khuôn mặt');
-    assert.equal(said.tip, undefined, 'câu trạng thái không được đeo huy hiệu mẹo');
-  }
+  const said = butlerTalk({ on: true, focusMood: 'spent', focus: 0 }, at(12));
+  assert.match(said.say, /^Quá nhịp/, `bậc gấp phải nói trạng thái, lại ra: ${said.say}`);
+  assert.ok(said.face, 'câu trạng thái phải mang một khuôn mặt');
+  assert.equal(said.tip, undefined, 'câu trạng thái không được đeo huy hiệu mẹo');
 
-  const calm = butlerTalk({ on: true, mood: 'fine', focusMood: 'sharp' }, at(12));
+  const calm = butlerTalk({ on: true, focusMood: 'sharp' }, at(12));
   assert.equal(calm.face, undefined, 'câu mẹo không được đeo khuôn mặt');
   assert.ok(TIP_KINDS.includes(calm.tip), `loại lạ: ${calm.tip}`);
   assert.ok(TIP_KEYS.some((k) => vi[`pet.tip.${k}`] === calm.say), `câu lạ: ${calm.say}`);
@@ -2228,26 +2047,23 @@ test('gấp thì nói trạng thái, còn lại thì mách mẹo', () => {
 /**
  * Ở NHÀ thì quản gia ngồi vào bàn, và anh ta chỉ GÕ MÁY khi còn gõ được.
  *
- * Đây là chỗ trả lời cả hai câu người dùng hỏi cùng lúc: "thêm trạng thái gõ máy tính" và
- * "đói thì cần có hậu quả". Cùng một cái công tắc — đói lả hoặc hết nhịp thì tay rời bàn
+ * Đây là chỗ trả lời câu người dùng hỏi: "thêm trạng thái gõ máy tính". Hết nhịp thì tay rời bàn
  * phím, và cái màn hình trên bàn tắt theo (`.resident.typing` là chỗ CSS bám vào).
  *
  * Phép kiểm đọc class chứ không đọc pixel: `typing` / `pacing` / `busy` là ba chế độ loại
  * trừ nhau, và chính cái tên ấy là thứ `styles.css` dùng để bật nhịp gõ với mặt kính sáng.
  */
-test('ở nhà thì gõ máy, còn đói lả hay hết nhịp thì tay rời bàn phím', () => {
-  const draw = (o) => rawText(butlerArt(null, 'home', 0, { on: true, mood: 'fine', focusMood: 'sharp', doing: null, ...o }));
+test('ở nhà thì gõ máy, còn hết nhịp thì tay rời bàn phím', () => {
+  const draw = (o) => rawText(butlerArt(null, 'home', 0, { on: true, focusMood: 'sharp', doing: null, ...o }));
 
   assert.match(draw({}), /resident typing/, 'ổn cả thì anh ta đang gõ');
-  assert.match(draw({ mood: 'hungry' }), /resident typing/, 'đói bụng vẫn làm được việc');
   assert.match(draw({ focusMood: 'dip' }), /resident typing/, 'trũng nhịp vẫn làm được việc');
 
-  assert.doesNotMatch(draw({ mood: 'starving' }), /typing/, 'đói lả thì DỪNG — đây là cái hậu quả');
-  assert.doesNotMatch(draw({ focusMood: 'spent' }), /typing/, 'hết nhịp thì DỪNG');
+  assert.doesNotMatch(draw({ focusMood: 'spent' }), /typing/, 'hết nhịp thì DỪNG — đây là cái hậu quả');
 
   // Và không còn chế độ đi lại nào ở nhà: cái đồng hồ tập trung đo "đã ngồi ở bàn bao lâu",
   // nên một người đi tha thẩn trong phòng là bức tranh nói ngược lại con số.
-  for (const o of [{}, { mood: 'starving' }, { focusMood: 'spent' }, { mood: 'hungry' }]) {
+  for (const o of [{}, { focusMood: 'dip' }, { focusMood: 'spent' }]) {
     assert.doesNotMatch(draw(o), /resident pacing/, 'ở nhà thì không đi lại nữa');
   }
 });

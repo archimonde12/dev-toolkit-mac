@@ -13,6 +13,16 @@ struct NowBadge {
     var fresh = true
     /// `dot` (amber dot), `bang` (red disc with "!") or `flood` (red disc, red text). Nil = nothing to flag.
     var alertLevel: String?
+    /// Tooltip line for the alert, and NOW's note when it cannot read the data (fix included). For the rail badge.
+    var alertSay: String?
+    var note: String?
+    /// Claude sessions awake right now, for the count on the AI column's "Phiên" link.
+    var awake = 0
+    /// The 7-day window from /api/badge `quota.week`, for the AI page header: percent used, ms until it runs out
+    /// at the current pace (nil when it will not), and whether there is enough data to project.
+    var weekUsed: Double?
+    var weekExhaustMs: Double?
+    var weekKnown = false
 
     var dim: Bool { !(live && fresh) }
 }
@@ -37,11 +47,17 @@ enum NowClient {
                         b.tip = "Claude: chưa đọc được nhịp tiêu"
                     }
                     if (q["stale"] as? Bool) == true { b.fresh = false; b.tip += " · số đã cũ" }
-                    if let note = q["note"] as? String, !note.isEmpty { b.tip += "\n\(note)" }
+                    if let note = q["note"] as? String, !note.isEmpty { b.tip += "\n\(note)"; b.note = note }
                 }
+                if let q = root["quota"] as? [String: Any], let wk = q["week"] as? [String: Any] {
+                    b.weekUsed = (wk["used"] as? NSNumber)?.doubleValue
+                    b.weekExhaustMs = (wk["exhaustInMs"] as? NSNumber)?.doubleValue
+                    b.weekKnown = (wk["known"] as? Bool) ?? false
+                }
+                if let w = root["work"] as? [String: Any], let n = w["awake"] as? Int { b.awake = n }
                 if let a = root["alert"] as? [String: Any], let level = a["level"] as? String {
                     b.alertLevel = level
-                    if let say = a["say"] as? String, !say.isEmpty { b.tip += "\n\(say)" }
+                    if let say = a["say"] as? String, !say.isEmpty { b.tip += "\n\(say)"; b.alertSay = say }
                 }
             }
             DispatchQueue.main.async { done(b) }

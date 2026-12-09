@@ -28,6 +28,19 @@ final class TranslatePanelWindow: NSPanel {
     }
 }
 
+/// Solid panel background. A see-through (vibrancy) panel let the code or page behind it show through the text,
+/// which made the panel hard to read. Redrawn on appearance changes, so it follows light and dark mode.
+final class SolidPanelView: NSView {
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() {
+        layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        layer?.borderColor = NSColor.separatorColor.cgColor
+        layer?.borderWidth = 1
+        layer?.cornerRadius = 14
+        layer?.masksToBounds = true
+    }
+}
+
 /// Result window of ⌃⇧T T. One scrolling text view, in sections: the source in full, the translation,
 /// the dictionary entry (1–3 words, from Lạc Việt, offline) and Claude's notes on hard terms (Haiku only).
 /// ↩ / ⌘C copy the translation only; a selection inside the panel copies as usual.
@@ -55,8 +68,23 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     private static let width: CGFloat = 500
     private static let maxBody: CGFloat = 460
     private static let maxSource = 8_000
-    /// Second-level text (source, examples, notes): readable on the dark HUD, quieter than the translation.
-    private static let soft = NSColor.labelColor.withAlphaComponent(0.72)
+    /// Second-level text (source, examples, notes, synonyms). A dynamic system colour, resolved when drawn: the old
+    /// `labelColor.withAlphaComponent(0.72)` was fixed once in the light appearance, so it drew black on the dark panel.
+    private static let soft = ink(light: 0x3C, dark: 0xD0)   // ≈ 10:1 on the light panel, ≈ 11:1 on the dark one
+    /// Labels, numbers, hints: quieter than `soft`, still ≥ 4.5:1 (secondaryLabelColor is only ≈ 4:1 on light).
+    private static let quiet = ink(light: 0x5C, dark: 0xA6)
+    private static func ink(light: Int, dark: Int) -> NSColor {
+        NSColor(name: nil) { a in
+            let v = CGFloat(a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light) / 255
+            return NSColor(srgbRed: v, green: v, blue: v, alpha: 1)
+        }
+    }
+    /// Word class ("danh từ"): the app's teal, dark enough on the light panel (systemTeal is ~2.6:1 there).
+    private static let wordClass = NSColor(name: nil) { a in
+        a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0x3F / 255, green: 0xB8 / 255, blue: 0xC1 / 255, alpha: 1)
+            : NSColor(srgbRed: 0x0B / 255, green: 0x7A / 255, blue: 0x83 / 255, alpha: 1)
+    }
 
     override init() {
         panel = TranslatePanelWindow(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 200),
@@ -114,7 +142,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         } else if let translation {
             out.append(Self.text(translation, size: 15, color: .labelColor, weight: .medium))
         } else {
-            out.append(Self.text("Đang dịch…", size: 14, color: .tertiaryLabelColor))
+            out.append(Self.text("Đang dịch…", size: 14, color: Self.quiet))
         }
         if let entry { dictionary(out, entry) }
         if !terms.isEmpty {
@@ -133,11 +161,11 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     private func dictionary(_ out: NSMutableAttributedString, _ e: DictEntry) {
         section(out, "Từ điển Lạc Việt")
         out.append(Self.text(e.head, size: 14, color: .labelColor, weight: .semibold))
-        if let ipa = e.ipa { out.append(Self.text("   /\(ipa)/", size: 13, color: .secondaryLabelColor)) }
+        if let ipa = e.ipa { out.append(Self.text("   /\(ipa)/", size: 13, color: Self.quiet)) }
         for g in e.groups {
-            out.append(Self.text("\n" + g.pos, size: 11.5, color: .systemTeal, weight: .semibold))
+            out.append(Self.text("\n" + g.pos, size: 11.5, color: Self.wordClass, weight: .semibold))
             for (i, sense) in g.senses.enumerated() {
-                out.append(Self.text("\n\(i + 1). ", size: 13, color: .tertiaryLabelColor))
+                out.append(Self.text("\n\(i + 1). ", size: 13, color: Self.quiet))
                 out.append(Self.text(sense.text, size: 13, color: .labelColor, indent: 16))
                 if let ex = sense.example {
                     out.append(Self.text("\n" + ex, size: 12, color: Self.soft, italic: true, indent: 16, first: 16))
@@ -145,7 +173,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
             }
         }
         if let syn = e.synonyms {
-            out.append(Self.text("\nĐồng nghĩa: ", size: 12, color: .tertiaryLabelColor))
+            out.append(Self.text("\nĐồng nghĩa: ", size: 12, color: Self.quiet))
             out.append(Self.text(syn, size: 12, color: Self.soft))
         }
     }
@@ -157,7 +185,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         p.paragraphSpacing = 3
         out.append(NSAttributedString(string: (first ? "" : "\n") + title + "\n", attributes: [
             .font: NSFont.systemFont(ofSize: 10.5, weight: .semibold),
-            .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: p, .kern: 0.3,
+            .foregroundColor: Self.quiet, .paragraphStyle: p, .kern: 0.3,
         ]))
     }
 
@@ -193,21 +221,16 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
             return self.textView.selectedRange().length > 0
         }
 
-        let effect = NSVisualEffectView()
-        effect.material = .hudWindow
-        effect.blendingMode = .behindWindow
-        effect.state = .active
-        effect.appearance = NSAppearance(named: .vibrantDark)
+        // Solid, and follows the Mac's light or dark appearance (it used to be forced dark and see-through).
+        let effect = SolidPanelView()
         effect.wantsLayer = true
-        effect.layer?.cornerRadius = 14
-        effect.layer?.masksToBounds = true
         panel.contentView = effect
 
         headerLabel.font = .systemFont(ofSize: 11, weight: .semibold)
-        headerLabel.textColor = .secondaryLabelColor
+        headerLabel.textColor = Self.soft
         headerLabel.lineBreakMode = .byTruncatingTail
         metaLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-        metaLabel.textColor = .tertiaryLabelColor
+        metaLabel.textColor = Self.quiet
         metaLabel.alignment = .right
 
         textView.isEditable = false
@@ -226,7 +249,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         scrollView.borderType = .noBorder
 
         hintLabel.font = .systemFont(ofSize: 10)
-        hintLabel.textColor = .tertiaryLabelColor
+        hintLabel.textColor = Self.quiet
 
         for view in [headerLabel, metaLabel, scrollView, hintLabel] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false

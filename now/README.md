@@ -343,30 +343,29 @@ The gradient is scoped to `.mb-wrap`, so the 15 bars on the web Token screen sta
 
 </details>
 
-### The game layer — a butler you can feed
+### The game layer — a butler
 
 The character above has a second, optional life, and it writes to disk, so it belongs in
 the README rather than only in the design log. **Coins come from money you already spent:**
 one coin per estimated dollar of token spend, credited per calendar day so refreshing the
-page mints nothing. You feed the butler with them (nine foods, 0.51 to 2.88 coins) and buy
-decorations for the isometric town on the Shop screen (forty items, up to 1,420 coins). It
-gets hungry on a 16-hour clock and its focus meter runs on a 60-minute cycle.
+page mints nothing. You spend them on decorations for the isometric town on the Shop screen
+(forty items, up to 1,420 coins). Its focus meter runs on a 60-minute cycle.
 
 Three things worth knowing before you install rather than after:
 
 - **It writes one file: `~/.now-dashboard/pet.json`** — the coin ledger, what you own,
-  when you last fed it, when you last took a counted break. Nothing goes into your repos
+  when you last took a counted break. Nothing goes into your repos
   and nothing goes into `~/.claude`.
-- **A background tick runs while the server does**, keeping the hunger and focus clocks
+- **A background tick runs while the server does**, keeping the focus clock
   honest whether or not anyone has the page open. That is the point of it: a focus meter
   that only advances while you are looking at it cannot tell you that you have been
   sitting for two hours.
 - **What reaches the menu-bar icon is the sitting clock, not the game.** At 40, 60 and 120
   minutes without a counted break the icon picks up an amber dot, then a red disc, then a
-  red tint. Being hungry never lights the icon; it only shows in the tooltip and the
-  popover. That boundary is deliberate and it has been crossed once already: for two days
-  in September the icon sat at its loudest state because a pixel character was hungry,
-  which is exactly how an alert channel gets trained out of a person.
+  red tint. No other game state ever lights the icon. That boundary is deliberate and it
+  has been crossed once already: for two days in September the icon sat at its loudest
+  state because of a pixel character's game state, which is exactly how an alert channel
+  gets trained out of a person.
 
 Not interested? **Turn it off in the popover** and it stops: the popover goes back to the
 plain version, the background work stops with it, and your coins and purchases stay in the

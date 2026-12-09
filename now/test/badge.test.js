@@ -236,3 +236,18 @@ test('chưa có sổ (lần chạy đầu) không phải là đã tắt — vẫ
   assert.equal(first.calls.accrue, 1, '`ledger?.on` trên sổ null phải là undefined, đừng bắt nhầm thành tắt');
   assert.equal(first.calls.write, 1, 'sổ mới mà không ghi thì lần mở sau lại dựng lại từ đầu');
 });
+
+test('quota.week: khung 7 ngày cho đầu trang AI của Dev Tools', () => {
+  const calm = badgeOf(healthy(), NOW);
+  assert.deepEqual(calm.quota.week, { used: 41, exhaustInMs: null, known: false });
+
+  const hot = badgeOf(healthy({
+    sevenDay: { used: 90, resetsAt: NOW + 86400_000, windowMs: 604800_000, elapsedFrac: 0.8, expired: false,
+      forecast: { known: true, willExhaust: true, exhaustInMs: 7200_000 } },
+  }), NOW);
+  assert.deepEqual(hot.quota.week, { used: 90, exhaustInMs: 7200_000, known: true });
+
+  // Khung đã qua mốc reset hay không đọc được: không gửi số không có thật.
+  assert.equal(badgeOf(healthy({ sevenDay: { used: 41, expired: true } }), NOW).quota.week, null);
+  assert.equal(badgeOf({ quota: { ok: false } }, NOW).quota.week, null);
+});
