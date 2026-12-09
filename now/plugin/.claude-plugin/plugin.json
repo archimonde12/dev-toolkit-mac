@@ -8,8 +8,8 @@
     "name": "archi-ai-labs",
     "url": "https://github.com/archi-ai-labs"
   },
-  "homepage": "https://github.com/archi-ai-labs/now",
-  "repository": "https://github.com/archi-ai-labs/now",
+  "homepage": "https://github.com/archi-ai-labs/dev-toolkit-mac/tree/main/now/plugin",
+  "repository": "https://github.com/archi-ai-labs/dev-toolkit-mac",
   "license": "MIT",
   "keywords": ["context-switch", "status", "handoff", "worktree", "resume", "dashboard"]
 }

@@ -1,6 +1,5 @@
 # now-board
 
-[![validate](https://github.com/archi-ai-labs/now/actions/workflows/plugin-validate.yml/badge.svg)](https://github.com/archi-ai-labs/now/actions/workflows/plugin-validate.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-8A63D2.svg)](https://docs.claude.com/en/docs/claude-code)
 
@@ -9,7 +8,7 @@
 > on someone else — so coming back to a project does not start with re-reading the
 > diff.
 
-*This is the plugin half of [archi-ai-labs/now](https://github.com/archi-ai-labs/now).
+*This is the plugin half of NOW, which lives in [archi-ai-labs/dev-toolkit-mac](https://github.com/archi-ai-labs/dev-toolkit-mac) under `now/`.
 The other half is a dashboard that reads every board this plugin writes into one live
 page — see the [repository README](../README.md), which covers both. Installing the
 plugin does not install the dashboard, and does not need to.*
