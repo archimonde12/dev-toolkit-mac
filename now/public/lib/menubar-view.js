@@ -764,7 +764,7 @@ export function agentBlock(name, rows, o) {
 }
 
 /**
- * Tab Token — ba công cụ, mỗi cái đầy đủ các cửa sổ của nó. Hết.
+ * Tab Token — bốn công cụ (Grok Bot thêm 11/10), mỗi cái đầy đủ các cửa sổ của nó. Hết.
  *
  * Đáy tab này từng có thêm một dải mười hai cột: mười hai cửa sổ 5 giờ vừa đóng, để trả
  * lời câu "trần 5 giờ có bao giờ thật sự chặn mình không". Bỏ 31/7. Câu ấy có thật,
@@ -780,6 +780,7 @@ function tokenTab(s, o) {
     ${quotaNote(s?.quota)}
     ${agentBlock('Cursor', ext.filter((r) => r.key === 'cursor'), o)}
     ${agentBlock('Antigravity', ext.filter((r) => r.key.startsWith('ag-')), o)}
+    ${agentBlock('Grok Bot', ext.filter((r) => r.key === 'grokbot'), o)}
   </div>`;
 }
 

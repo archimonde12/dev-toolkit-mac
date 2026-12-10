@@ -228,6 +228,11 @@ export function toolLines(state) {
       //
       // Con số ấy KHÔNG mất: màn/tab Token vẫn bày cả ba công cụ không lọc băng nào
       // (`toolWindows` ngay dưới), và tooltip của chính dòng này vẫn có đủ.
+      //
+      // Grok Bot cũng không vào đây. Quỹ tuần của nó đi kèm gói Cursor chứ không trả tiền
+      // riêng, và trên máy này nó hiếm khi được dùng (4,4% ngày 11/10), nên câu "bỏ phí 95%"
+      // sẽ lặp lại mỗi tuần mà không có việc gì để làm theo. Tab Token vẫn bày nó đầy đủ.
+      .filter((r) => r.key !== 'grokbot')
       .filter((r) => r.tone === 'crit' || r.tone === 'warn')
       .map((r) => ({
         key: r.key,
@@ -257,6 +262,20 @@ export function toolWindows(state) {
     // đầu đề "CURSOR" mà mỗi hàng lại mở bằng "Cursor" thì cái tên chiếm chỗ hai lần.
     // Tên viết ĐỦ, không viết tắt: xem chú thích ở nhánh Antigravity ngay dưới.
     rows.push({ key: 'cursor', label: `Cursor · ${t('tools.bTotal')}`, short: 'Cursor', win: t('tools.bTotal'), w: c.total, overLabel: 'tools.rowOver' });
+  }
+  // Grok Bot đi chung lượt đọc Cursor nhưng có cửa sổ tuần và mốc reset riêng, nên nó là một
+  // hàng riêng chứ không phải dòng thứ hai dưới "Cursor". Hết quỹ mà chưa bật on-demand thì
+  // Grok Bot dừng hẳn, nên chữ khi vượt trần là "ngồi không" như Claude.
+  const g = c?.ok ? c.grokBot : null;
+  if (g?.used != null && !g.expired) {
+    rows.push({
+      key: 'grokbot',
+      label: `Grok Bot · ${t('tools.bGrok')}`,
+      short: 'Grok Bot',
+      win: t('tools.bGrok'),
+      w: g,
+      ...(g.onDemand ? { overLabel: 'tools.rowOver' } : {}),
+    });
   }
   const ag = state.agQuota;
   if (ag?.ok) {
